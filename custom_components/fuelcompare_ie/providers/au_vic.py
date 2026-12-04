@@ -9,7 +9,7 @@ Authentication
 The API requires two custom headers on every request:
 
   x-consumer-id:   A UUID registered via the Service Victoria developer portal.
-                   Registration is at https://developer.service.vic.gov.au/
+                   Registration is at https://developer.vic.gov.au/
                    and is subject to manual approval gating.
                    Any unregistered UUID receives HTTP 403 (ERR_UNAUTHORIZED).
 
@@ -146,7 +146,7 @@ class AuVicProvider(BaseProvider):
 
     # Consumer ID is a registered UUID — equivalent to an API key.
     REQUIRES_API_KEY = True
-    API_KEY_REGISTRATION_URL = "https://developer.service.vic.gov.au/"
+    API_KEY_REGISTRATION_URL = "https://developer.vic.gov.au/"
     STATION_PAGE_URL: ClassVar[str] = "https://www.service.vic.gov.au"
 
     CAPABILITIES: ClassVar[frozenset[str]] = frozenset(
@@ -173,7 +173,7 @@ class AuVicProvider(BaseProvider):
     STATION_ID_HINT = (
         "Enter the Service Victoria fuel station UUID.  "
         "Use the location search to browse stations near your address.  "
-        "Your consumer ID must be registered at developer.service.vic.gov.au before "
+        "Your consumer ID must be registered at developer.vic.gov.au before "
         "the API will respond successfully."
     )
 
@@ -367,7 +367,7 @@ class AuVicProvider(BaseProvider):
                 _LOGGER.warning(
                     "Service Victoria API returned HTTP 403.  "
                     "The consumer-id may not be registered or may have expired.  "
-                    "Register at https://developer.service.vic.gov.au/  "
+                    "Register at https://developer.vic.gov.au/  "
                     "Please open an issue at "
                     "https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues "
                     "if you believe your consumer-id is valid."
