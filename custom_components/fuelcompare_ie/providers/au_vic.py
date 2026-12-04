@@ -372,19 +372,50 @@ class AuVicProvider(BaseProvider):
                     "https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues "
                     "if you believe your consumer-id is valid."
                 )
+            # ponytail: temporary diagnostics for #79 au_vic live testing —
+            # remove after the tester confirms the provider works. On any error
+            # status, capture a sample of the response body before
+            # raise_for_status() discards it — error payloads usually carry a
+            # JSON message explaining the failure (expired key, quota, etc.).
+            # The consumer-id is a request header, not echoed in the body.
+            if resp.status >= 400:
+                err_body = (await resp.text())[:2000]
+                _LOGGER.debug(
+                    "Service Victoria API HTTP %d body (first 2000 chars): %s",
+                    resp.status,
+                    err_body,
+                )
             resp.raise_for_status()
             payload: dict[str, Any] = await resp.json(content_type=None)
 
         if "fuelPriceDetails" not in payload:
+            # ponytail: temporary diagnostics for #79 — remove after testing.
+            # Log a sample of the actual payload so a shape change (the live API
+            # differing from the implemented v1 structure) is diagnosable from
+            # the user's debug log without a round-trip.
+            _LOGGER.debug(
+                "Service Victoria unexpected payload (first 2000 chars): %s",
+                str(payload)[:2000],
+            )
             raise ProviderError(
                 "Service Victoria fuel API returned an unexpected response "
                 f"structure.  Top-level keys: {list(payload.keys())}"
             )
 
+        details = payload.get("fuelPriceDetails") or []
         _LOGGER.debug(
             "Service Victoria fuel API returned %d fuelPriceDetails entries",
-            len(payload.get("fuelPriceDetails") or []),
+            len(details),
         )
+        # ponytail: temporary diagnostics for #79 — remove after testing.
+        # Log the full first entry so field-name drift vs the implemented
+        # structure is visible without a round-trip. Public fuel data, no PII;
+        # the consumer-id is never in the response body.
+        if details:
+            _LOGGER.debug(
+                "Service Victoria first fuelPriceDetails entry: %s",
+                str(details[0])[:2000],
+            )
         return payload
 
 
