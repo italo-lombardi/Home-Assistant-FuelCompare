@@ -60,6 +60,9 @@ pytestmark = [pytest.mark.smoke, pytest.mark.asyncio]
 
 
 # ── BA: cijenegoriva.ba — Sarajevo ──────────────────────────────────────────
+@pytest.mark.skipif(
+    BaFuelProvider.DISABLED, reason="provider disabled pending upstream fix"
+)
 async def test_ba_fuel_sarajevo(session) -> None:
     prov = BaFuelProvider("")
     stations = await prov.async_list_stations(
@@ -86,6 +89,9 @@ async def test_de_tankerkoenig_berlin(session) -> None:
 
 
 # ── ES: MINETUR — Madrid ────────────────────────────────────────────────────
+@pytest.mark.skipif(
+    EsMineturProvider.DISABLED, reason="provider disabled pending upstream fix"
+)
 async def test_es_minetur_madrid(session) -> None:
     prov = EsMineturProvider("", latitude=40.4168, longitude=-3.7038, radius_km=5.0)
     stations = await prov.async_list_stations(
@@ -95,6 +101,9 @@ async def test_es_minetur_madrid(session) -> None:
 
 
 # ── FI: Statistics Finland — National average has no spatial filter ─────────
+@pytest.mark.skipif(
+    FiTankilleProvider.DISABLED, reason="provider disabled pending upstream fix"
+)
 async def test_fi_tankille_national(session) -> None:
     prov = FiTankilleProvider("FI", latitude=60.1699, longitude=24.9384)
     data = await prov.async_fetch(session, "FI")
@@ -104,6 +113,9 @@ async def test_fi_tankille_national(session) -> None:
 
 
 # ── LU: carbu.com Luxembourg — Luxembourg City ──────────────────────────────
+@pytest.mark.skipif(
+    LuCarbuProvider.DISABLED, reason="provider disabled pending upstream fix"
+)
 async def test_lu_carbu_luxembourg_city(session) -> None:
     prov = LuCarbuProvider("", latitude=49.6116, longitude=6.1319, radius_km=10.0)
     stations = await prov.async_list_stations(

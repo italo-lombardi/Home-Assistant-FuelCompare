@@ -562,6 +562,28 @@ async def test_async_fetch_raises_provider_error_for_non_array_response() -> Non
         await provider.async_fetch(session, _STATION_ID)
 
 
+async def test_async_fetch_accepts_wrapped_stations_object() -> None:
+    """async_fetch parses the current API shape: {"stations": [...]}."""
+    resp = _make_mock_response(200, json_data={"stations": _DATASET})
+    session = _make_session(resp)
+
+    provider = _make_provider()
+
+    data = await provider.async_fetch(session, _STATION_ID)
+    assert data["name"]
+
+
+async def test_async_fetch_raises_when_wrapped_stations_not_a_list() -> None:
+    """A 'stations' value that is not a list is an unexpected format."""
+    resp = _make_mock_response(200, json_data={"stations": {"not": "a list"}})
+    session = _make_session(resp)
+
+    provider = _make_provider()
+
+    with pytest.raises(ProviderError, match="unexpected format"):
+        await provider.async_fetch(session, _STATION_ID)
+
+
 async def test_async_fetch_propagates_client_error() -> None:
     """async_fetch lets aiohttp ClientError propagate for coordinator to handle."""
     session = MagicMock()
