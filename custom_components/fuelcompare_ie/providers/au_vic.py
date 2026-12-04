@@ -9,7 +9,7 @@ Authentication
 The API requires two custom headers on every request:
 
   x-consumer-id:   A UUID registered via the Service Victoria developer portal.
-                   Registration is at https://developer.service.vic.gov.au/
+                   Registration is at https://developer.vic.gov.au/
                    and is subject to manual approval gating.
                    Any unregistered UUID receives HTTP 403 (ERR_UNAUTHORIZED).
 
@@ -136,7 +136,6 @@ class AuVicProvider(BaseProvider):
 
     COUNTRY = "AU"
     PROVIDER_KEY = "au_vic"
-    DISABLED = True  # 0.7.0: untested — API key required, no creds available
     LABEL = "Servo Saver VIC (Australia)"
     CONFIG_MODE = "station_id"
     STATION_LOOKUP_MODE = "location_search"
@@ -147,7 +146,7 @@ class AuVicProvider(BaseProvider):
 
     # Consumer ID is a registered UUID — equivalent to an API key.
     REQUIRES_API_KEY = True
-    API_KEY_REGISTRATION_URL = "https://developer.service.vic.gov.au/"
+    API_KEY_REGISTRATION_URL = "https://developer.vic.gov.au/"
     STATION_PAGE_URL: ClassVar[str] = "https://www.service.vic.gov.au"
 
     CAPABILITIES: ClassVar[frozenset[str]] = frozenset(
@@ -174,7 +173,7 @@ class AuVicProvider(BaseProvider):
     STATION_ID_HINT = (
         "Enter the Service Victoria fuel station UUID.  "
         "Use the location search to browse stations near your address.  "
-        "Your consumer ID must be registered at developer.service.vic.gov.au before "
+        "Your consumer ID must be registered at developer.vic.gov.au before "
         "the API will respond successfully."
     )
 
@@ -237,6 +236,11 @@ class AuVicProvider(BaseProvider):
 
         entry = station_map.get(station_id)
         if entry is None:
+            _LOGGER.debug(
+                "Station UUID '%s' not in the dataset of %d stations",
+                station_id,
+                len(station_map),
+            )
             raise ProviderError(
                 f"Station UUID '{station_id}' not found in the Service Victoria "
                 "fuel price dataset.  Verify the UUID is correct by using the "
@@ -363,20 +367,55 @@ class AuVicProvider(BaseProvider):
                 _LOGGER.warning(
                     "Service Victoria API returned HTTP 403.  "
                     "The consumer-id may not be registered or may have expired.  "
-                    "Register at https://developer.service.vic.gov.au/  "
+                    "Register at https://developer.vic.gov.au/  "
                     "Please open an issue at "
                     "https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues "
                     "if you believe your consumer-id is valid."
+                )
+            # ponytail: temporary diagnostics for #79 au_vic live testing —
+            # remove after the tester confirms the provider works. On any error
+            # status, capture a sample of the response body before
+            # raise_for_status() discards it — error payloads usually carry a
+            # JSON message explaining the failure (expired key, quota, etc.).
+            # The consumer-id is a request header, not echoed in the body.
+            if resp.status >= 400:
+                err_body = (await resp.text())[:2000]
+                _LOGGER.debug(
+                    "Service Victoria API HTTP %d body (first 2000 chars): %s",
+                    resp.status,
+                    err_body,
                 )
             resp.raise_for_status()
             payload: dict[str, Any] = await resp.json(content_type=None)
 
         if "fuelPriceDetails" not in payload:
+            # ponytail: temporary diagnostics for #79 — remove after testing.
+            # Log a sample of the actual payload so a shape change (the live API
+            # differing from the implemented v1 structure) is diagnosable from
+            # the user's debug log without a round-trip.
+            _LOGGER.debug(
+                "Service Victoria unexpected payload (first 2000 chars): %s",
+                str(payload)[:2000],
+            )
             raise ProviderError(
                 "Service Victoria fuel API returned an unexpected response "
                 f"structure.  Top-level keys: {list(payload.keys())}"
             )
 
+        details = payload.get("fuelPriceDetails") or []
+        _LOGGER.debug(
+            "Service Victoria fuel API returned %d fuelPriceDetails entries",
+            len(details),
+        )
+        # ponytail: temporary diagnostics for #79 — remove after testing.
+        # Log the full first entry so field-name drift vs the implemented
+        # structure is visible without a round-trip. Public fuel data, no PII;
+        # the consumer-id is never in the response body.
+        if details:
+            _LOGGER.debug(
+                "Service Victoria first fuelPriceDetails entry: %s",
+                str(details[0])[:2000],
+            )
         return payload
 
 
@@ -400,6 +439,14 @@ def _build_station_map(raw: dict[str, Any]) -> dict[str, dict[str, Any]]:
         sid = fs.get("id")
         if sid:
             station_map[str(sid)] = entry
+    skipped = len(details) - len(station_map)
+    if skipped:
+        _LOGGER.debug(
+            "Indexed %d of %d Service Victoria stations (%d skipped for missing id)",
+            len(station_map),
+            len(details),
+            skipped,
+        )
     return station_map
 
 

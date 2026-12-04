@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Enabled the Servo Saver VIC (Australia) provider for testing.** `au_vic`
+  was shipped disabled (untested, no live credentials); it is now selectable in
+  the config flow. Added DEBUG-level diagnostics (dataset size, station-index
+  counts, station-not-found detail, plus temporary response-body / first-entry
+  samples) so a tester who enables debug logging produces logs we can debug the
+  live Service Victoria API from. The consumer-id (API key) is never logged.
+  The verbose response-body samples are temporary and will be removed once the
+  provider is confirmed working against the live API.
+
 ### Added
 - **41-language translation coverage.** Six new locales added: Chinese
   Simplified (`zh-Hans`), Chinese Traditional (`zh-Hant`), Russian (`ru`),

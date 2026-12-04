@@ -140,7 +140,7 @@ def test_provider_requires_api_key() -> None:
 def test_provider_api_key_registration_url() -> None:
     """AuVicProvider supplies a non-empty API_KEY_REGISTRATION_URL."""
     assert AuVicProvider.API_KEY_REGISTRATION_URL
-    assert "service.vic.gov.au" in AuVicProvider.API_KEY_REGISTRATION_URL
+    assert "developer.vic.gov.au" in AuVicProvider.API_KEY_REGISTRATION_URL
 
 
 def test_provider_capabilities_include_fuel_types() -> None:
