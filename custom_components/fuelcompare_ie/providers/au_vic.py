@@ -136,7 +136,6 @@ class AuVicProvider(BaseProvider):
 
     COUNTRY = "AU"
     PROVIDER_KEY = "au_vic"
-    DISABLED = True  # 0.7.0: untested — API key required, no creds available
     LABEL = "Servo Saver VIC (Australia)"
     CONFIG_MODE = "station_id"
     STATION_LOOKUP_MODE = "location_search"
@@ -237,6 +236,11 @@ class AuVicProvider(BaseProvider):
 
         entry = station_map.get(station_id)
         if entry is None:
+            _LOGGER.debug(
+                "Station UUID '%s' not in the dataset of %d stations",
+                station_id,
+                len(station_map),
+            )
             raise ProviderError(
                 f"Station UUID '{station_id}' not found in the Service Victoria "
                 "fuel price dataset.  Verify the UUID is correct by using the "
@@ -377,6 +381,10 @@ class AuVicProvider(BaseProvider):
                 f"structure.  Top-level keys: {list(payload.keys())}"
             )
 
+        _LOGGER.debug(
+            "Service Victoria fuel API returned %d fuelPriceDetails entries",
+            len(payload.get("fuelPriceDetails") or []),
+        )
         return payload
 
 
@@ -400,6 +408,14 @@ def _build_station_map(raw: dict[str, Any]) -> dict[str, dict[str, Any]]:
         sid = fs.get("id")
         if sid:
             station_map[str(sid)] = entry
+    skipped = len(details) - len(station_map)
+    if skipped:
+        _LOGGER.debug(
+            "Indexed %d of %d Service Victoria stations (%d skipped for missing id)",
+            len(station_map),
+            len(details),
+            skipped,
+        )
     return station_map
 
 
