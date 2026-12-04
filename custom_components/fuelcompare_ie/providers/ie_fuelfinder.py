@@ -44,8 +44,7 @@ Without these the server returns HTTP 403 text/plain "Forbidden".
 Price normalisation
 -------------------
 FuelFinder returns ``price`` as a float in EUR/litre already (e.g. 1.838).
-The ``> 10 → /100`` cents guard used by IEFuelCompareProvider must NOT be
-applied here.
+The coordinator's ``> 10 → /100`` cents guard must NOT be applied here.
 
 StationData key mapping
 -----------------------

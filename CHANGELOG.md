@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+- **Removed the dead `ie_fuelcompare` provider.** fuelcompare.ie went offline
+  on 30 June 2026; the scraper has been unused (disabled) since v0.7.3. The
+  provider class and its `crypto` / `page_assets` scraping helpers are deleted.
+  Existing `ie_fuelcompare` config entries (and legacy entries predating the
+  multi-provider refactor) still load but stay inert and raise the existing
+  repairs issue guiding users to `ie_fuelfinder` / `ie_pumps` — no entry breaks
+  silently. An unknown provider key now fails cleanly instead of being silently
+  substituted for a default.
+
 ## [0.7.5] - 2026-12-04
 
 ### Changed

@@ -23,7 +23,6 @@ from .fr_carburants import FrCarburantsProvider
 from .gb_fuelfinder import GbFuelfinderProvider
 from .gr_fuelgov import GrFuelgovProvider
 from .hr_mzoe import HRMzoeProvider
-from .ie_fuelcompare import IEFuelCompareProvider
 from .ie_fuelfinder import IEFuelFinderProvider
 from .ie_pumps import IePumpsProvider
 from .is_fuel import IsFuelProvider
@@ -42,7 +41,6 @@ from .si_goriva import SiGorivaProvider
 
 PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     # ── Ireland ───────────────────────────────────────────────────────────────
-    IEFuelCompareProvider.PROVIDER_KEY: IEFuelCompareProvider,
     IEFuelFinderProvider.PROVIDER_KEY: IEFuelFinderProvider,
     IePumpsProvider.PROVIDER_KEY: IePumpsProvider,
     # ── Europe ────────────────────────────────────────────────────────────────
@@ -89,7 +87,6 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
 # the registry smaller than the number of registered providers.  Assert early
 # so the error surfaces at import time rather than as a hard-to-diagnose bug.
 _all_provider_keys = [
-    IEFuelCompareProvider.PROVIDER_KEY,
     IEFuelFinderProvider.PROVIDER_KEY,
     IePumpsProvider.PROVIDER_KEY,
     AlFuelProvider.PROVIDER_KEY,
