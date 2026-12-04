@@ -386,7 +386,11 @@ class SEBensinpriserProvider(BaseProvider):
         self,
         session: ClientSession,
     ) -> list[dict[str, Any]]:
-        """Download and return the full /karta/data station array.
+        """Download and return the full /karta/data station list.
+
+        The endpoint returns the stations either as a bare JSON array (older
+        shape) or wrapped in an object ``{"stations": [...]}`` (current shape);
+        both are accepted.
 
         Args:
             session: aiohttp ClientSession.
@@ -395,8 +399,8 @@ class SEBensinpriserProvider(BaseProvider):
             List of station dicts.
 
         Raises:
-            ProviderError: Response was not a JSON array or the request
-                           returned an HTTP error.
+            ProviderError: Response was not a recognised stations shape or the
+                           request returned an HTTP error.
             aiohttp.ClientError: On network errors (propagates to coordinator).
         """
         _LOGGER.debug(
@@ -411,10 +415,13 @@ class SEBensinpriserProvider(BaseProvider):
             response.raise_for_status()
             payload: Any = await response.json(content_type=None)
 
+        # Current API shape: {"stations": [...]}. Older shape: a bare [...].
+        if isinstance(payload, dict):
+            payload = payload.get("stations")
         if not isinstance(payload, list):
             raise ProviderError(
-                f"Bensinpriser.nu /karta/data returned unexpected format "
-                f"(expected JSON array, got {type(payload).__name__})"
+                "Bensinpriser.nu /karta/data returned unexpected format "
+                "(expected a stations array or an object with a 'stations' list)"
             )
 
         return payload  # type: ignore[return-value]

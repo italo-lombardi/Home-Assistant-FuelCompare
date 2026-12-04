@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.7.5] - 2026-12-04
 
 ### Removed
 - **Removed the dead `ie_fuelcompare` provider.** fuelcompare.ie went offline
@@ -16,8 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repairs issue guiding users to `ie_fuelfinder` / `ie_pumps` — no entry breaks
   silently. An unknown provider key now fails cleanly instead of being silently
   substituted for a default.
-
-## [0.7.5] - 2026-12-04
 
 ### Changed
 - **Enabled the Servo Saver VIC (Australia) provider for testing.** `au_vic`
@@ -36,6 +34,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the ~30-language target set by HA core for high-quality integrations.
 
 ### Fixed
+- **Sweden (`se_bensinpriser`) returned no stations.** The bensinpriser.nu
+  `/karta/data` endpoint now wraps its data in an object (`{"stations": […]}`)
+  instead of a bare array; the provider rejected the new shape and silently
+  returned nothing. It now accepts both shapes. Live-verified: 74 stations
+  within 10 km of Stockholm.
 - **All 35 existing translations backfilled** with seven fields that were added
   to `en.json` after the original translations were written and never
   propagated: `show_on_map` (×2), `provider_label`, `country_code`,
@@ -62,6 +65,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   error fixed; tr `opening_hours` → "Açılış Saatleri" (distinct from
   `working_hours`); uk deprecation description was missing the
   "delete and re-add" instruction.
+
+### Internal
+- Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`,
+  `lu_carbu`, `fi_tankille`) now **skip** while the provider is disabled
+  instead of failing on the broken upstream, and run again automatically if a
+  provider is re-enabled.
 
 ## [0.7.4] - 2026-11-14
 
