@@ -472,3 +472,44 @@ async def test_unknown_provider_raises_config_entry_not_ready() -> None:
 
     with pytest.raises(ConfigEntryNotReady):
         await async_setup_entry(hass, entry)
+
+
+async def test_dead_only_entry_unloads_without_keyerror() -> None:
+    """A dead-key entry as the sole install unloads cleanly (no KeyError).
+
+    Regression: the dead-key path returns before the live-path setdefault, so
+    hass.data[DOMAIN] must still be created at setup top — otherwise
+    async_unload_entry's hass.data[DOMAIN].pop(...) raises KeyError for an
+    install whose only entry is the dead/legacy one.
+    """
+    from custom_components.fuelcompare_ie import (
+        async_setup_entry,
+        async_unload_entry,
+    )
+
+    entry = _make_entry(provider_key="ie_fuelcompare", station_id="123")
+
+    hass = MagicMock()
+    hass.config = MagicMock()
+    hass.data = {}
+    hass.config_entries = MagicMock()
+    hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)
+
+    deleted: list = []
+    with patch(
+        "custom_components.fuelcompare_ie.async_create_issue",
+        side_effect=lambda *a, **k: None,
+    ):
+        assert await async_setup_entry(hass, entry) is True
+    # hass.data[DOMAIN] must exist even though no coordinator was stored.
+    assert "fuelcompare_ie" in hass.data
+
+    with patch(
+        "custom_components.fuelcompare_ie.async_delete_issue",
+        side_effect=lambda _hass, _domain, issue_id: deleted.append(issue_id),
+    ):
+        # Must NOT raise KeyError.
+        result = await async_unload_entry(hass, entry)
+
+    assert result is True
+    assert f"fuelcompare_ie_deprecation_{entry.entry_id}" in deleted

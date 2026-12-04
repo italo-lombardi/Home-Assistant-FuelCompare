@@ -40,6 +40,12 @@ PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Fuel Compare from a config entry."""
+    # Ensure the domain bucket exists for EVERY entry, including the dead-key
+    # early-return path below — otherwise async_unload_entry's
+    # hass.data[DOMAIN].pop(...) raises KeyError for an install whose only
+    # entry is a dead/legacy ie_fuelcompare one.
+    hass.data.setdefault(DOMAIN, {})
+
     station_id = entry.data.get(CONF_STATION_ID, "")
 
     # Legacy pre-abstraction entries have no CONF_PROVIDER key; they belong to
@@ -173,8 +179,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator = FuelCompareIECoordinator(
         hass, provider, station_id, config_entry=entry
     )
-
-    hass.data.setdefault(DOMAIN, {})
 
     await coordinator.async_config_entry_first_refresh()
 
