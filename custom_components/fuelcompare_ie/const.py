@@ -20,7 +20,11 @@ CONF_SHOW_ON_MAP = "show_on_map"  # options toggle: expose station as device_tra
 
 # Defaults
 DEFAULT_COUNTRY = "IE"
-DEFAULT_PROVIDER = "ie_fuelcompare"
+# Sentinel for legacy pre-provider-abstraction entries (no CONF_PROVIDER key).
+# They predate the multi-provider refactor and belong to the now-dead
+# fuelcompare.ie scraper; resolving a keyless entry to this value routes it to
+# the deprecation repairs issue. NOT a usable fallback — no silent default.
+LEGACY_DEAD_PROVIDER = "ie_fuelcompare"
 DEFAULT_RADIUS_KM = 10.0
 
 # API

@@ -16,7 +16,7 @@ from custom_components.fuelcompare_ie.const import (
 
 
 def _make_entry(
-    provider_key: str = "ie_fuelcompare",
+    provider_key: str = "ie_pumps",
     station_id: str = "123",
     options: dict | None = None,
     data_extra: dict | None = None,
@@ -127,8 +127,8 @@ async def test_setup_entry_device_tracker_not_loaded_without_lat_lon_caps() -> N
     from custom_components.fuelcompare_ie import async_setup_entry
     from custom_components.fuelcompare_ie.providers import PROVIDER_REGISTRY
 
-    # ie_fuelcompare has no latitude/longitude in CAPABILITIES
-    provider_key = "ie_fuelcompare"
+    # gr_fuelgov has no latitude/longitude in CAPABILITIES
+    provider_key = "gr_fuelgov"
     assert "latitude" not in PROVIDER_REGISTRY[provider_key].CAPABILITIES
 
     entry = _make_entry(
@@ -239,7 +239,7 @@ async def test_unload_entry_failed_unload_skips_cleanup() -> None:
     from custom_components.fuelcompare_ie import async_unload_entry
     from custom_components.fuelcompare_ie.const import DOMAIN
 
-    entry = _make_entry(provider_key="ie_fuelcompare", station_id="123")
+    entry = _make_entry(provider_key="ie_pumps", station_id="123")
 
     hass = MagicMock()
     hass.data = {DOMAIN: {entry.entry_id: MagicMock()}}
@@ -387,24 +387,104 @@ async def test_location_mode_two_close_stations_get_distinct_ids() -> None:
 
 
 # ---------------------------------------------------------------------------
-# DISABLED contract — existing entries with a DISABLED provider keep loading
-# (the class is still in PROVIDER_REGISTRY; only the config flow filter hides it).
+# Dead provider (ie_fuelcompare) — removed scraper, loads inert + raises repair
 # ---------------------------------------------------------------------------
 
 
-async def test_setup_entry_succeeds_when_provider_is_disabled(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An existing config entry whose provider has DISABLED=True still loads.
+async def _run_setup(entry):
+    """Run async_setup_entry with mocked hass + issue registry; return result.
 
-    The DISABLED filter applies only to the config flow (so users can't create
-    new entries against a known-broken upstream). The provider class itself
-    stays in PROVIDER_REGISTRY so previously-created entries continue to set
-    up; their sensors will simply fall to 'unavailable' if upstream polls fail.
+    Returns (result, created_issues, forwarded) where created_issues captures
+    async_create_issue calls and forwarded records async_forward_entry_setups.
     """
     from custom_components.fuelcompare_ie import async_setup_entry
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
+
+    hass = MagicMock()
+    hass.config = MagicMock()
+    hass.data = {}
+    forwarded: list = []
+
+    async def capture_forward(e, platforms):
+        forwarded.append(platforms)
+
+    hass.config_entries = MagicMock()
+    hass.config_entries.async_forward_entry_setups = capture_forward
+
+    created_issues: list = []
+
+    def capture_issue(_hass, _domain, issue_id, **kwargs):
+        created_issues.append((issue_id, kwargs))
+
+    with patch(
+        "custom_components.fuelcompare_ie.async_create_issue",
+        side_effect=capture_issue,
+    ):
+        result = await async_setup_entry(hass, entry)
+    return result, created_issues, forwarded, hass
+
+
+async def test_dead_provider_entry_loads_inert_and_raises_repair() -> None:
+    """An ie_fuelcompare entry loads (True), raises the deprecation repair, stays inert."""
+    entry = _make_entry(provider_key="ie_fuelcompare", station_id="123")
+    result, created_issues, forwarded, hass = await _run_setup(entry)
+
+    assert result is True
+    assert len(created_issues) == 1
+    issue_id, kwargs = created_issues[0]
+    assert issue_id == f"fuelcompare_ie_deprecation_{entry.entry_id}"
+    assert kwargs["translation_key"] == "fuelcompare_ie_deprecation"
+    # Inert: no coordinator stored, no platforms forwarded.
+    assert hass.data.get(
+        "fuelcompare_ie", {}
+    ) == {} or entry.entry_id not in hass.data.get("fuelcompare_ie", {})
+    assert forwarded == []
+
+
+async def test_keyless_entry_routes_to_dead_path() -> None:
+    """A legacy entry with no CONF_PROVIDER resolves to the dead path."""
+    entry = MagicMock()
+    entry.entry_id = "legacy_entry"
+    entry.title = "Legacy Station"
+    entry.data = {CONF_STATION_ID: "123"}  # no CONF_PROVIDER key
+    entry.options = {}
+    entry.async_on_unload = MagicMock()
+    entry.add_update_listener = MagicMock(return_value=lambda: None)
+
+    result, created_issues, forwarded, _hass = await _run_setup(entry)
+
+    assert result is True
+    assert len(created_issues) == 1
+    assert created_issues[0][0] == f"fuelcompare_ie_deprecation_{entry.entry_id}"
+    assert forwarded == []
+
+
+async def test_unknown_provider_raises_config_entry_not_ready() -> None:
+    """An unknown provider key fails cleanly with ConfigEntryNotReady."""
+    from homeassistant.exceptions import ConfigEntryNotReady
+
+    from custom_components.fuelcompare_ie import async_setup_entry
+
+    entry = _make_entry(provider_key="__nonexistent__", station_id="123")
+    hass = MagicMock()
+    hass.config = MagicMock()
+    hass.data = {}
+    hass.config_entries = MagicMock()
+
+    with pytest.raises(ConfigEntryNotReady):
+        await async_setup_entry(hass, entry)
+
+
+async def test_dead_only_entry_unloads_without_keyerror() -> None:
+    """A dead-key entry as the sole install unloads cleanly (no KeyError).
+
+    Regression: the dead-key path returns before the live-path setdefault, so
+    hass.data[DOMAIN] must still be created at setup top — otherwise
+    async_unload_entry's hass.data[DOMAIN].pop(...) raises KeyError for an
+    install whose only entry is the dead/legacy one.
+    """
+    from custom_components.fuelcompare_ie import (
+        async_setup_entry,
+        async_unload_entry,
     )
 
     entry = _make_entry(provider_key="ie_fuelcompare", station_id="123")
@@ -413,14 +493,23 @@ async def test_setup_entry_succeeds_when_provider_is_disabled(
     hass.config = MagicMock()
     hass.data = {}
     hass.config_entries = MagicMock()
-    hass.config_entries.async_forward_entry_setups = AsyncMock()
+    hass.config_entries.async_unload_platforms = AsyncMock(return_value=True)
 
-    coordinator_mock = MagicMock()
-    coordinator_mock.async_config_entry_first_refresh = AsyncMock()
-
-    monkeypatch.setattr(IEFuelCompareProvider, "DISABLED", True)
+    deleted: list = []
     with patch(
-        "custom_components.fuelcompare_ie.FuelCompareIECoordinator",
-        return_value=coordinator_mock,
+        "custom_components.fuelcompare_ie.async_create_issue",
+        side_effect=lambda *a, **k: None,
     ):
         assert await async_setup_entry(hass, entry) is True
+    # hass.data[DOMAIN] must exist even though no coordinator was stored.
+    assert "fuelcompare_ie" in hass.data
+
+    with patch(
+        "custom_components.fuelcompare_ie.async_delete_issue",
+        side_effect=lambda _hass, _domain, issue_id: deleted.append(issue_id),
+    ):
+        # Must NOT raise KeyError.
+        result = await async_unload_entry(hass, entry)
+
+    assert result is True
+    assert f"fuelcompare_ie_deprecation_{entry.entry_id}" in deleted

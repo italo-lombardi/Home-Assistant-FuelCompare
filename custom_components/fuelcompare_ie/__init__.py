@@ -27,8 +27,8 @@ from .const import (
     CONF_SHOW_ON_MAP,
     CONF_STATION_COUNTY,
     CONF_STATION_ID,
-    DEFAULT_PROVIDER,
     DOMAIN,
+    LEGACY_DEAD_PROVIDER,
 )
 from .coordinator import FuelCompareIECoordinator
 from .providers import PROVIDER_REGISTRY
@@ -40,11 +40,36 @@ PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Fuel Compare from a config entry."""
+    # Ensure the domain bucket exists for EVERY entry, including the dead-key
+    # early-return path below — otherwise async_unload_entry's
+    # hass.data[DOMAIN].pop(...) raises KeyError for an install whose only
+    # entry is a dead/legacy ie_fuelcompare one.
+    hass.data.setdefault(DOMAIN, {})
+
     station_id = entry.data.get(CONF_STATION_ID, "")
 
-    # Existing entries have no CONF_PROVIDER key — default to ie_fuelcompare
-    # so they continue working without any migration.
-    provider_key = entry.data.get(CONF_PROVIDER, DEFAULT_PROVIDER)
+    # Legacy pre-abstraction entries have no CONF_PROVIDER key; they belong to
+    # the now-dead fuelcompare.ie scraper. Resolve them to the dead sentinel so
+    # they hit the deprecation path below — never a live provider.
+    provider_key = entry.data.get(CONF_PROVIDER, LEGACY_DEAD_PROVIDER)
+
+    # Dead provider (fuelcompare.ie, offline 2026-06-30): the scraper has been
+    # removed. Load the entry so it stays visible, surface an ERROR repairs
+    # issue telling the user to switch to ie_fuelfinder / ie_pumps, and return
+    # without a coordinator or platforms (inert). Return True (not
+    # ConfigEntryNotReady) so HA does not retry a permanently-dead provider and
+    # the repair stays visible on a loaded entry.
+    if provider_key == LEGACY_DEAD_PROVIDER:
+        async_create_issue(
+            hass,
+            DOMAIN,
+            f"fuelcompare_ie_deprecation_{entry.entry_id}",
+            is_fixable=False,
+            severity=IssueSeverity.ERROR,
+            translation_key="fuelcompare_ie_deprecation",
+            translation_placeholders={"entry_title": entry.title},
+        )
+        return True
 
     # Location-mode providers (DE, FR, ES, PT, AT, IT, SI, GB, AU) have no
     # station picker in config_flow, so station_id is always "".  An empty
@@ -78,16 +103,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     provider_cls = PROVIDER_REGISTRY.get(provider_key)
     if provider_cls is None:
-        _LOGGER.warning(
-            "Unknown provider key %r, falling back to %r",
-            provider_key,
-            DEFAULT_PROVIDER,
-        )
-        provider_cls = PROVIDER_REGISTRY.get(DEFAULT_PROVIDER)
-        if provider_cls is None:
-            raise ConfigEntryNotReady(
-                f"Provider '{provider_key}' not found and default provider '{DEFAULT_PROVIDER}' is also missing."
-            )
+        # No silent default: an unknown provider key fails cleanly rather than
+        # being substituted for another provider the user never chose.
+        raise ConfigEntryNotReady(f"Unknown provider {provider_key!r}")
 
     # Pass county to providers that support county_search mode.
     # Pass api_key to providers that require authentication.
@@ -162,26 +180,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, provider, station_id, config_entry=entry
     )
 
-    hass.data.setdefault(DOMAIN, {})
-
     await coordinator.async_config_entry_first_refresh()
 
     hass.data[DOMAIN][entry.entry_id] = coordinator
-
-    # Notify users of ie_fuelcompare (fuelcompare.ie) that the upstream site
-    # has been shut down (site went offline 2026-06-30). The provider is
-    # DISABLED so no new entries can be created; existing entries load, hit
-    # this issue, and stop updating.
-    if provider_key == "ie_fuelcompare":
-        async_create_issue(
-            hass,
-            DOMAIN,
-            f"fuelcompare_ie_deprecation_{entry.entry_id}",
-            is_fixable=False,
-            severity=IssueSeverity.ERROR,
-            translation_key="fuelcompare_ie_deprecation",
-            translation_placeholders={"entry_title": entry.title},
-        )
 
     # Warn users of ie_pumps that TLS certificate verification is disabled.
     if provider_key == "ie_pumps":
@@ -226,7 +227,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if coordinator is not None:
         live_caps = coordinator.provider_capabilities
     else:
-        provider_key = entry.data.get(CONF_PROVIDER, DEFAULT_PROVIDER)
+        provider_key = entry.data.get(CONF_PROVIDER, LEGACY_DEAD_PROVIDER)
         provider_cls = PROVIDER_REGISTRY.get(provider_key)
         live_caps = provider_cls.CAPABILITIES if provider_cls else frozenset()
     if (

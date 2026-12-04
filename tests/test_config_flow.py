@@ -16,7 +16,6 @@ from custom_components.fuelcompare_ie.const import (
     CONF_PROVIDER,
     CONF_STATION_ID,
     DEFAULT_COUNTRY,
-    DEFAULT_PROVIDER,
     DOMAIN,
 )
 from custom_components.fuelcompare_ie.providers.ie_fuelfinder import (
@@ -33,29 +32,48 @@ _PATCH_FIRST_REFRESH = patch(
 )
 
 
+# Manual-id provider key used by the station-id flow tests below. The old
+# ie_fuelcompare provider (manual_id, now removed) used to serve this role; a
+# small in-file fake stands in so those tests keep exercising the manual
+# station-id entry path.
+_MANUAL_PROVIDER_KEY = "ie_manual_test"
+
+
 @pytest.fixture
 def enable_ie_fuelcompare():
-    """Temporarily flip DISABLED off on ie_fuelcompare for tests that need it.
+    """Register a live IE manual_id provider for the station-id flow tests.
 
-    fuelcompare.ie shut down on 2026-06-30 and the provider is now hidden
-    from the picker via DISABLED=True. The ~9 tests below use it as
-    DEFAULT_PROVIDER — a convenient stand-in for the manual_id / station-id
-    lookup mode — and submit CONF_PROVIDER=ie_fuelcompare through the
-    provider-selection step, which would fail voluptuous schema validation
-    with DISABLED=True. This opt-in fixture (NOT autouse) flips it back
-    only for those tests, so tests asserting the DISABLED filter itself
-    (test_disabled_provider_hidden_from_provider_list &c.) see the real
-    prod state.
+    The station-id tests below navigate country → provider → manual station
+    step (the user types CONF_STATION_ID). They need a registered,
+    non-disabled, manual_id-mode IE provider. The real ie_fuelcompare provider
+    that used to fill this role has been removed (fuelcompare.ie shut down), so
+    this fixture registers a minimal in-file fake for the duration of the test.
     """
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
+    from custom_components.fuelcompare_ie.providers import PROVIDER_REGISTRY
+    from custom_components.fuelcompare_ie.providers.base import BaseProvider
 
-    IEFuelCompareProvider.DISABLED = False
+    class _ManualIdProvider(BaseProvider):
+        COUNTRY = "IE"
+        PROVIDER_KEY = _MANUAL_PROVIDER_KEY
+        LABEL = "Manual Test Provider"
+        CONFIG_MODE = "station_id"
+        STATION_LOOKUP_MODE = "manual_id"
+        CAPABILITIES: frozenset = frozenset({"unleaded", "diesel"})
+
+        def __init__(self, station_id: str, **_kwargs) -> None:
+            self._station_id = station_id
+
+        async def async_fetch(self, session, station_id):
+            return {"unleaded": 1.85, "diesel": 1.75}
+
+        async def async_fetch_station_name(self, session, station_id):
+            return None
+
+    PROVIDER_REGISTRY[_MANUAL_PROVIDER_KEY] = _ManualIdProvider
     try:
         yield
     finally:
-        IEFuelCompareProvider.DISABLED = True
+        PROVIDER_REGISTRY.pop(_MANUAL_PROVIDER_KEY, None)
 
 
 # ---------------------------------------------------------------------------
@@ -80,7 +98,7 @@ async def test_config_flow_valid_station_id(hass: HomeAssistant) -> None:
         # Navigate through provider step if shown (>1 IE provider registered)
         if result.get("step_id") == "provider":
             result = await hass.config_entries.flow.async_configure(
-                result["flow_id"], user_input={CONF_PROVIDER: DEFAULT_PROVIDER}
+                result["flow_id"], user_input={CONF_PROVIDER: _MANUAL_PROVIDER_KEY}
             )
         assert result["type"] == "form"
         assert result["step_id"] == "station"
@@ -103,7 +121,7 @@ async def test_config_flow_valid_station_id(hass: HomeAssistant) -> None:
     assert result["type"] == "create_entry"
     assert result["data"][CONF_STATION_ID] == "123"
     assert result["data"][CONF_COUNTRY] == DEFAULT_COUNTRY
-    assert result["data"][CONF_PROVIDER] == DEFAULT_PROVIDER
+    assert result["data"][CONF_PROVIDER] == _MANUAL_PROVIDER_KEY
     assert result["title"] == "Circle K"
 
 
@@ -129,7 +147,7 @@ async def test_config_flow_custom_name(hass: HomeAssistant) -> None:
         # Navigate through provider step if shown (>1 IE provider registered)
         if result.get("step_id") == "provider":
             result = await hass.config_entries.flow.async_configure(
-                result["flow_id"], user_input={CONF_PROVIDER: DEFAULT_PROVIDER}
+                result["flow_id"], user_input={CONF_PROVIDER: _MANUAL_PROVIDER_KEY}
             )
         assert result["step_id"] == "station"
         result = await hass.config_entries.flow.async_configure(
@@ -173,7 +191,7 @@ async def test_config_flow_name_fetch_fails_uses_fallback(
         # Navigate through provider step if shown (>1 IE provider registered)
         if result.get("step_id") == "provider":
             result = await hass.config_entries.flow.async_configure(
-                result["flow_id"], user_input={CONF_PROVIDER: DEFAULT_PROVIDER}
+                result["flow_id"], user_input={CONF_PROVIDER: _MANUAL_PROVIDER_KEY}
             )
         assert result["step_id"] == "station"
         result = await hass.config_entries.flow.async_configure(
@@ -215,7 +233,7 @@ async def test_config_flow_invalid_not_integer(hass: HomeAssistant) -> None:
             )
         if result.get("step_id") == "provider":
             result = await hass.config_entries.flow.async_configure(
-                result["flow_id"], user_input={CONF_PROVIDER: DEFAULT_PROVIDER}
+                result["flow_id"], user_input={CONF_PROVIDER: _MANUAL_PROVIDER_KEY}
             )
         assert result["step_id"] == "station"
 
@@ -249,7 +267,7 @@ async def test_config_flow_invalid_negative(hass: HomeAssistant) -> None:
             )
         if result.get("step_id") == "provider":
             result = await hass.config_entries.flow.async_configure(
-                result["flow_id"], user_input={CONF_PROVIDER: DEFAULT_PROVIDER}
+                result["flow_id"], user_input={CONF_PROVIDER: _MANUAL_PROVIDER_KEY}
             )
         assert result["step_id"] == "station"
 
@@ -283,7 +301,7 @@ async def test_config_flow_invalid_zero(hass: HomeAssistant) -> None:
             )
         if result.get("step_id") == "provider":
             result = await hass.config_entries.flow.async_configure(
-                result["flow_id"], user_input={CONF_PROVIDER: DEFAULT_PROVIDER}
+                result["flow_id"], user_input={CONF_PROVIDER: _MANUAL_PROVIDER_KEY}
             )
         assert result["step_id"] == "station"
 
@@ -307,7 +325,7 @@ async def test_config_flow_duplicate(hass: HomeAssistant) -> None:
     """Submitting a station ID that already has a config entry aborts."""
     existing = MockConfigEntry(
         domain=DOMAIN,
-        unique_id=f"{DOMAIN}_{DEFAULT_PROVIDER}_123",
+        unique_id=f"{DOMAIN}_{_MANUAL_PROVIDER_KEY}_123",
         data={CONF_STATION_ID: "123"},
         title="Station 123",
     )
@@ -322,7 +340,7 @@ async def test_config_flow_duplicate(hass: HomeAssistant) -> None:
         )
     if result.get("step_id") == "provider":
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], user_input={CONF_PROVIDER: DEFAULT_PROVIDER}
+            result["flow_id"], user_input={CONF_PROVIDER: _MANUAL_PROVIDER_KEY}
         )
     assert result["step_id"] == "station"
 
@@ -348,48 +366,33 @@ async def test_fetch_station_name_success(hass: HomeAssistant) -> None:
             "custom_components.fuelcompare_ie.config_flow.async_get_clientsession",
         ),
         patch(
-            "custom_components.fuelcompare_ie.providers.ie_fuelcompare.IEFuelCompareProvider.async_fetch_station_name",
+            "custom_components.fuelcompare_ie.providers.ie_pumps.IePumpsProvider.async_fetch_station_name",
             new_callable=AsyncMock,
             return_value="Circle K Mulhuddart",
         ),
     ):
-        result = await _fetch_station_name(hass, "791")
+        result = await _fetch_station_name(hass, "791", provider_key="ie_pumps")
 
     assert result == "Circle K Mulhuddart"
 
 
-async def test_fetch_station_name_tablename_fallback(hass: HomeAssistant) -> None:
-    """_fetch_station_name returns None when provider returns None (no special tablename logic)."""
+async def test_fetch_station_name_returns_none_when_provider_returns_none(
+    hass: HomeAssistant,
+) -> None:
+    """_fetch_station_name returns None when the provider returns None."""
     with (
         patch(
             "custom_components.fuelcompare_ie.config_flow.async_get_clientsession",
         ),
         patch(
-            "custom_components.fuelcompare_ie.providers.ie_fuelcompare.IEFuelCompareProvider.async_fetch_station_name",
+            "custom_components.fuelcompare_ie.providers.ie_pumps.IePumpsProvider.async_fetch_station_name",
             new_callable=AsyncMock,
             return_value=None,
         ),
     ):
-        result = await _fetch_station_name(hass, "790")
+        result = await _fetch_station_name(hass, "790", provider_key="ie_pumps")
 
     assert result is None
-
-
-async def test_fetch_station_name_encrypted_api_fallback(hass: HomeAssistant) -> None:
-    """_fetch_station_name returns provider result (IE provider uses fallback paths internally)."""
-    with (
-        patch(
-            "custom_components.fuelcompare_ie.config_flow.async_get_clientsession",
-        ),
-        patch(
-            "custom_components.fuelcompare_ie.providers.ie_fuelcompare.IEFuelCompareProvider.async_fetch_station_name",
-            new_callable=AsyncMock,
-            return_value="Applegreen Cookstown",
-        ),
-    ):
-        result = await _fetch_station_name(hass, "790")
-
-    assert result == "Applegreen Cookstown"
 
 
 async def test_fetch_station_name_exception_returns_none(hass: HomeAssistant) -> None:
@@ -399,25 +402,27 @@ async def test_fetch_station_name_exception_returns_none(hass: HomeAssistant) ->
             "custom_components.fuelcompare_ie.config_flow.async_get_clientsession",
         ),
         patch(
-            "custom_components.fuelcompare_ie.providers.ie_fuelcompare.IEFuelCompareProvider.async_fetch_station_name",
+            "custom_components.fuelcompare_ie.providers.ie_pumps.IePumpsProvider.async_fetch_station_name",
             new_callable=AsyncMock,
             side_effect=Exception("network error"),
         ),
     ):
-        result = await _fetch_station_name(hass, "790")
+        result = await _fetch_station_name(hass, "790", provider_key="ie_pumps")
 
     assert result is None
 
 
 # ---------------------------------------------------------------------------
-# test_unknown_provider_fallback
+# test_unknown_provider_key
 # ---------------------------------------------------------------------------
 
 
-async def test_unknown_provider_key_falls_back_to_default(
+async def test_unknown_provider_key_raises_config_entry_not_ready(
     hass: HomeAssistant,
 ) -> None:
-    """Entry with unknown provider key loads using the default provider."""
+    """An entry with an unknown provider key fails cleanly (no silent default)."""
+    from homeassistant.config_entries import ConfigEntryState
+
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=f"{DOMAIN}_999",
@@ -427,17 +432,11 @@ async def test_unknown_provider_key_falls_back_to_default(
     entry.add_to_hass(hass)
 
     with _PATCH_FIRST_REFRESH:
-        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.config_entries.async_setup(entry.entry_id)
 
-    # Entry loaded without error — default provider was used as fallback
-    from custom_components.fuelcompare_ie.const import DOMAIN as _DOMAIN
-
-    coordinator = hass.data[_DOMAIN][entry.entry_id]
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
-
-    assert isinstance(coordinator._provider, IEFuelCompareProvider)
+    # Setup raised ConfigEntryNotReady → entry is in a retry/not-loaded state,
+    # never silently substituted for another provider.
+    assert entry.state is ConfigEntryState.SETUP_RETRY
 
 
 # ---------------------------------------------------------------------------
@@ -448,14 +447,12 @@ async def test_unknown_provider_key_falls_back_to_default(
 async def test_coordinator_provider_instance(hass: HomeAssistant) -> None:
     """FuelCompareIECoordinator correctly stores provider and station_id."""
     from custom_components.fuelcompare_ie.coordinator import FuelCompareIECoordinator
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
+    from custom_components.fuelcompare_ie.providers.ie_pumps import IePumpsProvider
 
-    provider = IEFuelCompareProvider("42")
+    provider = IePumpsProvider("42")
     coordinator = FuelCompareIECoordinator(hass, provider, "42")
     assert coordinator.station_id == "42"
-    assert isinstance(coordinator._provider, IEFuelCompareProvider)
+    assert isinstance(coordinator._provider, IePumpsProvider)
 
 
 # ---------------------------------------------------------------------------
@@ -576,7 +573,7 @@ async def test_location_entry_loads_without_station_id_keyerror(
         domain=DOMAIN,
         unique_id=f"{DOMAIN}_loc_53.35_-6.26",
         data={
-            CONF_PROVIDER: DEFAULT_PROVIDER,
+            CONF_PROVIDER: "ie_pumps",
             CONF_LATITUDE: 53.3498,
             CONF_LONGITUDE: -6.2603,
             CONF_RADIUS_KM: 5.0,
@@ -1705,112 +1702,6 @@ async def test_async_setup_entry_geo_params_passed(hass: HomeAssistant) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Lines 99-111: IEFuelCompareProvider.async_fetch_station_name
-# ---------------------------------------------------------------------------
-
-
-async def test_async_fetch_station_name_returns_name_field() -> None:
-    """async_fetch_station_name returns data['name'] when present."""
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
-
-    provider = IEFuelCompareProvider("790")
-    session = MagicMock()
-    provider._fetch_page_assets = AsyncMock()
-    provider._fetch_nextjs = AsyncMock(return_value={"name": "Circle K Swords"})
-
-    result = await provider.async_fetch_station_name(session, "790")
-
-    assert result == "Circle K Swords"
-
-
-async def test_async_fetch_station_name_falls_back_to_encrypted_api() -> None:
-    """async_fetch_station_name falls back to encrypted API when Next.js returns None."""
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
-
-    provider = IEFuelCompareProvider("790")
-    session = MagicMock()
-    provider._fetch_page_assets = AsyncMock()
-    provider._fetch_nextjs = AsyncMock(return_value=None)
-    provider._fetch_encrypted_api = AsyncMock(
-        return_value={"name": "Applegreen Dublin"}
-    )
-
-    result = await provider.async_fetch_station_name(session, "790")
-
-    assert result == "Applegreen Dublin"
-
-
-async def test_async_fetch_station_name_formats_tablename_when_no_name() -> None:
-    """async_fetch_station_name formats tablename when name is absent."""
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
-
-    provider = IEFuelCompareProvider("790")
-    session = MagicMock()
-    provider._fetch_page_assets = AsyncMock()
-    provider._fetch_nextjs = AsyncMock(return_value={"tablename": "circle_k_swords"})
-
-    result = await provider.async_fetch_station_name(session, "790")
-
-    assert result == "Circle K Swords"
-
-
-async def test_async_fetch_station_name_returns_none_when_data_empty() -> None:
-    """async_fetch_station_name returns None when both paths return no data."""
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
-
-    provider = IEFuelCompareProvider("790")
-    session = MagicMock()
-    provider._fetch_page_assets = AsyncMock()
-    provider._fetch_nextjs = AsyncMock(return_value=None)
-    provider._fetch_encrypted_api = AsyncMock(return_value=None)
-
-    result = await provider.async_fetch_station_name(session, "790")
-
-    assert result is None
-
-
-async def test_async_fetch_station_name_returns_none_on_exception() -> None:
-    """async_fetch_station_name catches exceptions and returns None."""
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
-
-    provider = IEFuelCompareProvider("790")
-    session = MagicMock()
-    provider._fetch_page_assets = AsyncMock(side_effect=RuntimeError("network fail"))
-
-    result = await provider.async_fetch_station_name(session, "790")
-
-    assert result is None
-
-
-async def test_async_fetch_station_name_returns_none_when_data_has_no_name_or_tablename() -> (
-    None
-):
-    """async_fetch_station_name returns None when data has neither name nor tablename."""
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
-
-    provider = IEFuelCompareProvider("790")
-    session = MagicMock()
-    provider._fetch_page_assets = AsyncMock()
-    provider._fetch_nextjs = AsyncMock(return_value={"unleaded": 1.799})
-
-    result = await provider.async_fetch_station_name(session, "790")
-
-    assert result is None
-
-
-# ---------------------------------------------------------------------------
 # IEFuelFinderProvider helpers (used by tests below)
 # ---------------------------------------------------------------------------
 
@@ -2186,13 +2077,11 @@ def test_build_station_data_lng_none_on_type_error() -> None:
 
 def _make_coordinator(data: dict) -> MagicMock:
     """Return a minimal mock coordinator whose .data is *data*."""
-    from custom_components.fuelcompare_ie.providers.ie_fuelcompare import (
-        IEFuelCompareProvider,
-    )
+    from custom_components.fuelcompare_ie.providers.ie_pumps import IePumpsProvider
 
     coord = MagicMock()
     coord.data = data
-    coord._provider = IEFuelCompareProvider("99999")
+    coord._provider = IePumpsProvider("99999")
     return coord
 
 
@@ -2283,7 +2172,7 @@ async def test_async_get_options_flow_returns_options_flow_instance(
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=f"{DOMAIN}_ie_fuelcompare_42_opts_flow",
-        data={CONF_STATION_ID: "42", CONF_PROVIDER: DEFAULT_PROVIDER},
+        data={CONF_STATION_ID: "42", CONF_PROVIDER: "ie_pumps"},
         title="Station 42",
     )
     entry.add_to_hass(hass)
@@ -2488,7 +2377,7 @@ async def test_async_step_station_empty_id_shows_error(
 
     flow = FuelCompareIEConfigFlow()
     flow.hass = hass
-    flow._provider_key = DEFAULT_PROVIDER
+    flow._provider_key = "ie_pumps"
 
     result = await flow.async_step_station(user_input={CONF_STATION_ID: ""})
     assert result["type"] == "form"
@@ -2509,7 +2398,7 @@ async def test_async_step_station_picker_empty_id_shows_error(
 
     flow = FuelCompareIEConfigFlow()
     flow.hass = hass
-    flow._provider_key = DEFAULT_PROVIDER
+    flow._provider_key = "ie_pumps"
     flow._station_list = [("abc", "Station ABC")]
 
     with patch(
@@ -2535,11 +2424,11 @@ async def test_async_step_station_picker_show_on_map_sets_flag(
 
     flow = FuelCompareIEConfigFlow()
     flow.hass = hass
-    flow._provider_key = DEFAULT_PROVIDER
+    flow._provider_key = "ie_pumps"
     flow._station_list = [("abc", "Station ABC")]
     flow._station_url_map = {"abc": "https://example.com/abc"}
     # Mutable context dict so async_set_unique_id can write
-    flow.context = {"unique_id": f"{DOMAIN}_{DEFAULT_PROVIDER}_abc"}
+    flow.context = {"unique_id": f"{DOMAIN}_ie_pumps_abc"}
 
     with (
         patch(
@@ -2961,17 +2850,44 @@ async def test_options_flow_station_entry_no_api_key(
     hass: HomeAssistant,
 ) -> None:
     """Options flow for a plain station entry (no API key, no location) creates entry immediately."""
-    entry = MockConfigEntry(
-        domain=DOMAIN,
-        unique_id=f"{DOMAIN}_{DEFAULT_PROVIDER}_opts_no_key_77",
-        data={CONF_STATION_ID: "77", CONF_PROVIDER: DEFAULT_PROVIDER},
-        title="Station 77",
-    )
-    entry.add_to_hass(hass)
+    from custom_components.fuelcompare_ie.providers import PROVIDER_REGISTRY
+    from custom_components.fuelcompare_ie.providers.base import BaseProvider
 
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    assert result["type"] == "create_entry"
-    assert result["data"] == {}
+    class _NoGeoStationProvider(BaseProvider):
+        COUNTRY = "IE"
+        PROVIDER_KEY = "ie_nogeo_opts_77"
+        LABEL = "No-Geo Station"
+        CONFIG_MODE = "station_id"
+        STATION_LOOKUP_MODE = "manual_id"
+        CAPABILITIES: frozenset = frozenset({"unleaded", "diesel"})
+
+        def __init__(self, station_id: str, **_kwargs) -> None:
+            self._station_id = station_id
+
+        async def async_fetch(self, session, station_id):
+            return {}
+
+        async def async_fetch_station_name(self, session, station_id):
+            return None
+
+    PROVIDER_REGISTRY[_NoGeoStationProvider.PROVIDER_KEY] = _NoGeoStationProvider
+    try:
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=f"{DOMAIN}_nogeo_opts_no_key_77",
+            data={
+                CONF_STATION_ID: "77",
+                CONF_PROVIDER: _NoGeoStationProvider.PROVIDER_KEY,
+            },
+            title="Station 77",
+        )
+        entry.add_to_hass(hass)
+
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] == "create_entry"
+        assert result["data"] == {}
+    finally:
+        PROVIDER_REGISTRY.pop(_NoGeoStationProvider.PROVIDER_KEY, None)
 
 
 async def test_options_flow_location_entry_with_radius(
@@ -2986,9 +2902,9 @@ async def test_options_flow_location_entry_with_radius(
 
     entry = MockConfigEntry(
         domain=DOMAIN,
-        unique_id=f"{DOMAIN}_{DEFAULT_PROVIDER}_loc_opts_radius",
+        unique_id=f"{DOMAIN}_ie_pumps_loc_opts_radius",
         data={
-            CONF_PROVIDER: DEFAULT_PROVIDER,
+            CONF_PROVIDER: "ie_pumps",
             CONF_LATITUDE: 53.3498,
             CONF_LONGITUDE: -6.2603,
             CONF_RADIUS_KM: 10.0,
@@ -3146,7 +3062,7 @@ async def test_reload_entry_listener_calls_async_reload(hass: HomeAssistant) -> 
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=f"{DOMAIN}_reload_test_99",
-        data={CONF_STATION_ID: "99", CONF_PROVIDER: "ie_fuelcompare"},
+        data={CONF_STATION_ID: "99", CONF_PROVIDER: "ie_pumps"},
         title="Reload Test",
     )
     entry.add_to_hass(hass)
@@ -3183,11 +3099,11 @@ async def test_reload_entry_listener_calls_async_reload(hass: HomeAssistant) -> 
 async def test_async_setup_entry_unknown_provider_raises_config_entry_not_ready(
     hass: HomeAssistant,
 ) -> None:
-    """Lines 47-52: raise ConfigEntryNotReady when provider key unknown and default also absent."""
+    """An unknown provider key raises ConfigEntryNotReady (no silent default)."""
+    import pytest
     from homeassistant.exceptions import ConfigEntryNotReady
 
     from custom_components.fuelcompare_ie import async_setup_entry
-    from custom_components.fuelcompare_ie.providers import PROVIDER_REGISTRY
 
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -3196,15 +3112,8 @@ async def test_async_setup_entry_unknown_provider_raises_config_entry_not_ready(
     )
     entry.add_to_hass(hass)
 
-    saved_default = PROVIDER_REGISTRY.pop(DEFAULT_PROVIDER, None)
-    try:
-        import pytest
-
-        with pytest.raises(ConfigEntryNotReady):
-            await async_setup_entry(hass, entry)
-    finally:
-        if saved_default is not None:
-            PROVIDER_REGISTRY[DEFAULT_PROVIDER] = saved_default
+    with pytest.raises(ConfigEntryNotReady):
+        await async_setup_entry(hass, entry)
 
 
 # ---------------------------------------------------------------------------
@@ -3521,7 +3430,7 @@ async def test_async_setup_entry_uses_entry_id_when_no_station_and_no_coords(
     entry = MockConfigEntry(
         domain=DOMAIN,
         unique_id=f"{DOMAIN}_entry_id_fallback_test",
-        data={CONF_PROVIDER: "ie_fuelcompare"},  # no station_id, no lat/lng
+        data={CONF_PROVIDER: "ie_pumps"},  # no station_id, no lat/lng
         title="Entry ID Fallback Test",
     )
     entry.add_to_hass(hass)

@@ -29,9 +29,9 @@ from .const import (
     CONF_STATION_ID,
     CONF_STATION_PAGE_URL,
     DEFAULT_COUNTRY,
-    DEFAULT_PROVIDER,
     DEFAULT_RADIUS_KM,
     DOMAIN,
+    LEGACY_DEAD_PROVIDER,
 )
 from .providers import PROVIDER_REGISTRY
 
@@ -360,7 +360,7 @@ def _counties_for_country(country: str) -> dict[str, str]:
 
 
 async def _fetch_station_name(
-    hass, station_id: str, provider_key: str = DEFAULT_PROVIDER, api_key: str = ""
+    hass, station_id: str, provider_key: str = "", api_key: str = ""
 ) -> str | None:
     """Resolve station display name via the selected provider.
 
@@ -395,7 +395,7 @@ class FuelCompareIEConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         self._country: str = DEFAULT_COUNTRY
-        self._provider_key: str = DEFAULT_PROVIDER
+        self._provider_key: str = ""
         self._station_id: str = ""
         self._station_county: str = ""  # stored for county_search providers
         self._postal_code: str = ""  # for postal-code-centric providers (e.g. be_carbu)
@@ -892,7 +892,7 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
     ) -> ConfigFlowResult:
         """Manage options, pre-filling the existing API key and radius."""
         is_location_entry = CONF_LATITUDE in self.config_entry.data
-        provider_key = self.config_entry.data.get(CONF_PROVIDER, DEFAULT_PROVIDER)
+        provider_key = self.config_entry.data.get(CONF_PROVIDER, LEGACY_DEAD_PROVIDER)
         provider_cls = PROVIDER_REGISTRY.get(provider_key)
         requires_api_key = getattr(provider_cls, "REQUIRES_API_KEY", False)
         has_location_caps = (
