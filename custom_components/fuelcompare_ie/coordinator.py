@@ -139,6 +139,7 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
                 EVENT_PRICE_CHANGED,
                 {
                     "station_id": self.station_id,
+                    "station_name": current.get("name"),
                     "fuel_type": key,
                     "old_price": old,
                     "new_price": new,

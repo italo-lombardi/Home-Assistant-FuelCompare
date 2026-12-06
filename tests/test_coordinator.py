@@ -520,7 +520,8 @@ async def test_price_change_fires_event(hass: HomeAssistant) -> None:
     from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
 
     coordinator = _coordinator(
-        hass, _StubProvider("1", data={"unleaded": 1.90, "diesel": 1.75})
+        hass,
+        _StubProvider("1", data={"unleaded": 1.90, "diesel": 1.75, "name": "Shell X"}),
     )
     coordinator.data = {"unleaded": 1.85, "diesel": 1.75}  # prior poll
     events = async_capture_events(hass, EVENT_PRICE_CHANGED)
@@ -530,6 +531,7 @@ async def test_price_change_fires_event(hass: HomeAssistant) -> None:
     assert len(events) == 1
     payload = events[0].data
     assert payload["fuel_type"] == "unleaded"
+    assert payload["station_name"] == "Shell X"
     assert payload["old_price"] == 1.85
     assert payload["new_price"] == 1.90
     assert coordinator.previous_data == {"unleaded": 1.85, "diesel": 1.75}
