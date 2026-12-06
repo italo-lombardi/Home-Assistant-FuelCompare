@@ -52,6 +52,9 @@ from custom_components.fuelcompare_ie.providers.lt_saurida import LtSauridaProvi
 from custom_components.fuelcompare_ie.providers.lu_carbu import LuCarbuProvider
 from custom_components.fuelcompare_ie.providers.lu_petrol import LuPetrolProvider
 from custom_components.fuelcompare_ie.providers.me_fuel import MeFuelProvider
+from custom_components.fuelcompare_ie.providers.nl_pompwijzer import (
+    NlPompwijzerProvider,
+)
 from custom_components.fuelcompare_ie.providers.no_drivstoff import (
     NoDrivstoffProvider,
 )
@@ -156,6 +159,29 @@ async def test_me_fuel_podgorica(session) -> None:
         session, lat=42.4304, lng=19.2594, radius_km=15.0
     )
     assert stations, "ME: no Podgorica stations"
+
+
+# ── NL: PompWijzer — Amsterdam (per-station, keyless) ───────────────────────
+async def test_nl_pompwijzer_amsterdam(session) -> None:
+    # api.pompwijzer.nl can be briefly unavailable; skip on upstream outage,
+    # fail on a real parse regression (empty near a major city = broken).
+    from custom_components.fuelcompare_ie.providers.base import ProviderError
+
+    prov = NlPompwijzerProvider(latitude=52.3676, longitude=4.9041, radius_km=5.0)
+    try:
+        stations = await prov.async_list_stations(
+            session, lat=52.3676, lng=4.9041, radius_km=5.0
+        )
+    except ProviderError as err:
+        msg = str(err).lower()
+        if "http 5" in msg or "request failed" in msg or "timed out" in msg:
+            pytest.skip(f"PompWijzer unreachable (upstream outage): {err}")
+        raise
+    assert stations, "NL PompWijzer: no Amsterdam stations"
+    data = await prov.async_fetch(session, stations[0][0])
+    assert any(
+        data.get(k) is not None for k in ("unleaded", "premium_unleaded", "diesel")
+    ), f"NL PompWijzer: no fuel prices for {stations[0][0]} ({data})"
 
 
 # ── NO: Drivstoffpriser — Oslo (requires API key) ──────────────────────────
