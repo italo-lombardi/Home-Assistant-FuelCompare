@@ -26,6 +26,7 @@ from custom_components.fuelcompare_ie.providers.at_econtrol import AtEcontrolPro
 from custom_components.fuelcompare_ie.providers.au_fuelwatch import AuFuelwatchProvider
 from custom_components.fuelcompare_ie.providers.au_nsw import AuNswProvider
 from custom_components.fuelcompare_ie.providers.au_qld import AuQldProvider
+from custom_components.fuelcompare_ie.providers.au_sa import AuSaProvider
 from custom_components.fuelcompare_ie.providers.au_vic import AuVicProvider
 from custom_components.fuelcompare_ie.providers.ba_fuel import BaFuelProvider
 from custom_components.fuelcompare_ie.providers.be_carbu import BeCarbuProvider
@@ -206,6 +207,25 @@ async def test_au_vic_melbourne(session) -> None:
         session, lat=-37.8136, lng=144.9631, radius_km=10.0
     )
     assert stations, "AU VIC: no Melbourne stations"
+
+
+# ── AU SA SAFPIS — Adelaide (requires subscriber token) ─────────────────────
+@pytest.mark.skip(
+    reason="SAFPIS requires a subscriber token; supply via env if testing."
+)
+async def test_au_sa_adelaide(session) -> None:
+    import os
+
+    api_key = os.environ.get("AU_SA_API_KEY")
+    if not api_key:
+        pytest.skip("Set AU_SA_API_KEY to smoke-test this provider.")
+    prov = AuSaProvider(
+        "", api_key=api_key, latitude=-34.9285, longitude=138.6007, radius_km=10.0
+    )
+    stations = await prov.async_list_stations(
+        session, lat=-34.9285, lng=138.6007, radius_km=10.0
+    )
+    assert stations, "AU SA SAFPIS: no Adelaide stations"
 
 
 # ── location_search multi-station providers (affected by #44 unique_id fix) ─
