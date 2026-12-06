@@ -13,7 +13,13 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .providers.base import BaseProvider, ProviderError, StationData
+from .const import EVENT_PRICE_CHANGED, STALE_FETCH_INTERVAL_MULTIPLIER
+from .providers.base import (
+    FUEL_PRICE_KEYS,
+    BaseProvider,
+    ProviderError,
+    StationData,
+)
 
 if TYPE_CHECKING:  # pragma: no cover
     from datetime import datetime
@@ -41,6 +47,10 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
         self.station_id = station_id
         self._provider = provider
         self.last_successful_fetch: datetime | None = None
+        # Previous poll's StationData, kept so price sensors can expose a
+        # delta/direction and so we only fire price-changed events on a real
+        # change. None until the second successful poll.
+        self.previous_data: StationData | None = None
 
     @property
     def provider_capabilities(self) -> frozenset[str]:
@@ -74,6 +84,14 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
             _LOGGER.debug("Starting data update for station %s", self.station_id)
             data = await self._provider.async_fetch(session, self.station_id)
             self.last_successful_fetch = dt_util.utcnow()
+            # self.data still holds the prior poll's result here (the base class
+            # assigns the return value afterwards). Fire a price-changed event
+            # per fuel whose value actually moved, then remember it for the
+            # sensors' delta attributes.
+            previous = self.data
+            if previous is not None:
+                self._fire_price_changes(previous, data)
+            self.previous_data = previous
             return data
         except ClientError as err:
             _LOGGER.warning(
@@ -102,3 +120,42 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
                 "Unexpected error fetching station %s: %s", self.station_id, err
             )
             raise UpdateFailed(f"Unexpected error: {type(err).__name__}") from err
+
+    # ---- Price-change events & staleness ----------------------------------------
+
+    def _fire_price_changes(self, previous: StationData, current: StationData) -> None:
+        """Fire one bus event per fuel whose price changed between polls.
+
+        Only fuels present in both polls with a differing, non-None price fire
+        an event — a fuel appearing/disappearing or a None value is not a
+        "price change". Keeps the HA bus quiet on the common unchanged poll.
+        """
+        for key in FUEL_PRICE_KEYS:
+            old = previous.get(key)
+            new = current.get(key)
+            if old is None or new is None or old == new:
+                continue
+            self.hass.bus.async_fire(
+                EVENT_PRICE_CHANGED,
+                {
+                    "station_id": self.station_id,
+                    "fuel_type": key,
+                    "old_price": old,
+                    "new_price": new,
+                },
+            )
+
+    @property
+    def is_stale(self) -> bool:
+        """True when the last successful fetch is older than the stale window.
+
+        The window is STALE_FETCH_INTERVAL_MULTIPLIER × the poll interval, so a
+        single missed cycle does not flag staleness. False until the first
+        successful fetch.
+        """
+        if self.last_successful_fetch is None:
+            return False
+        if self.update_interval is None:
+            return False
+        window = self.update_interval * STALE_FETCH_INTERVAL_MULTIPLIER
+        return dt_util.utcnow() - self.last_successful_fetch > window

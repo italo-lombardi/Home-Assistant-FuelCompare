@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Fuel-price sensors now expose price movement.** Each price sensor gains
+  `price_previous`, `price_change`, and `price_direction` (up / down /
+  unchanged) attributes comparing the latest poll with the previous one, plus
+  a `price_is_stale` flag that turns on when the data source hasn't refreshed
+  within three poll intervals.
+- **New `fuelcompare_ie_price_changed` event.** The integration fires a
+  Home Assistant bus event whenever a tracked fuel price changes between polls
+  (payload: `station_id`, `fuel_type`, `old_price`, `new_price`), so
+  automations can react to price moves.
+
 ## [0.7.5] - 2026-12-04
 
 ### Removed

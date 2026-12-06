@@ -5,6 +5,14 @@ import homeassistant.const as _ha_const
 
 DOMAIN = "fuelcompare_ie"
 
+# Event fired on the HA bus when a tracked fuel price changes between polls.
+# Payload: {station_id, station_name, fuel_type, old_price, new_price}.
+EVENT_PRICE_CHANGED = f"{DOMAIN}_price_changed"
+
+# A price is considered stale when the last successful fetch is older than this
+# multiple of the provider's poll interval (covers one missed cycle + slack).
+STALE_FETCH_INTERVAL_MULTIPLIER = 3
+
 # Config flow
 CONF_STATION_ID = "station_id"
 CONF_COUNTRY = "country"

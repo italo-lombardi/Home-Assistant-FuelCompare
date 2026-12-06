@@ -23,6 +23,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from .const import CONF_STATION_PAGE_URL, DAYS, DOMAIN
 from .coordinator import FuelCompareIECoordinator
 from .helpers import _device_info
+from .providers.base import FUEL_PRICE_KEYS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,6 +47,14 @@ _PRICE_SENSOR_REGISTRY: dict[str, tuple[str, str]] = {
     "premium_diesel": ("premium_diesel", "mdi:gas-station-outline"),
     "adblue": ("adblue", "mdi:water"),
 }
+
+# The price-sensor registry and the shared FUEL_PRICE_KEYS set (used by the
+# coordinator for price-changed events + deltas) must list exactly the same
+# fuels — guard against drift at import time.
+assert set(_PRICE_SENSOR_REGISTRY) == FUEL_PRICE_KEYS, (
+    "sensor._PRICE_SENSOR_REGISTRY and base.FUEL_PRICE_KEYS disagree: "
+    f"{set(_PRICE_SENSOR_REGISTRY) ^ FUEL_PRICE_KEYS}"
+)
 
 # ── Info sensor registry ──────────────────────────────────────────────────────
 #
@@ -271,6 +280,28 @@ class FuelPriceSensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEntity)
                 parsed = _parse_lastupdated(self.coordinator.data.get("lastupdated"))
                 if parsed is not None:
                     attrs["price_last_updated"] = parsed.isoformat()
+
+        # Price movement vs the previous poll + a staleness flag. previous_data
+        # is None until the second successful poll, so these appear once a
+        # comparison exists.
+        current = (
+            self.coordinator.data.get(self._fuel_type)
+            if self.coordinator.data
+            else None
+        )
+        previous = (
+            self.coordinator.previous_data.get(self._fuel_type)
+            if self.coordinator.previous_data
+            else None
+        )
+        if isinstance(current, (int, float)) and isinstance(previous, (int, float)):
+            delta = round(current - previous, 4)
+            attrs["price_previous"] = previous
+            attrs["price_change"] = delta
+            attrs["price_direction"] = (
+                "up" if delta > 0 else "down" if delta < 0 else "unchanged"
+            )
+        attrs["price_is_stale"] = self.coordinator.is_stale
         return attrs
 
 
