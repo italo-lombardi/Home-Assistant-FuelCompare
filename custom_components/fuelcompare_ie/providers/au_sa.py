@@ -17,7 +17,7 @@ flow collects the token as the API key.
 
 Endpoints used
 --------------
-  GET /Subscriber/GetCountryFuelTypes?countryId=21            → FuelId → Name
+  GET /Subscriber/GetCountryBrands?countryId=21               → BrandId → Name
   GET /Subscriber/GetFullSiteDetails?countryId=21
         &geoRegionLevel=3&geoRegionId=4                        → site registry
   GET /Price/GetSitesPrices?countryId=21
@@ -40,7 +40,13 @@ Fuel type mapping (SAFPIS FuelId → StationData key)
   8  Premium Unleaded 98     → premium_unleaded   (cheaper of 95/98 wins)
   12 e10                     → e10
   14 Premium Diesel          → premium_diesel
+  19 E85                     → e85
 All other FuelIds are ignored.
+
+Only FuelIds 5 (Premium 95) and 14 (Premium Diesel) are confirmed against the
+published SAFPIS API guide; the rest are from the scheme's documented fuel-id
+constants but are unverified live (confirming them needs GetCountryFuelTypes
+plus a subscriber token). See the note on ``_FUELID_MAP``.
 """
 
 from __future__ import annotations
@@ -68,6 +74,11 @@ _DEFAULT_RADIUS_KM = 10.0
 
 # SAFPIS FuelId → StationData key. When two FuelIds map to one key (95/98 both
 # premium_unleaded), the cheaper price wins (see _build_station_data).
+# ponytail: only ids 5 and 14 are confirmed against the published SAFPIS API
+# guide; 2/3/4/8/12/19 come from the scheme's documented fuel-id constants but
+# are unverified live (need GetCountryFuelTypes + a subscriber token to
+# confirm). A tester with a token should validate these; adjust if any id is
+# wrong. Wrong id→key only mislabels one fuel, never crashes.
 _FUELID_MAP: dict[int, str] = {
     2: "unleaded",
     3: "diesel",
