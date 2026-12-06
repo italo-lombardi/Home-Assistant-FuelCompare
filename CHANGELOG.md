@@ -29,10 +29,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Home Assistant bus event whenever a tracked fuel price changes between polls
   (payload: `station_id`, `station_name`, `fuel_type`, `old_price`,
   `new_price`), so automations can react to price moves.
-- **41-language translation coverage.** Six new locales added: Chinese
-  Simplified (`zh-Hans`), Chinese Traditional (`zh-Hant`), Russian (`ru`),
-  Japanese (`ja`), Korean (`ko`), and Turkish (`tr`). Coverage now matches
-  the ~30-language target set by HA core for high-quality integrations.
 
 ### Removed
 - **Removed the dead `ie_fuelcompare` provider.** fuelcompare.ie went offline
@@ -52,13 +48,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   samples) so a tester who enables debug logging produces logs we can debug the
   live Service Victoria API from. The consumer-id (API key) is never logged.
   The verbose response-body samples are temporary and will be removed once the
-  provider is confirmed working against the live API.
-
-### Added
-- **41-language translation coverage.** Six new locales added: Chinese
-  Simplified (`zh-Hans`), Chinese Traditional (`zh-Hant`), Russian (`ru`),
-  Japanese (`ja`), Korean (`ko`), and Turkish (`tr`). Coverage now matches
-  the ~30-language target set by HA core for high-quality integrations.
+  provider is confirmed working against the live API. Testers with a Service
+  Victoria API key are welcome — enable the provider and report results.
 
 ### Fixed
 - **Sweden (`se_bensinpriser`) returned no stations.** The bensinpriser.nu
