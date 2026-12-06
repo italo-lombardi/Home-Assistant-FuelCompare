@@ -15,6 +15,7 @@ from .be_carbu import BeCarbuProvider
 from .ca_qc import CaQcProvider
 from .ch_tcs import ChTcsProvider
 from .cz_ccs import CzCcsProvider
+from .cz_mbenzin import CzMbenzinProvider
 from .de_tankerkoenig import DeTankerkoenigProvider
 from .dk_fuelfinder import DkFuelFinderProvider
 from .es_minetur import EsMineturProvider
@@ -53,6 +54,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     BeCarbuProvider.PROVIDER_KEY: BeCarbuProvider,
     HRMzoeProvider.PROVIDER_KEY: HRMzoeProvider,
     CzCcsProvider.PROVIDER_KEY: CzCcsProvider,
+    CzMbenzinProvider.PROVIDER_KEY: CzMbenzinProvider,
     DkFuelFinderProvider.PROVIDER_KEY: DkFuelFinderProvider,
     FiTankilleProvider.PROVIDER_KEY: FiTankilleProvider,
     FrCarburantsProvider.PROVIDER_KEY: FrCarburantsProvider,
@@ -102,6 +104,7 @@ _all_provider_keys = [
     BeCarbuProvider.PROVIDER_KEY,
     HRMzoeProvider.PROVIDER_KEY,
     CzCcsProvider.PROVIDER_KEY,
+    CzMbenzinProvider.PROVIDER_KEY,
     DkFuelFinderProvider.PROVIDER_KEY,
     FiTankilleProvider.PROVIDER_KEY,
     FrCarburantsProvider.PROVIDER_KEY,
