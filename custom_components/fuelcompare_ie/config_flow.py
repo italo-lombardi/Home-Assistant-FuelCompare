@@ -80,6 +80,8 @@ _COUNTRY_NAMES: dict[str, str] = {
     "AU": "Australia",
     # Americas
     "CA": "Canada",
+    # Asia
+    "KR": "South Korea",
     # Cross-country / aggregated
     "EU": "European Union (Oil Bulletin)",
 }

@@ -46,6 +46,7 @@ from custom_components.fuelcompare_ie.providers.gb_fuelfinder import (
 from custom_components.fuelcompare_ie.providers.gr_fuelgov import GrFuelgovProvider
 from custom_components.fuelcompare_ie.providers.is_fuel import IsFuelProvider
 from custom_components.fuelcompare_ie.providers.it_mase import ItMaseProvider
+from custom_components.fuelcompare_ie.providers.kr_opinet import KrOpinetProvider
 from custom_components.fuelcompare_ie.providers.lt_saurida import LtSauridaProvider
 from custom_components.fuelcompare_ie.providers.lu_carbu import LuCarbuProvider
 from custom_components.fuelcompare_ie.providers.lu_petrol import LuPetrolProvider
@@ -226,6 +227,21 @@ async def test_au_sa_adelaide(session) -> None:
         session, lat=-34.9285, lng=138.6007, radius_km=10.0
     )
     assert stations, "AU SA SAFPIS: no Adelaide stations"
+
+
+# ── KR: Opinet — national average (requires a free Opinet key) ──────────────
+@pytest.mark.skip(reason="Opinet requires a free API key; supply via env if testing.")
+async def test_kr_opinet_national(session) -> None:
+    import os
+
+    api_key = os.environ.get("KR_OPINET_API_KEY")
+    if not api_key:
+        pytest.skip("Set KR_OPINET_API_KEY to smoke-test this provider.")
+    prov = KrOpinetProvider(api_key=api_key)
+    data = await prov.async_fetch(session, "KR")
+    assert any(data.get(k) for k in ("unleaded", "diesel", "kerosene", "lpg")), (
+        "KR Opinet: no national prices returned"
+    )
 
 
 # ── location_search multi-station providers (affected by #44 unique_id fix) ─
