@@ -37,6 +37,7 @@ from .md_fuel import MdFuelProvider
 from .me_fuel import MeFuelProvider
 from .mt_fuel import MtFuelProvider
 from .nl_anwb import NlAnwbProvider
+from .nl_pompwijzer import NlPompwijzerProvider
 from .no_drivstoff import NoDrivstoffProvider
 from .pl_benzyna import PlBenzynaProvider
 from .pt_dgeg import PtDgegProvider
@@ -69,6 +70,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     MdFuelProvider.PROVIDER_KEY: MdFuelProvider,
     MeFuelProvider.PROVIDER_KEY: MeFuelProvider,
     NlAnwbProvider.PROVIDER_KEY: NlAnwbProvider,
+    NlPompwijzerProvider.PROVIDER_KEY: NlPompwijzerProvider,
     NoDrivstoffProvider.PROVIDER_KEY: NoDrivstoffProvider,
     PlBenzynaProvider.PROVIDER_KEY: PlBenzynaProvider,
     PtDgegProvider.PROVIDER_KEY: PtDgegProvider,
@@ -119,6 +121,7 @@ _all_provider_keys = [
     MdFuelProvider.PROVIDER_KEY,
     MeFuelProvider.PROVIDER_KEY,
     NlAnwbProvider.PROVIDER_KEY,
+    NlPompwijzerProvider.PROVIDER_KEY,
     NoDrivstoffProvider.PROVIDER_KEY,
     PlBenzynaProvider.PROVIDER_KEY,
     PtDgegProvider.PROVIDER_KEY,
