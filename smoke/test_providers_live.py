@@ -47,6 +47,7 @@ from custom_components.fuelcompare_ie.providers.is_fuel import IsFuelProvider
 from custom_components.fuelcompare_ie.providers.it_mase import ItMaseProvider
 from custom_components.fuelcompare_ie.providers.lt_saurida import LtSauridaProvider
 from custom_components.fuelcompare_ie.providers.lu_carbu import LuCarbuProvider
+from custom_components.fuelcompare_ie.providers.lu_petrol import LuPetrolProvider
 from custom_components.fuelcompare_ie.providers.me_fuel import MeFuelProvider
 from custom_components.fuelcompare_ie.providers.no_drivstoff import (
     NoDrivstoffProvider,
@@ -122,6 +123,27 @@ async def test_lu_carbu_luxembourg_city(session) -> None:
         session, lat=49.6116, lng=6.1319, radius_km=10.0
     )
     assert stations, "LU carbu: no Luxembourg City stations"
+
+
+# ── LU: petrol.lu official max prices — national ────────────────────────────
+async def test_lu_petrol_national(session) -> None:
+    # petrol.lu is a WordPress site prone to 5xx outages. Skip (don't fail) when
+    # the site itself is unreachable/erroring; still fail on a parse regression
+    # once the page is served. The fixture-based unit test is the green gate.
+    from custom_components.fuelcompare_ie.providers.base import ProviderError
+
+    prov = LuPetrolProvider("LU")
+    try:
+        data = await prov.async_fetch(session, "LU")
+    except ProviderError as err:
+        msg = str(err).lower()
+        if "http 5" in msg or "could not reach" in msg or "timed out" in msg:
+            pytest.skip(f"petrol.lu unreachable (upstream outage): {err}")
+        raise  # parse/no-table errors are real regressions — fail loudly
+    assert any(
+        data.get(k) is not None
+        for k in ("unleaded", "premium_unleaded", "diesel", "kerosene")
+    ), f"LU petrol.lu: no fuel prices in national maximum ({data})"
 
 
 # ── ME: Min. of Energy — Podgorica ──────────────────────────────────────────
