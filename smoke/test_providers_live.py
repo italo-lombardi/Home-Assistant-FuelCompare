@@ -340,6 +340,36 @@ async def test_it_mase_rome(session) -> None:
     assert stations, "IT MASE: no Rome stations"
 
 
+async def test_it_mase_fetch_with_enrichment(session) -> None:
+    """async_fetch returns live prices AND runs the osservaprezzi detail
+    enrichment path (phone/website/services) without breaking the fetch.
+
+    Picks a real Rome-area station from the live list, fetches it, and asserts
+    at least one fuel price came back. Enrichment fields are best-effort (a
+    given station may have none), so we assert the fetch SUCCEEDS and prices
+    are present — proving the extra detail call never breaks the price path.
+    """
+    prov = ItMaseProvider("", latitude=41.9028, longitude=12.4964, radius_km=5.0)
+    stations = await prov.async_list_stations(
+        session, lat=41.9028, lng=12.4964, radius_km=5.0
+    )
+    assert stations, "IT MASE: no Rome stations to fetch"
+    station_id = stations[0][0]
+    data = await prov.async_fetch(session, station_id)
+    assert any(
+        data.get(k) is not None
+        for k in ("unleaded", "diesel", "lpg", "cng", "premium_unleaded")
+    ), f"IT MASE: no fuel price for station {station_id}: {data}"
+    # Enrichment keys, when present, must be the right types (never crash the
+    # fetch). amenities is a dict; phone/website are strings.
+    if data.get("amenities") is not None:
+        assert isinstance(data["amenities"], dict)
+    if data.get("phone") is not None:
+        assert isinstance(data["phone"], str)
+    if data.get("website") is not None:
+        assert isinstance(data["website"], str)
+
+
 # ── LT: saurida.lt — Vilnius ────────────────────────────────────────────────
 async def test_lt_saurida_vilnius(session) -> None:
     prov = LtSauridaProvider("")

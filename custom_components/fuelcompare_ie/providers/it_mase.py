@@ -57,6 +57,10 @@ _LOGGER = logging.getLogger(__name__)
 _PRICE_URL = "https://www.mimit.gov.it/images/exportCSV/prezzo_alle_8.csv"
 _META_URL = "https://www.mimit.gov.it/images/exportCSV/anagrafica_impianti_attivi.csv"
 
+# Osservaprezzi per-station detail API (phone/website/services). Best-effort
+# enrichment only — a failure here must never break the price fetch.
+_DETAIL_URL = "https://carburanti.mise.gov.it/ospzApi/registry/servicearea/{station_id}"
+
 # ── HTTP settings ─────────────────────────────────────────────────────────────
 
 _HEADERS: dict[str, str] = {
@@ -282,6 +286,47 @@ def _cheapest_price(prices: list[float]) -> float | None:
     return round(min(prices), 3)
 
 
+def _clean_str(value: object) -> str:
+    """Return a stripped string only when ``value`` is a str, else ''.
+
+    Guards against non-string JSON values (e.g. a numeric phoneNumber) that
+    would raise AttributeError on ``.strip()`` and crash the price fetch.
+    """
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _merge_detail(data: StationData, detail: dict[str, Any]) -> None:
+    """Merge best-effort enrichment fields from the detail API into StationData.
+
+    Mutates ``data`` in place. Only sets keys when the detail payload actually
+    carries a non-empty value, so a sparse detail record never blanks out data
+    already present. Non-string field values are ignored (never raise).
+
+    Args:
+        data:   StationData dict to enrich (mutated).
+        detail: Parsed JSON from the osservaprezzi per-station detail API.
+    """
+    phone = _clean_str(detail.get("phoneNumber"))
+    if phone:
+        data["phone"] = phone
+
+    website = _clean_str(detail.get("website"))
+    if website:
+        data["website"] = website
+
+    # services: list of {id, description} → amenities dict {description: True}.
+    services = detail.get("services")
+    if isinstance(services, list):
+        amenities: dict[str, bool] = {}
+        for svc in services:
+            if isinstance(svc, dict):
+                desc = _clean_str(svc.get("description"))
+                if desc:
+                    amenities[desc] = True
+        if amenities:
+            data["amenities"] = amenities
+
+
 def _build_station_data(
     station_id: str,
     meta: dict[str, Any],
@@ -365,6 +410,11 @@ class ItMaseProvider(BaseProvider):
             "address",
             "latitude",
             "longitude",
+            # Identity/contact + services enrichment from the per-station
+            # osservaprezzi detail API (best-effort; may be absent per station).
+            "phone",
+            "website",
+            "amenities",
         }
     )
 
@@ -439,7 +489,15 @@ class ItMaseProvider(BaseProvider):
             )
 
         last_updated = self._extract_latest_timestamp(timestamps_data, station_id)
-        return _build_station_data(station_id, meta, prices, last_updated)
+        data = _build_station_data(station_id, meta, prices, last_updated)
+
+        # Best-effort enrichment: phone/website/services from the per-station
+        # detail API. Never let this break the price fetch — on any failure the
+        # station data is returned without the extra fields.
+        detail = await self._fetch_station_detail(session, station_id)
+        if detail:
+            _merge_detail(data, detail)
+        return data
 
     async def async_fetch_station_name(
         self,
@@ -471,6 +529,45 @@ class ItMaseProvider(BaseProvider):
         except Exception as err:
             _LOGGER.debug("Failed to fetch station name for %s: %s", station_id, err)
         return None
+
+    async def _fetch_station_detail(
+        self,
+        session: ClientSession,
+        station_id: str,
+    ) -> dict[str, Any] | None:
+        """Return the per-station detail payload, or None on any failure.
+
+        Best-effort enrichment via the osservaprezzi detail API. This is never
+        allowed to break the price fetch, so ALL errors (network, HTTP, JSON,
+        unexpected shape) are swallowed and return None — the caller then simply
+        omits the enrichment fields.
+
+        Args:
+            session:    aiohttp ClientSession.
+            station_id: MIMIT idImpianto string.
+
+        Returns:
+            Parsed JSON dict, or None.
+        """
+        url = _DETAIL_URL.format(station_id=station_id)
+        try:
+            async with session.get(url, headers=_HEADERS, timeout=_TIMEOUT) as response:
+                if response.status != 200:
+                    _LOGGER.debug(
+                        "Station detail for %s returned HTTP %s; skipping enrichment",
+                        station_id,
+                        response.status,
+                    )
+                    return None
+                payload = await response.json(content_type=None)
+        except Exception as err:
+            _LOGGER.debug(
+                "Station detail fetch failed for %s: %s; skipping enrichment",
+                station_id,
+                err,
+            )
+            return None
+        return payload if isinstance(payload, dict) else None
 
     async def async_list_stations(
         self,

@@ -17,6 +17,7 @@ from custom_components.fuelcompare_ie.providers.it_mase import (
     _build_station_data,
     _cheapest_price,
     _haversine_km,
+    _merge_detail,
     _parse_dtcomu,
     _parse_meta_csv,
     _parse_price_csv,
@@ -69,11 +70,13 @@ def _make_mock_response(
     status: int = 200,
     content: bytes = b"",
     raise_for_status_exc: Exception | None = None,
+    json_data: object = None,
 ) -> AsyncMock:
     """Build a mock aiohttp response that works as an async context manager."""
     mock_resp = AsyncMock()
     mock_resp.status = status
     mock_resp.read = AsyncMock(return_value=content)
+    mock_resp.json = AsyncMock(return_value=json_data)
     if raise_for_status_exc is not None:
         mock_resp.raise_for_status = MagicMock(side_effect=raise_for_status_exc)
     else:
@@ -88,15 +91,24 @@ def _make_session_with_csvs(
     meta_csv: str = _META_CSV,
     price_encoding: str = "ascii",
     meta_encoding: str = "utf-8",
+    detail_json: object = None,
 ) -> MagicMock:
-    """Return a mock session that serves the price and meta CSV in order."""
+    """Return a mock session serving price CSV, meta CSV, then station detail.
+
+    The third ``session.get`` is the best-effort per-station detail call; by
+    default it serves an empty detail object (no enrichment), so existing
+    price-only assertions are unaffected.
+    """
     price_resp = _make_mock_response(
         content=price_csv.encode(price_encoding, errors="replace")
     )
     meta_resp = _make_mock_response(
         content=meta_csv.encode(meta_encoding, errors="replace")
     )
-    responses = iter([price_resp, meta_resp])
+    detail_resp = _make_mock_response(
+        json_data=detail_json if detail_json is not None else {}
+    )
+    responses = iter([price_resp, meta_resp, detail_resp])
 
     session = MagicMock()
     session.get = MagicMock(side_effect=lambda *a, **kw: next(responses))
@@ -1060,12 +1072,12 @@ async def test_async_fetch_prices_are_eur_per_litre() -> None:
     assert data["unleaded"] < 10.0
 
 
-async def test_async_fetch_makes_two_http_requests() -> None:
-    """async_fetch issues exactly two HTTP GET requests (price + meta CSV)."""
+async def test_async_fetch_makes_three_http_requests() -> None:
+    """async_fetch issues three GETs: price CSV + meta CSV + station detail."""
     session = _make_session_with_csvs()
     provider = ItMaseProvider("3464")
     await provider.async_fetch(session, "3464")
-    assert session.get.call_count == 2
+    assert session.get.call_count == 3
 
 
 async def test_async_fetch_requests_correct_urls() -> None:
@@ -1555,3 +1567,148 @@ async def test_async_list_stations_label_omits_address_when_absent() -> None:
     assert "(#" in label
     # No comma separating name from ID
     assert label.count(",") == 0
+
+
+# ---------------------------------------------------------------------------
+# Enrichment: osservaprezzi per-station detail (phone/website/services)
+# ---------------------------------------------------------------------------
+
+
+def test_capabilities_include_enrichment_fields() -> None:
+    """CAPABILITIES advertises the detail-API enrichment fields."""
+    caps = ItMaseProvider.CAPABILITIES
+    assert "phone" in caps
+    assert "website" in caps
+    assert "amenities" in caps
+
+
+def test_merge_detail_sets_phone_and_website() -> None:
+    """_merge_detail copies non-empty phone/website into the data dict."""
+    data = {"name": "X"}
+    _merge_detail(data, {"phoneNumber": "0733/801424", "website": "https://e.com/"})
+    assert data["phone"] == "0733/801424"
+    assert data["website"] == "https://e.com/"
+
+
+def test_merge_detail_maps_services_to_amenities() -> None:
+    """services list -> amenities dict keyed by description, value True."""
+    data = {}
+    _merge_detail(
+        data,
+        {
+            "services": [
+                {"id": "6", "description": "Bancomat"},
+                {"id": "1", "description": "Food&Beverage"},
+            ]
+        },
+    )
+    assert data["amenities"] == {"Bancomat": True, "Food&Beverage": True}
+
+
+def test_merge_detail_ignores_empty_and_blank_values() -> None:
+    """Empty phone/website/services do not create keys (no blanking)."""
+    data = {"name": "X"}
+    _merge_detail(data, {"phoneNumber": "", "website": "   ", "services": []})
+    assert "phone" not in data
+    assert "website" not in data
+    assert "amenities" not in data
+
+
+def test_merge_detail_skips_non_list_services() -> None:
+    """A non-list services value is ignored, not crashed on."""
+    data = {}
+    _merge_detail(data, {"services": "not-a-list"})
+    assert "amenities" not in data
+
+
+def test_merge_detail_ignores_non_string_fields() -> None:
+    """Non-string phone/website/description values are ignored, never raise.
+
+    Regression: a numeric phoneNumber/website would hit .strip() and crash the
+    whole fetch (the merge runs outside the detail-fetch try/except).
+    """
+    data = {"name": "X"}
+    _merge_detail(
+        data,
+        {
+            "phoneNumber": 123,
+            "website": 456,
+            "services": [{"description": 789}, {"description": "Bar"}],
+        },
+    )
+    assert "phone" not in data
+    assert "website" not in data
+    assert data["amenities"] == {"Bar": True}
+
+
+def test_merge_detail_skips_services_without_description() -> None:
+    """Service entries lacking a description are skipped."""
+    data = {}
+    _merge_detail(data, {"services": [{"id": "6"}, {"description": ""}, "junk"]})
+    assert "amenities" not in data
+
+
+async def test_fetch_station_detail_returns_payload_on_200() -> None:
+    """_fetch_station_detail returns the parsed JSON dict on HTTP 200."""
+    resp = _make_mock_response(status=200, json_data={"phoneNumber": "123"})
+    session = MagicMock()
+    session.get = MagicMock(return_value=resp)
+    provider = ItMaseProvider("3464")
+    out = await provider._fetch_station_detail(session, "3464")
+    assert out == {"phoneNumber": "123"}
+
+
+async def test_fetch_station_detail_returns_none_on_non_200() -> None:
+    """A non-200 detail response yields None (enrichment skipped)."""
+    resp = _make_mock_response(status=500, json_data={"x": 1})
+    session = MagicMock()
+    session.get = MagicMock(return_value=resp)
+    provider = ItMaseProvider("3464")
+    assert await provider._fetch_station_detail(session, "3464") is None
+
+
+async def test_fetch_station_detail_returns_none_on_exception() -> None:
+    """Any network/parse error yields None, never raises."""
+    session = MagicMock()
+    session.get = MagicMock(side_effect=ClientError("boom"))
+    provider = ItMaseProvider("3464")
+    assert await provider._fetch_station_detail(session, "3464") is None
+
+
+async def test_fetch_station_detail_returns_none_on_non_dict() -> None:
+    """A non-dict JSON body yields None."""
+    resp = _make_mock_response(status=200, json_data=["not", "a", "dict"])
+    session = MagicMock()
+    session.get = MagicMock(return_value=resp)
+    provider = ItMaseProvider("3464")
+    assert await provider._fetch_station_detail(session, "3464") is None
+
+
+async def test_async_fetch_enriches_with_detail() -> None:
+    """async_fetch merges detail-API phone/website/services into StationData."""
+    session = _make_session_with_csvs(
+        detail_json={
+            "phoneNumber": "0733/801424",
+            "website": "https://cellicarburanti.com/",
+            "services": [{"id": "6", "description": "Bancomat"}],
+        }
+    )
+    provider = ItMaseProvider("3464")
+    data = await provider.async_fetch(session, "3464")
+    assert data["phone"] == "0733/801424"
+    assert data["website"] == "https://cellicarburanti.com/"
+    assert data["amenities"] == {"Bancomat": True}
+
+
+async def test_async_fetch_succeeds_when_detail_fails() -> None:
+    """A failing detail call does not break the price fetch (graceful)."""
+    price_resp = _make_mock_response(content=_PRICE_CSV.encode("ascii"))
+    meta_resp = _make_mock_response(content=_META_CSV.encode("utf-8"))
+    detail_resp = _make_mock_response(status=500)
+    responses = iter([price_resp, meta_resp, detail_resp])
+    session = MagicMock()
+    session.get = MagicMock(side_effect=lambda *a, **kw: next(responses))
+    provider = ItMaseProvider("3464")
+    data = await provider.async_fetch(session, "3464")
+    assert data["unleaded"] > 0.0
+    assert "phone" not in data
