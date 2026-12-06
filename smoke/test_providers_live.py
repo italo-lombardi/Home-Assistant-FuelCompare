@@ -32,6 +32,7 @@ from custom_components.fuelcompare_ie.providers.ba_fuel import BaFuelProvider
 from custom_components.fuelcompare_ie.providers.be_carbu import BeCarbuProvider
 from custom_components.fuelcompare_ie.providers.ca_qc import CaQcProvider
 from custom_components.fuelcompare_ie.providers.ch_tcs import ChTcsProvider
+from custom_components.fuelcompare_ie.providers.cz_mbenzin import CzMbenzinProvider
 from custom_components.fuelcompare_ie.providers.de_tankerkoenig import (
     DeTankerkoenigProvider,
 )
@@ -242,6 +243,25 @@ async def test_kr_opinet_national(session) -> None:
     assert any(data.get(k) for k in ("unleaded", "diesel", "kerosene", "lpg")), (
         "KR Opinet: no national prices returned"
     )
+
+
+# ── CZ: mBenzin.cz — Prague (requires a free access key) ────────────────────
+@pytest.mark.skip(
+    reason="mBenzin.cz requires a free access key; supply via env if testing."
+)
+async def test_cz_mbenzin_prague(session) -> None:
+    import os
+
+    api_key = os.environ.get("CZ_MBENZIN_API_KEY")
+    if not api_key:
+        pytest.skip("Set CZ_MBENZIN_API_KEY to smoke-test this provider.")
+    prov = CzMbenzinProvider(
+        "", api_key=api_key, latitude=50.0875, longitude=14.4213, radius_km=10.0
+    )
+    stations = await prov.async_list_stations(
+        session, lat=50.0875, lng=14.4213, radius_km=10.0
+    )
+    assert stations, "CZ mBenzin: no Prague stations"
 
 
 # ── location_search multi-station providers (affected by #44 unique_id fix) ─
