@@ -28,6 +28,7 @@ from .ie_fuelfinder import IEFuelFinderProvider
 from .ie_pumps import IePumpsProvider
 from .is_fuel import IsFuelProvider
 from .it_mase import ItMaseProvider
+from .kr_opinet import KrOpinetProvider
 from .lt_saurida import LtSauridaProvider
 from .lu_carbu import LuCarbuProvider
 from .lu_petrol import LuPetrolProvider
@@ -82,6 +83,8 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     AuVicProvider.PROVIDER_KEY: AuVicProvider,
     # ── Americas ──────────────────────────────────────────────────────────────
     CaQcProvider.PROVIDER_KEY: CaQcProvider,
+    # ── Asia ──────────────────────────────────────────────────────────────────
+    KrOpinetProvider.PROVIDER_KEY: KrOpinetProvider,
     # ── Cross-country / aggregated ────────────────────────────────────────────
     EuOilBulletinProvider.PROVIDER_KEY: EuOilBulletinProvider,
 }
@@ -128,6 +131,7 @@ _all_provider_keys = [
     AuVicProvider.PROVIDER_KEY,
     CaQcProvider.PROVIDER_KEY,
     EuOilBulletinProvider.PROVIDER_KEY,
+    KrOpinetProvider.PROVIDER_KEY,
 ]
 assert len(_all_provider_keys) == len(set(_all_provider_keys)), (
     f"Duplicate PROVIDER_KEY detected: "
