@@ -286,22 +286,31 @@ def _cheapest_price(prices: list[float]) -> float | None:
     return round(min(prices), 3)
 
 
+def _clean_str(value: object) -> str:
+    """Return a stripped string only when ``value`` is a str, else ''.
+
+    Guards against non-string JSON values (e.g. a numeric phoneNumber) that
+    would raise AttributeError on ``.strip()`` and crash the price fetch.
+    """
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _merge_detail(data: StationData, detail: dict[str, Any]) -> None:
     """Merge best-effort enrichment fields from the detail API into StationData.
 
     Mutates ``data`` in place. Only sets keys when the detail payload actually
     carries a non-empty value, so a sparse detail record never blanks out data
-    already present.
+    already present. Non-string field values are ignored (never raise).
 
     Args:
         data:   StationData dict to enrich (mutated).
         detail: Parsed JSON from the osservaprezzi per-station detail API.
     """
-    phone = (detail.get("phoneNumber") or "").strip()
+    phone = _clean_str(detail.get("phoneNumber"))
     if phone:
         data["phone"] = phone
 
-    website = (detail.get("website") or "").strip()
+    website = _clean_str(detail.get("website"))
     if website:
         data["website"] = website
 
@@ -311,7 +320,7 @@ def _merge_detail(data: StationData, detail: dict[str, Any]) -> None:
         amenities: dict[str, bool] = {}
         for svc in services:
             if isinstance(svc, dict):
-                desc = (svc.get("description") or "").strip()
+                desc = _clean_str(svc.get("description"))
                 if desc:
                     amenities[desc] = True
         if amenities:

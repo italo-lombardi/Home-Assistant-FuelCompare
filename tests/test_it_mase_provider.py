@@ -1621,6 +1621,26 @@ def test_merge_detail_skips_non_list_services() -> None:
     assert "amenities" not in data
 
 
+def test_merge_detail_ignores_non_string_fields() -> None:
+    """Non-string phone/website/description values are ignored, never raise.
+
+    Regression: a numeric phoneNumber/website would hit .strip() and crash the
+    whole fetch (the merge runs outside the detail-fetch try/except).
+    """
+    data = {"name": "X"}
+    _merge_detail(
+        data,
+        {
+            "phoneNumber": 123,
+            "website": 456,
+            "services": [{"description": 789}, {"description": "Bar"}],
+        },
+    )
+    assert "phone" not in data
+    assert "website" not in data
+    assert data["amenities"] == {"Bar": True}
+
+
 def test_merge_detail_skips_services_without_description() -> None:
     """Service entries lacking a description are skipped."""
     data = {}
