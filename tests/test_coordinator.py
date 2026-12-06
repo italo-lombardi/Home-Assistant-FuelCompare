@@ -506,3 +506,110 @@ def test_base_provider_bad_station_page_url_template_raises() -> None:
 
             async def async_fetch_station_name(self, session, station_id):
                 return None
+
+
+# ---------------------------------------------------------------------------
+# Price-change events + staleness + previous_data
+# ---------------------------------------------------------------------------
+
+
+async def test_price_change_fires_event(hass: HomeAssistant) -> None:
+    """A changed fuel price between polls fires one price-changed event."""
+    from pytest_homeassistant_custom_component.common import async_capture_events
+
+    from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
+
+    coordinator = _coordinator(
+        hass,
+        _StubProvider("1", data={"unleaded": 1.90, "diesel": 1.75, "name": "Shell X"}),
+    )
+    coordinator.data = {"unleaded": 1.85, "diesel": 1.75}  # prior poll
+    events = async_capture_events(hass, EVENT_PRICE_CHANGED)
+    with _patched_session():
+        await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert len(events) == 1
+    payload = events[0].data
+    assert payload["fuel_type"] == "unleaded"
+    assert payload["station_name"] == "Shell X"
+    assert payload["old_price"] == 1.85
+    assert payload["new_price"] == 1.90
+    assert coordinator.previous_data == {"unleaded": 1.85, "diesel": 1.75}
+
+
+async def test_no_event_when_prices_unchanged(hass: HomeAssistant) -> None:
+    from pytest_homeassistant_custom_component.common import async_capture_events
+
+    from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
+
+    coordinator = _coordinator(
+        hass, _StubProvider("1", data={"unleaded": 1.85, "diesel": 1.75})
+    )
+    coordinator.data = {"unleaded": 1.85, "diesel": 1.75}
+    events = async_capture_events(hass, EVENT_PRICE_CHANGED)
+    with _patched_session():
+        await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert events == []
+
+
+async def test_no_event_on_none_prices(hass: HomeAssistant) -> None:
+    """A fuel going to/from None is not treated as a price change."""
+    from pytest_homeassistant_custom_component.common import async_capture_events
+
+    from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
+
+    coordinator = _coordinator(
+        hass, _StubProvider("1", data={"unleaded": None, "diesel": 1.75})
+    )
+    coordinator.data = {"unleaded": 1.85, "diesel": 1.75}
+    events = async_capture_events(hass, EVENT_PRICE_CHANGED)
+    with _patched_session():
+        await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert events == []
+
+
+async def test_no_event_on_first_poll(hass: HomeAssistant) -> None:
+    """With no prior data, the first poll fires nothing and sets previous=None."""
+    from pytest_homeassistant_custom_component.common import async_capture_events
+
+    from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
+
+    coordinator = _coordinator(hass, _StubProvider("1", data={"unleaded": 1.85}))
+    events = async_capture_events(hass, EVENT_PRICE_CHANGED)
+    with _patched_session():
+        await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert events == []
+    assert coordinator.previous_data is None
+
+
+async def test_is_stale_false_before_first_fetch(hass: HomeAssistant) -> None:
+    coordinator = _coordinator(hass, _StubProvider("1"))
+    assert coordinator.is_stale is False
+
+
+async def test_is_stale_false_when_recent(hass: HomeAssistant) -> None:
+    import homeassistant.util.dt as dt_util
+
+    coordinator = _coordinator(hass, _StubProvider("1"))
+    coordinator.last_successful_fetch = dt_util.utcnow()
+    assert coordinator.is_stale is False
+
+
+async def test_is_stale_true_when_old(hass: HomeAssistant) -> None:
+    import homeassistant.util.dt as dt_util
+
+    coordinator = _coordinator(hass, _StubProvider("1"))
+    coordinator.last_successful_fetch = dt_util.utcnow() - datetime.timedelta(days=30)
+    assert coordinator.is_stale is True
+
+
+async def test_is_stale_false_when_no_interval(hass: HomeAssistant) -> None:
+    import homeassistant.util.dt as dt_util
+
+    coordinator = _coordinator(hass, _StubProvider("1"))
+    coordinator.update_interval = None
+    coordinator.last_successful_fetch = dt_util.utcnow() - datetime.timedelta(days=30)
+    assert coordinator.is_stale is False

@@ -183,6 +183,25 @@ class StationData(TypedDict, total=False):
 # Used as a reference — providers declare a subset in CAPABILITIES.
 ALL_SENSOR_KEYS: Final[frozenset[str]] = frozenset(StationData.__optional_keys__)
 
+# Numeric fuel-price keys (a subset of StationData). Shared so the sensor
+# platform (price sensors), the coordinator (price-changed events + deltas),
+# and tests all agree on exactly which StationData keys are prices.
+FUEL_PRICE_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "unleaded",
+        "petrol",
+        "diesel",
+        "kerosene",
+        "cng",
+        "lpg",
+        "e10",
+        "e85",
+        "premium_unleaded",
+        "premium_diesel",
+        "adblue",
+    }
+)
+
 
 class BaseProvider(ABC):
     """Abstract base class for a Fuel Compare data provider plugin.

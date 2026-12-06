@@ -1141,3 +1141,57 @@ def test_simple_float_sensor_native_value_none_when_value_none() -> None:
     """
     sensor = _make_simple_float_sensor("latitude", {"latitude": None, "name": "X"})
     assert sensor.native_value is None
+
+
+# ---------------------------------------------------------------------------
+# FuelPriceSensor — price delta / direction / staleness attributes
+# ---------------------------------------------------------------------------
+
+
+def _fuel_sensor_with_prev(current, previous, is_stale=False):
+    """A FuelPriceSensor whose coordinator has previous_data + is_stale set."""
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": current})
+    object.__setattr__(sensor.coordinator, "previous_data", {"unleaded": previous})
+    object.__setattr__(sensor.coordinator, "is_stale", is_stale)
+    return sensor
+
+
+def test_price_direction_up() -> None:
+    attrs = _fuel_sensor_with_prev(1.90, 1.85).extra_state_attributes
+    assert attrs["price_previous"] == 1.85
+    assert attrs["price_change"] == 0.05
+    assert attrs["price_direction"] == "up"
+
+
+def test_price_direction_down() -> None:
+    attrs = _fuel_sensor_with_prev(1.80, 1.85).extra_state_attributes
+    assert attrs["price_change"] == -0.05
+    assert attrs["price_direction"] == "down"
+
+
+def test_price_direction_unchanged() -> None:
+    attrs = _fuel_sensor_with_prev(1.85, 1.85).extra_state_attributes
+    assert attrs["price_direction"] == "unchanged"
+
+
+def test_price_delta_absent_without_previous() -> None:
+    """No previous_data → no delta attrs, but staleness flag still present."""
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    object.__setattr__(sensor.coordinator, "previous_data", None)
+    object.__setattr__(sensor.coordinator, "is_stale", False)
+    attrs = sensor.extra_state_attributes
+    assert "price_change" not in attrs
+    assert attrs["price_is_stale"] is False
+
+
+def test_price_delta_absent_when_current_none() -> None:
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": None})
+    object.__setattr__(sensor.coordinator, "previous_data", {"unleaded": 1.85})
+    object.__setattr__(sensor.coordinator, "is_stale", False)
+    attrs = sensor.extra_state_attributes
+    assert "price_change" not in attrs
+
+
+def test_price_is_stale_true() -> None:
+    attrs = _fuel_sensor_with_prev(1.85, 1.80, is_stale=True).extra_state_attributes
+    assert attrs["price_is_stale"] is True
