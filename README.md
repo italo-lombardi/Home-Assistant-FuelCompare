@@ -12,7 +12,7 @@
 [![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=italo-lombardi&repository=Home-Assistant-FuelCompare&category=integration)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuelcompare_ie)
 
-> ⚠️ **Early multi-country release — testers welcome.** 4 providers are verified end-to-end on production Home Assistant installs (✅ Tested — Ireland ×2 + EU Oil Bulletin + FuelWatch WA), 21 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 11 are currently disabled because their upstream is broken (7 — includes fuelcompare.ie, whose site shut down on 30 June 2026) or requires an API key the project lacks (4) (⚠️ Disabled). See the [status legend](#supported-data-sources) below. Please install, try it out, and [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) for any bug, missing data point, or improvement idea.
+> ⚠️ **Early multi-country release — testers welcome.** 4 providers are verified end-to-end on production Home Assistant installs (✅ Tested — Ireland ×2 + EU Oil Bulletin + FuelWatch WA), 22 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 11 are currently disabled because their upstream is broken (7 — includes fuelcompare.ie, whose site shut down on 30 June 2026) or requires an API key the project lacks (4) (⚠️ Disabled). See the [status legend](#supported-data-sources) below. Please install, try it out, and [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) for any bug, missing data point, or improvement idea.
 
 > **Disclaimer:** This is an independent, unofficial custom integration. It is not affiliated with, endorsed by, or connected to any of the data providers it accesses. All provider names, websites, and trademarks are the property of their respective owners. This project reads publicly available data for personal, non-commercial use only.
 
@@ -61,6 +61,7 @@ Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinat
 | MIMIT/MASE (Italy) | 🇮🇹 Italy | Unleaded, Diesel, LPG, CNG | Location + picker | — | 🤖 Smoke-tested |
 | Saurida (Lithuania) | 🇱🇹 Lithuania | Unleaded, Diesel, Premium, LPG | Location + picker | — | 🤖 Smoke-tested |
 | carbu.com Luxembourg | 🇱🇺 Luxembourg | Unleaded, Diesel, LPG, CNG | Location + picker | — | ⚠️ Disabled |
+| petrol.lu official max prices | 🇱🇺 Luxembourg | Unleaded, Premium, Diesel, Kerosene | Country picker | — | 🤖 Smoke-tested |
 | ANRE (Moldova) | 🇲🇩 Moldova | Unleaded, Diesel | Country picker | — | 🤖 Smoke-tested |
 | Min. of Energy (Montenegro) | 🇲🇪 Montenegro | Unleaded, Diesel, Kerosene | Country picker | — | 🤖 Smoke-tested |
 | Malta | 🇲🇹 Malta | Unleaded, Diesel, LPG, Kerosene | Country picker | — | 🤖 Smoke-tested |

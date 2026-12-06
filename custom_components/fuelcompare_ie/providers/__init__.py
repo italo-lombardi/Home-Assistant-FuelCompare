@@ -29,6 +29,7 @@ from .is_fuel import IsFuelProvider
 from .it_mase import ItMaseProvider
 from .lt_saurida import LtSauridaProvider
 from .lu_carbu import LuCarbuProvider
+from .lu_petrol import LuPetrolProvider
 from .md_fuel import MdFuelProvider
 from .me_fuel import MeFuelProvider
 from .mt_fuel import MtFuelProvider
@@ -59,6 +60,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     ItMaseProvider.PROVIDER_KEY: ItMaseProvider,
     LtSauridaProvider.PROVIDER_KEY: LtSauridaProvider,
     LuCarbuProvider.PROVIDER_KEY: LuCarbuProvider,
+    LuPetrolProvider.PROVIDER_KEY: LuPetrolProvider,
     MtFuelProvider.PROVIDER_KEY: MtFuelProvider,
     MdFuelProvider.PROVIDER_KEY: MdFuelProvider,
     MeFuelProvider.PROVIDER_KEY: MeFuelProvider,
@@ -104,6 +106,7 @@ _all_provider_keys = [
     ItMaseProvider.PROVIDER_KEY,
     LtSauridaProvider.PROVIDER_KEY,
     LuCarbuProvider.PROVIDER_KEY,
+    LuPetrolProvider.PROVIDER_KEY,
     MtFuelProvider.PROVIDER_KEY,
     MdFuelProvider.PROVIDER_KEY,
     MeFuelProvider.PROVIDER_KEY,
