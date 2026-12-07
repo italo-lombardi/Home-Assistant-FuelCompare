@@ -48,6 +48,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Sweden (`se_bensinpriser`) blanked prices silently on a blocked detail page** — a failed detail request (e.g. Cloudflare 403) now raises, so the last prices are kept and the fetch problem is reported.
 - **Sweden (`se_bensinpriser`) station picker now lists nearest stations first** — was alphabetical, which buried nearby stations behind stale ones of the same brand.
 - **Two providers sharing a station ID silently lost all sensors** (e.g. Belgium heating oil + EU Oil Bulletin Belgium, both `BE`) — new entries now get provider-scoped entity and device IDs; existing entries keep their IDs unchanged (re-add an affected entry to fix it).
+- **Belgium (`be_carbu`) Super 98 was always empty** — carbu.com's slug is `SP98`, not `E5`.
+- **Belgium (`be_carbu`) station address was always empty** — the `<br/>` inside the address attribute cut parsing short.
+- **Belgium heating oil (`be_mazout`) showed tomorrow's price** — now reports the maximum price currently in force.
+- **Iceland (`is_fuel`) showed loyalty-card discounts as "Premium" grades** — the feed has no premium fuel; those sensors are removed (existing Premium sensors for Gasvaktin go unavailable).
+- **Slovenia (`si_goriva`) showed €0.001/L at some stations** — the upstream "no price" placeholder now reads as no price.
+- **Netherlands (`nl_anwb`) "last updated" read "in EUR"** — now shows the bulletin date.
 
 ### Internal
 - Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`, `lu_carbu`, `fi_tankille`) now skip while disabled instead of failing, and resume if re-enabled.
