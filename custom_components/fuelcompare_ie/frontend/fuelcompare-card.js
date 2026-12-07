@@ -10,7 +10,7 @@
  * resource. Keep CARD_VERSION in sync with manifest.json "version".
  */
 
-const CARD_VERSION = "0.7.5";
+const CARD_VERSION = "0.8.0";
 
 console.info(
   `%c FUELCOMPARE-CARD %c v${CARD_VERSION} `,
