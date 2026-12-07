@@ -33,6 +33,7 @@ from .const import (
     CONF_STATION_ID,
     DOMAIN,
     LEGACY_DEAD_PROVIDER,
+    STALE_FETCH_INTERVAL_MULTIPLIER,
 )
 from .coordinator import FuelCompareIECoordinator
 from .providers import PROVIDER_REGISTRY
@@ -44,6 +45,47 @@ PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
 CARD_FILENAME = "fuelcompare-card.js"
 CARD_URL = f"/{DOMAIN}/{CARD_FILENAME}"
 _CARD_INSTALLED_KEY = "_card_installed"
+# Per-entry consecutive setup-failure counts, keyed by entry_id. A config entry
+# that is broken from boot gets a fresh coordinator on every ConfigEntryNotReady
+# retry, so the coordinator's own _fail_streak resets each time and its stale
+# nudge never fires. This counter lives in hass.data (survives the retries) so a
+# never-loaded entry still surfaces a repair once it has failed
+# STALE_FETCH_INTERVAL_MULTIPLIER times — the same threshold as the live-poll
+# nudge. Reset + issue cleared on the first successful setup.
+_SETUP_FAIL_COUNTS_KEY = "_setup_fail_counts"
+
+
+def _setup_issue_id(entry: ConfigEntry) -> str:
+    return f"setup_failed_{entry.entry_id}"
+
+
+def _note_setup_failure(hass: HomeAssistant, entry: ConfigEntry, label: str) -> None:
+    """Count a setup failure; raise the repair once it crosses the threshold.
+
+    The counter survives the coordinator rebuild that happens on each
+    ConfigEntryNotReady retry (it lives in hass.data, not on the coordinator),
+    so an entry broken from boot still gets a visible nudge.
+    """
+    counts: dict[str, int] = hass.data[DOMAIN].setdefault(_SETUP_FAIL_COUNTS_KEY, {})
+    counts[entry.entry_id] = counts.get(entry.entry_id, 0) + 1
+    if counts[entry.entry_id] < STALE_FETCH_INTERVAL_MULTIPLIER:
+        return
+    async_create_issue(
+        hass,
+        DOMAIN,
+        _setup_issue_id(entry),
+        is_fixable=False,
+        severity=IssueSeverity.WARNING,
+        translation_key="setup_failed",
+        translation_placeholders={"provider": label, "entry_title": entry.title},
+    )
+
+
+def _clear_setup_failure(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """A successful setup: forget the streak and clear any setup-failed nudge."""
+    counts: dict[str, int] = hass.data[DOMAIN].get(_SETUP_FAIL_COUNTS_KEY, {})
+    counts.pop(entry.entry_id, None)
+    async_delete_issue(hass, DOMAIN, _setup_issue_id(entry))
 
 
 def _card_version() -> str:
@@ -211,7 +253,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     provider_cls = PROVIDER_REGISTRY.get(provider_key)
     if provider_cls is None:
         # No silent default: an unknown provider key fails cleanly rather than
-        # being substituted for another provider the user never chose.
+        # being substituted for another provider the user never chose. Count it
+        # toward the setup-failed nudge (label falls back to the raw key since
+        # no provider class resolved) and re-raise so HA retries.
+        _note_setup_failure(hass, entry, provider_key)
         raise ConfigEntryNotReady(f"Unknown provider {provider_key!r}")
 
     # Pass county to providers that support county_search mode.
@@ -287,9 +332,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, provider, station_id, config_entry=entry
     )
 
-    await coordinator.async_config_entry_first_refresh()
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except ConfigEntryNotReady:
+        # First poll failed: the entry will not load this cycle. Count it so a
+        # persistently broken-from-boot entry (where each retry rebuilds the
+        # coordinator and resets its streak) still surfaces a repair.
+        _note_setup_failure(hass, entry, provider.LABEL)
+        raise
 
     hass.data[DOMAIN][entry.entry_id] = coordinator
+    # Loaded cleanly — drop any setup-failure streak/repair from earlier retries.
+    _clear_setup_failure(hass, entry)
 
     # Warn users of ie_pumps that TLS certificate verification is disabled.
     if provider_key == "ie_pumps":
@@ -355,6 +409,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_delete_issue(hass, DOMAIN, f"fuelcompare_ie_deprecation_{entry.entry_id}")
         async_delete_issue(hass, DOMAIN, f"ie_pumps_tls_disabled_{entry.entry_id}")
         async_delete_issue(hass, DOMAIN, f"provider_stale_{entry.entry_id}")
+        _clear_setup_failure(hass, entry)
         # When the last config entry is gone, forget the card-install marker so
         # a future entry re-registers the resource (version may have changed).
         remaining = [

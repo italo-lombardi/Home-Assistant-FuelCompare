@@ -88,6 +88,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Victoria API key are welcome — enable the provider and report results.
 
 ### Fixed
+- **Broken-from-boot entries now surface a repair.** A station whose data
+  source fails during setup (unreachable upstream, unknown provider key) gets a
+  fresh coordinator on every retry, so the stale nudge — which counts
+  consecutive *poll* failures — never fired for an entry that never loaded.
+  Setup failures are now counted across retries and raise a `setup_failed`
+  repairs issue once they cross the same threshold, pointing to the diagnostics
+  download. It clears automatically once the entry loads.
 - **FuelFinder.ie (`ie_fuelfinder`) returned HTTP 403.** The site's Vercel
   bot-detection gate on the station-list endpoint now rejects non-browser
   User-Agents, so the provider started failing with 403. It now sends the

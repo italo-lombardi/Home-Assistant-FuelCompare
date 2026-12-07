@@ -513,3 +513,140 @@ async def test_dead_only_entry_unloads_without_keyerror() -> None:
 
     assert result is True
     assert f"fuelcompare_ie_deprecation_{entry.entry_id}" in deleted
+
+
+# ---------------------------------------------------------------------------
+# Setup-failure repairs nudge (#103): a broken-from-boot entry gets a fresh
+# coordinator each ConfigEntryNotReady retry, so the coordinator's own streak
+# resets. The hass.data counter survives the retries and raises a repair once
+# it crosses STALE_FETCH_INTERVAL_MULTIPLIER.
+# ---------------------------------------------------------------------------
+
+
+def _setup_fail_hass() -> MagicMock:
+    """A mock hass whose data dict persists across repeated setup calls."""
+    hass = MagicMock()
+    hass.config = MagicMock()
+    hass.data = {}
+    hass.config_entries = MagicMock()
+    return hass
+
+
+async def test_unknown_provider_raises_setup_repair_after_threshold() -> None:
+    """Repeated unknown-provider setup failures raise the setup_failed repair
+    on the STALE_FETCH_INTERVAL_MULTIPLIER-th attempt, not before."""
+    from homeassistant.exceptions import ConfigEntryNotReady
+
+    from custom_components.fuelcompare_ie import async_setup_entry
+    from custom_components.fuelcompare_ie.const import STALE_FETCH_INTERVAL_MULTIPLIER
+
+    entry = _make_entry(provider_key="__nonexistent__", station_id="123")
+    hass = _setup_fail_hass()
+
+    created: list = []
+    with patch(
+        "custom_components.fuelcompare_ie.async_create_issue",
+        side_effect=lambda _h, _d, issue_id, **k: created.append((issue_id, k)),
+    ):
+        for attempt in range(1, STALE_FETCH_INTERVAL_MULTIPLIER + 1):
+            with pytest.raises(ConfigEntryNotReady):
+                await async_setup_entry(hass, entry)
+            if attempt < STALE_FETCH_INTERVAL_MULTIPLIER:
+                assert created == []  # below threshold: no repair yet
+
+    assert len(created) == 1
+    issue_id, kwargs = created[0]
+    assert issue_id == f"setup_failed_{entry.entry_id}"
+    assert kwargs["translation_key"] == "setup_failed"
+    # Unknown key → label falls back to the raw provider key.
+    assert kwargs["translation_placeholders"]["provider"] == "__nonexistent__"
+
+
+async def test_first_refresh_failure_raises_setup_repair_after_threshold() -> None:
+    """A provider that resolves but fails its first refresh every retry raises
+    the setup_failed repair once the streak crosses the threshold."""
+    from homeassistant.exceptions import ConfigEntryNotReady
+
+    from custom_components.fuelcompare_ie import async_setup_entry
+    from custom_components.fuelcompare_ie.const import STALE_FETCH_INTERVAL_MULTIPLIER
+
+    entry = _make_entry(provider_key="ie_pumps", station_id="123")
+    hass = _setup_fail_hass()
+
+    coordinator_mock = MagicMock()
+    coordinator_mock.async_config_entry_first_refresh = AsyncMock(
+        side_effect=ConfigEntryNotReady("boom")
+    )
+
+    created: list = []
+    with (
+        patch(
+            "custom_components.fuelcompare_ie.FuelCompareIECoordinator",
+            return_value=coordinator_mock,
+        ),
+        patch(
+            "custom_components.fuelcompare_ie.async_create_issue",
+            side_effect=lambda _h, _d, issue_id, **k: created.append((issue_id, k)),
+        ),
+    ):
+        for _ in range(STALE_FETCH_INTERVAL_MULTIPLIER):
+            with pytest.raises(ConfigEntryNotReady):
+                await async_setup_entry(hass, entry)
+
+    assert [c[0] for c in created] == [f"setup_failed_{entry.entry_id}"]
+    assert created[0][1]["translation_key"] == "setup_failed"
+
+
+async def test_successful_setup_clears_setup_failure_streak() -> None:
+    """After earlier setup failures, a successful load resets the counter and
+    deletes the setup_failed repair so a recovered entry goes quiet."""
+    from homeassistant.exceptions import ConfigEntryNotReady
+
+    from custom_components.fuelcompare_ie import async_setup_entry
+    from custom_components.fuelcompare_ie.const import STALE_FETCH_INTERVAL_MULTIPLIER
+
+    entry = _make_entry(provider_key="ie_pumps", station_id="123")
+    hass = _setup_fail_hass()
+
+    async def capture_forward(e, platforms):
+        return None
+
+    hass.config_entries.async_forward_entry_setups = capture_forward
+
+    coordinator_mock = MagicMock()
+    # Fail the threshold times, then succeed.
+    coordinator_mock.async_config_entry_first_refresh = AsyncMock(
+        side_effect=[ConfigEntryNotReady("boom")] * STALE_FETCH_INTERVAL_MULTIPLIER
+        + [None]
+    )
+    coordinator_mock.provider_capabilities = frozenset()
+
+    deleted: list = []
+    with (
+        patch(
+            "custom_components.fuelcompare_ie.FuelCompareIECoordinator",
+            return_value=coordinator_mock,
+        ),
+        patch(
+            "custom_components.fuelcompare_ie.async_create_issue",
+            side_effect=lambda *a, **k: None,
+        ),
+        patch(
+            "custom_components.fuelcompare_ie.async_delete_issue",
+            side_effect=lambda _h, _d, issue_id: deleted.append(issue_id),
+        ),
+        patch("custom_components.fuelcompare_ie._async_install_card", AsyncMock()),
+    ):
+        for _ in range(STALE_FETCH_INTERVAL_MULTIPLIER):
+            with pytest.raises(ConfigEntryNotReady):
+                await async_setup_entry(hass, entry)
+        # The counter is at the threshold now.
+        from custom_components.fuelcompare_ie import _SETUP_FAIL_COUNTS_KEY
+
+        counts = hass.data["fuelcompare_ie"][_SETUP_FAIL_COUNTS_KEY]
+        assert counts[entry.entry_id] == STALE_FETCH_INTERVAL_MULTIPLIER
+
+        # Next attempt succeeds.
+        assert await async_setup_entry(hass, entry) is True
+        assert entry.entry_id not in counts  # streak forgotten
+        assert f"setup_failed_{entry.entry_id}" in deleted  # repair cleared
