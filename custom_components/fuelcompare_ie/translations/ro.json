@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie se închide",
-      "description": "Site-ul fuelcompare.ie a fost închis la **30 iunie 2026** și nu mai este accesibil. Stația dvs. **{entry_title}** nu va mai primi actualizări de prețuri. Vă rugăm să ștergeți această intrare și să adăugați una nouă folosind o altă sursă irlandeză de prețuri la combustibili, cum ar fi **FuelFinder IE** sau **IE Pumps**."
+      "description": "Site-ul fuelcompare.ie a fost închis la **30 iunie 2026** și nu mai este accesibil. Stația dvs. **{entry_title}** nu va mai primi actualizări de prețuri. Vă rugăm să ștergeți această intrare și să adăugați una nouă folosind o altă sursă irlandeză de prețuri la combustibili."
     },
     "ie_pumps_tls_disabled": {
       "title": "Verificarea certificatului TLS pumps.ie dezactivată",

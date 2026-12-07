@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie is gesloten",
-      "description": "De website fuelcompare.ie is op **30 juni 2026** gesloten en is niet meer bereikbaar. Uw station **{entry_title}** ontvangt geen prijsupdates meer. Verwijder dit item en voeg een nieuw toe met een andere Ierse brandstofprijsbron, zoals **FuelFinder IE** of **IE Pumps**."
+      "description": "De website fuelcompare.ie is op **30 juni 2026** gesloten en is niet meer bereikbaar. Uw station **{entry_title}** ontvangt geen prijsupdates meer. Verwijder dit item en voeg een nieuw toe met een andere Ierse brandstofprijsbron."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-certificaatverificatie uitgeschakeld",

@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie je ugašen",
-      "description": "Web stranica fuelcompare.ie je ugašena **30. lipnja 2026.** i više nije dostupna. Vaša postaja **{entry_title}** neće primati daljnja ažuriranja cijena. Izbrišite ovaj unos i dodajte novi koristeći drugi irski izvor cijena goriva, kao što su **FuelFinder IE** ili **IE Pumps**."
+      "description": "Web stranica fuelcompare.ie je ugašena **30. lipnja 2026.** i više nije dostupna. Vaša postaja **{entry_title}** neće primati daljnja ažuriranja cijena. Izbrišite ovaj unos i dodajte novi koristeći drugi irski izvor cijena goriva."
     },
     "ie_pumps_tls_disabled": {
       "title": "Provjera TLS certifikata za pumps.ie onemogućena",

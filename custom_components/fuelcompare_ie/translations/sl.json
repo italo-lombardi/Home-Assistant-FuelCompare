@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie je prenehalo delovati",
-      "description": "Spletna stran fuelcompare.ie je bila zaprta **30. junija 2026** in ni več dostopna. Vaša postaja **{entry_title}** ne bo prejemala nadaljnjih posodobitev cen. Izbrišite ta vnos in dodajte novega z drugim irskim virom cen goriva, kot sta **FuelFinder IE** ali **IE Pumps**."
+      "description": "Spletna stran fuelcompare.ie je bila zaprta **30. junija 2026** in ni več dostopna. Vaša postaja **{entry_title}** ne bo prejemala nadaljnjih posodobitev cen. Izbrišite ta vnos in dodajte novega z drugim irskim virom cen goriva."
     },
     "ie_pumps_tls_disabled": {
       "title": "Preverjanje TLS certifikata pumps.ie onemogočeno",

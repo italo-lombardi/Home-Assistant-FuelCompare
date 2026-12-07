@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie sa vypína",
-      "description": "Webová stránka fuelcompare.ie bola vypnutá **30. júna 2026** a nie je viac dostupná. Vaša stanica **{entry_title}** nebude dostávať ďalšie aktualizácie cien. Odstráňte tento záznam a pridajte nový pomocou iného írského zdroja cien palív, napríklad **FuelFinder IE** alebo **IE Pumps**."
+      "description": "Webová stránka fuelcompare.ie bola vypnutá **30. júna 2026** a nie je viac dostupná. Vaša stanica **{entry_title}** nebude dostávať ďalšie aktualizácie cien. Odstráňte tento záznam a pridajte nový pomocou iného írskeho zdroja cien palív."
     },
     "ie_pumps_tls_disabled": {
       "title": "Overenie TLS certifikátu pumps.ie je vypnuté",

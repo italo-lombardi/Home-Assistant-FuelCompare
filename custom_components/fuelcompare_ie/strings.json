@@ -92,7 +92,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie has shut down",
-      "description": "The fuelcompare.ie website was shut down on **30 June 2026** and is no longer reachable. Your station **{entry_title}** will not receive further price updates. Please delete this entry and add a new one using another Irish fuel price source, such as **FuelFinder IE** or **IE Pumps**."
+      "description": "The fuelcompare.ie website was shut down on **30 June 2026** and is no longer reachable. Your station **{entry_title}** will not receive further price updates. Please delete this entry and add a new one using another Irish fuel price source."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS certificate verification disabled",

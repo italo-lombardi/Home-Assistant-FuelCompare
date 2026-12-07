@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie nebveikia",
-      "description": "Svetainė fuelcompare.ie buvo uždaryta **2026 m. birželio 30 d.** ir nebėra pasiekiama. Jūsų stotis **{entry_title}** nebegaus kainų atnaujinimų. Prašome ištrinti šį įrašą ir pridėti naują naudojant kitą Airijos degalų kainų šaltinį, pvz., **FuelFinder IE** arba **IE Pumps**."
+      "description": "Svetainė fuelcompare.ie buvo uždaryta **2026 m. birželio 30 d.** ir nebėra pasiekiama. Jūsų stotis **{entry_title}** nebegaus kainų atnaujinimų. Prašome ištrinti šį įrašą ir pridėti naują naudojant kitą Airijos degalų kainų šaltinį."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS sertifikato patikrinimas išjungtas",

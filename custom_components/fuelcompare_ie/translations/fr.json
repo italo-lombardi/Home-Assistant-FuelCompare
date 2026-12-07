@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie va fermer",
-      "description": "Le site fuelcompare.ie a été fermé le **30 juin 2026** et n'est plus accessible. Votre station **{entry_title}** ne recevra plus de mises à jour de prix. Veuillez supprimer cette entrée et en ajouter une nouvelle en utilisant une autre source irlandaise de prix des carburants, telle que **FuelFinder IE** ou **IE Pumps**."
+      "description": "Le site fuelcompare.ie a été fermé le **30 juin 2026** et n'est plus accessible. Votre station **{entry_title}** ne recevra plus de mises à jour de prix. Veuillez supprimer cette entrée et en ajouter une nouvelle en utilisant une autre source irlandaise de prix des carburants."
     },
     "ie_pumps_tls_disabled": {
       "title": "Vérification du certificat TLS de pumps.ie désactivée",

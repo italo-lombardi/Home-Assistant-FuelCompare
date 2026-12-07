@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie ir slēgts",
-      "description": "Tīmekļa vietne fuelcompare.ie tika slēgta **2026. gada 30. jūnijā** un vairs nav pieejama. Jūsu stacija **{entry_title}** vairs nesaņems cenu atjauninājumus. Lūdzu, dzēsiet šo ierakstu un pievienojiet jaunu, izmantojot citu Īrijas degvielas cenu avotu, piemēram, **FuelFinder IE** vai **IE Pumps**."
+      "description": "Tīmekļa vietne fuelcompare.ie tika slēgta **2026. gada 30. jūnijā** un vairs nav pieejama. Jūsu stacija **{entry_title}** vairs nesaņems cenu atjauninājumus. Lūdzu, dzēsiet šo ierakstu un pievienojiet jaunu, izmantojot citu Īrijas degvielas cenu avotu."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS sertifikāta verifikācija atspējota",

@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie hefur lokað",
-      "description": "Vefsíðan fuelcompare.ie lokaði **30. júní 2026** og er ekki lengur aðgengileg. Stöðin þín **{entry_title}** mun ekki fá frekari verðuppfærslur. Vinsamlegast eyddu þessum færslu og bættu við nýrri með öðrum írskan eldsneytisverðgjafa, eins og **FuelFinder IE** eða **IE Pumps**."
+      "description": "Vefsíðan fuelcompare.ie lokaði **30. júní 2026** og er ekki lengur aðgengileg. Stöðin þín **{entry_title}** mun ekki fá frekari verðuppfærslur. Vinsamlegast eyddu þessari færslu og bættu við nýrri með öðrum írskum eldsneytisverðgjafa."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-vottorðsstaðfesting óvirk",

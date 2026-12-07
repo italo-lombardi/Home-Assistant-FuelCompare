@@ -92,7 +92,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie kapandı",
-      "description": "fuelcompare.ie web sitesi **30 Haziran 2026** tarihinde kapandı ve artık erişilemiyor. **{entry_title}** istasyonunuz bundan sonra fiyat güncellemesi almayacak. Bu girişi silin ve **FuelFinder IE** veya **IE Pumps** gibi başka bir İrlanda yakıt fiyatı kaynağı kullanarak yeni bir giriş ekleyin."
+      "description": "fuelcompare.ie web sitesi **30 Haziran 2026** tarihinde kapandı ve artık erişilemiyor. **{entry_title}** istasyonunuz bundan sonra fiyat güncellemesi almayacak. Bu girişi silin ve başka bir İrlanda yakıt fiyatı kaynağı kullanarak yeni bir giriş ekleyin."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS sertifika doğrulaması devre dışı",

@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie har stängt",
-      "description": "Webbplatsen fuelcompare.ie stängde **30 juni 2026** och är inte längre nåbar. Din station **{entry_title}** kommer inte att ta emot fler prisuppdateringar. Ta bort den här posten och lägg till en ny med en annan irländsk bränslekälla, till exempel **FuelFinder IE** eller **IE Pumps**."
+      "description": "Webbplatsen fuelcompare.ie stängde **30 juni 2026** och är inte längre nåbar. Din station **{entry_title}** kommer inte att ta emot fler prisuppdateringar. Ta bort den här posten och lägg till en ny med en annan irländsk bränslekälla."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-certifikatverifiering inaktiverad",

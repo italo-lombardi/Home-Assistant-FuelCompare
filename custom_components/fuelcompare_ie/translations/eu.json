@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie ixten ari da",
-      "description": "fuelcompare.ie webgunea **2026ko ekainaren 30ean** itxi zen eta jada ez da eskuragarri. Zure **{entry_title}** gasolindegiak ez du prezio-eguneratzarik jasoko. Mesedez, ezabatu sarrera hau eta gehitu berri bat Irlandako beste erregai-prezio iturri bat erabiliz, hala nola **FuelFinder IE** edo **IE Pumps**."
+      "description": "fuelcompare.ie webgunea **2026ko ekainaren 30ean** itxi zen eta jada ez da eskuragarri. Zure **{entry_title}** gasolindegiak ez du prezio-eguneratzarik jasoko. Mesedez, ezabatu sarrera hau eta gehitu berri bat Irlandako beste erregai-prezio iturri bat erabiliz."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS ziurtagiriaren egiaztapena desgaituta",

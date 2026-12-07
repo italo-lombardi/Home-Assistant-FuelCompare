@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie vai pechar",
-      "description": "O sitio web fuelcompare.ie pechou o **30 de xuño de 2026** e xa non é accesible. A súa estación **{entry_title}** non recibirá máis actualizacións de prezos. Elimine esta entrada e engada unha nova usando outra fonte de prezos de combustible irlandesa, como **FuelFinder IE** ou **IE Pumps**."
+      "description": "O sitio web fuelcompare.ie pechou o **30 de xuño de 2026** e xa non é accesible. A súa estación **{entry_title}** non recibirá máis actualizacións de prezos. Elimine esta entrada e engada unha nova usando outra fonte de prezos de combustible irlandesa."
     },
     "ie_pumps_tls_disabled": {
       "title": "Verificación do certificado TLS de pumps.ie desactivada",
