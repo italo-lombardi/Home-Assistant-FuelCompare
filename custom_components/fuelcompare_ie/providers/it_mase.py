@@ -87,6 +87,14 @@ _DESC_TO_KEY: dict[str, str] = {
     "Benzina Super": "premium_unleaded",
 }
 
+# Base fuel key → its attended-service (servito) variant. Only the two
+# mainstream fuels carry a servito split (self vs attended diverge mostly on
+# these; ~40% of stations price servito for them in the MIMIT feed).
+_SERVITO_KEYS: dict[str, str] = {
+    "unleaded": "unleaded_servito",
+    "diesel": "diesel_servito",
+}
+
 
 # ── Module-level CSV parsing helpers ─────────────────────────────────────────
 
@@ -181,6 +189,14 @@ def _parse_price_csv(
 
         station_prices = prices.setdefault(station_id, {})
         station_prices.setdefault(fuel_key, []).append(price)
+
+        # Attended-pump (servito, isSelf="0") price for the two mainstream fuels
+        # is also bucketed under a *_servito key so the dearer staffed-pump rate
+        # is exposed alongside the cheapest (self) price kept in the base key.
+        is_self = parts[3].strip() if len(parts) >= 4 else ""
+        servito_key = _SERVITO_KEYS.get(fuel_key)
+        if servito_key is not None and is_self == "0":
+            station_prices.setdefault(servito_key, []).append(price)
 
         # Keep the latest timestamp seen for this station
         if iso_ts is not None:
@@ -360,6 +376,8 @@ def _build_station_data(
         "lpg": _cheapest_price(prices.get("lpg", [])),
         "cng": _cheapest_price(prices.get("cng", [])),
         "premium_unleaded": _cheapest_price(prices.get("premium_unleaded", [])),
+        "unleaded_servito": _cheapest_price(prices.get("unleaded_servito", [])),
+        "diesel_servito": _cheapest_price(prices.get("diesel_servito", [])),
         "name": meta.get("nome") or None,
         "brand": meta.get("bandiera") or None,
         "address": address,
@@ -403,6 +421,8 @@ class ItMaseProvider(BaseProvider):
             "lpg",
             "cng",
             "premium_unleaded",
+            "unleaded_servito",
+            "diesel_servito",
             "lastupdated",
             "name",
             "brand",

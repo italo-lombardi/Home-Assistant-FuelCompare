@@ -88,6 +88,13 @@ class StationData(TypedDict, total=False):
     premium_diesel: float | None
     """Premium diesel (BP Ultimate, Shell V-Power Diesel, etc.)."""
 
+    unleaded_servito: float | None
+    """Attended-service (servito) unleaded price — Italy, where the staffed
+    pump costs more than self-service (isSelf=0 in the MIMIT feed)."""
+
+    diesel_servito: float | None
+    """Attended-service (servito) diesel price — Italian staffed-pump rate."""
+
     adblue: float | None
     """AdBlue / diesel exhaust fluid."""
 
@@ -198,6 +205,8 @@ FUEL_PRICE_KEYS: Final[frozenset[str]] = frozenset(
         "e85",
         "premium_unleaded",
         "premium_diesel",
+        "unleaded_servito",
+        "diesel_servito",
         "adblue",
     }
 )
