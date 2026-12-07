@@ -10,6 +10,7 @@ from aiohttp import ClientError
 
 from custom_components.fuelcompare_ie.providers.base import ProviderError
 from custom_components.fuelcompare_ie.providers.be_carbu import (
+    _ALL_SLUGS,
     _FUEL_KEY_TO_SLUG,
     _HEADERS,
     _JSON_HEADERS,
@@ -309,8 +310,13 @@ def test_fuel_key_to_slug_unleaded() -> None:
 
 
 def test_fuel_key_to_slug_premium_unleaded() -> None:
-    """_FUEL_KEY_TO_SLUG maps premium_unleaded to 'E5' (Super 98)."""
-    assert _FUEL_KEY_TO_SLUG["premium_unleaded"] == "E5"
+    """_FUEL_KEY_TO_SLUG maps premium_unleaded to 'SP98' (Super 98).
+
+    carbu.com's 'E5' listing page has 0 stations; the real slug is 'SP98'.
+    """
+    assert _FUEL_KEY_TO_SLUG["premium_unleaded"] == "SP98"
+    assert "SP98" in _ALL_SLUGS
+    assert "E5" not in _ALL_SLUGS
 
 
 def test_fuel_key_to_slug_lpg() -> None:
@@ -1721,3 +1727,60 @@ async def test_resolve_location_matches_later_entry() -> None:
 
     assert town == "brussels"
     assert location_id == "42"
+
+
+# ---------------------------------------------------------------------------
+# _parse_station_html — address with <br/> inside data-address, quote handling
+# ---------------------------------------------------------------------------
+
+# Shape copied from the live carbu.com listing (trimmed): data-address holds a
+# literal "<br/>" between street and postcode/city, so the opening tag cannot be
+# cut at the first ">".
+_LIVE_SHAPE_HTML = """\
+<div
+    id="item_1623"
+    data-lat="50.865453809859"
+    data-lng="4.3511250343934"
+    data-id="1623"
+    data-name="Q8 Easy Bruxelles"
+    data-fuelname="Super 98 (E5)"
+    data-price="1.874"
+    data-address="Havenlaan 59<br/>1000 Brussel"
+    class="stationItem panel panel-default">
+  <div class="panel-heading"></div>
+</div>
+"""
+
+
+def test_parse_station_html_address_with_br_in_attribute() -> None:
+    """data-address containing <br/> is parsed whole and rendered with ', '."""
+    result = _parse_station_html(_LIVE_SHAPE_HTML, "premium_unleaded")
+    assert len(result) == 1
+    st = result[0]
+    assert st["address"] == "Havenlaan 59, 1000 Brussel"
+    assert st["station_id"] == "1623"
+    assert st["name"] == "Q8 Easy Bruxelles"
+    assert st["price"] == pytest.approx(1.874)
+    assert st["latitude"] == pytest.approx(50.865453809859)
+
+
+def test_parse_station_html_apostrophe_inside_double_quoted_attr() -> None:
+    """An apostrophe in a double-quoted value (L'Etoile) is not a terminator."""
+    html = (
+        '<div id="item_5" data-id="5" data-price="1.7" '
+        'data-name="Texaco L\'Etoile" '
+        'data-address="Rue de l\'Eglise 3<br />1050 Ixelles">'
+        "</div>"
+    )
+    result = _parse_station_html(html, "diesel")
+    assert result[0]["name"] == "Texaco L'Etoile"
+    assert result[0]["address"] == "Rue de l'Eglise 3, 1050 Ixelles"
+
+
+def test_parse_station_html_unbalanced_quote_falls_back_to_first_gt() -> None:
+    """An unterminated attribute quote must not crash; tag ends at the first '>'."""
+    html = '<div id="item_5" data-name="oops>'
+    result = _parse_station_html(html, "diesel")
+    assert len(result) == 1
+    assert result[0]["station_id"] == "5"
+    assert result[0]["name"] is None
