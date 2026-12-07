@@ -88,6 +88,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Victoria API key are welcome — enable the provider and report results.
 
 ### Fixed
+- **FuelFinder.ie (`ie_fuelfinder`) returned HTTP 403.** The site's Vercel
+  bot-detection gate on the station-list endpoint now rejects non-browser
+  User-Agents, so the provider started failing with 403. It now sends the
+  browser User-Agent the site's own front-end uses (confirmed to restore live
+  data); only this provider is affected.
 - **Sweden (`se_bensinpriser`) returned no stations.** The bensinpriser.nu
   `/karta/data` endpoint now wraps its data in an object (`{"stations": […]}`)
   instead of a bare array; the provider rejected the new shape and silently
