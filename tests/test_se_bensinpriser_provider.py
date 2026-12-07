@@ -86,13 +86,15 @@ _DETAIL_HTML = """
 # A detail page with no price section (station exists but has no reports).
 _DETAIL_HTML_EMPTY = "<section><p>Inga kända priser</p></section>"
 
-# A price section with an unknown fuel label + a malformed <li> (no <strong>):
-# exercises the "unknown label → skip" and "incomplete item → skip" branches.
+# A price section with an unknown fuel label, a malformed <li> (no <strong>),
+# a zero price (parses to None → exercises the "price is None" skip branch),
+# and a duplicate: exercises every skip path in both parse loops.
 _DETAIL_HTML_ODD = """
 <section aria-labelledby="current-prices-h2">
   <ul>
     <li><span>Biogas</span><strong>12,00 kr/l</strong></li>
     <li><span>Diesel</span></li>
+    <li><span>Etanol</span><strong>0,00 kr/l</strong></li>
     <li><span>95 (E10)</span><strong>18,09 kr/l</strong></li>
     <li><span>95 (E10)</span><strong>99,99 kr/l</strong></li>
   </ul>
