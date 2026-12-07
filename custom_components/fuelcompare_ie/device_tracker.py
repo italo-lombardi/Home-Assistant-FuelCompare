@@ -12,7 +12,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import FuelCompareIECoordinator
-from .helpers import _device_info
+from .helpers import _device_info, scope_entity_ids
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,9 +27,11 @@ async def async_setup_entry(
     caps = coordinator.provider_capabilities
 
     if "latitude" in caps and "longitude" in caps:
-        async_add_entities(
-            [StationDeviceTracker(coordinator, coordinator.station_id, entry.title)]
-        )
+        entities = [
+            StationDeviceTracker(coordinator, coordinator.station_id, entry.title)
+        ]
+        scope_entity_ids(entities, entry, coordinator.station_id)
+        async_add_entities(entities)
 
 
 class StationDeviceTracker(CoordinatorEntity[FuelCompareIECoordinator], TrackerEntity):

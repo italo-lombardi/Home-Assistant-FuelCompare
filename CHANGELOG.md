@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Romania (`ro_monitorulpreturilor`) failed TLS verification in Home Assistant** — the site serves the wrong Sectigo intermediate; the provider now pins the missing one (verification stays on).
 - **Sweden (`se_bensinpriser`) blanked prices silently on a blocked detail page** — a failed detail request (e.g. Cloudflare 403) now raises, so the last prices are kept and the fetch problem is reported.
 - **Sweden (`se_bensinpriser`) station picker now lists nearest stations first** — was alphabetical, which buried nearby stations behind stale ones of the same brand.
+- **Two providers sharing a station ID silently lost all sensors** (e.g. Belgium heating oil + EU Oil Bulletin Belgium, both `BE`) — new entries now get provider-scoped entity and device IDs; existing entries keep their IDs unchanged (re-add an affected entry to fix it).
 
 ### Internal
 - Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`, `lu_carbu`, `fi_tankille`) now skip while disabled instead of failing, and resume if re-enabled.

@@ -23,7 +23,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_STATION_PAGE_URL, DAYS, DOMAIN
 from .coordinator import FuelCompareIECoordinator
-from .helpers import _device_info
+from .helpers import _device_info, scope_entity_ids
 from .providers.base import FUEL_PRICE_KEYS
 
 _LOGGER = logging.getLogger(__name__)
@@ -216,6 +216,7 @@ async def async_setup_entry(
             )
         )
 
+    scope_entity_ids(entities, entry, station_id)
     async_add_entities(entities)
 
 

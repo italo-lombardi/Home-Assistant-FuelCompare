@@ -122,6 +122,8 @@ async def test_config_flow_valid_station_id(hass: HomeAssistant) -> None:
     assert result["data"][CONF_STATION_ID] == "123"
     assert result["data"][CONF_COUNTRY] == DEFAULT_COUNTRY
     assert result["data"][CONF_PROVIDER] == _MANUAL_PROVIDER_KEY
+    # New entries always get provider-scoped entity/device IDs.
+    assert result["data"]["entity_id_scheme"] == 2
     assert result["title"] == "Circle K"
 
 

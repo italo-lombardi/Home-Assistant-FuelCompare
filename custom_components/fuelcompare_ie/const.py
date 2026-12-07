@@ -29,6 +29,12 @@ CONF_API_KEY = "api_key"  # optional API key for providers that require authenti
 CONF_POSTAL_CODE = "postal_code"  # for postal-code-centric providers (e.g. be_carbu)
 CONF_STATION_PAGE_URL = "station_page_url"  # provider page URL for the selected station
 CONF_SHOW_ON_MAP = "show_on_map"  # options toggle: expose station as device_tracker
+# Entity/device ID scheme. Entries created before this key existed (absent) keep
+# legacy IDs "<domain>_<station_id>_*", which collide when two providers share
+# a station_id (e.g. country-code national records). New entries get scheme 2:
+# IDs scoped by provider key. Existing entries are never migrated.
+CONF_ENTITY_ID_SCHEME = "entity_id_scheme"
+ENTITY_ID_SCHEME_PROVIDER_SCOPED = 2
 
 # Defaults
 DEFAULT_COUNTRY = "IE"
