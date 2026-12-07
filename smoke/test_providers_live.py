@@ -31,6 +31,7 @@ from custom_components.fuelcompare_ie.providers.au_sa import AuSaProvider
 from custom_components.fuelcompare_ie.providers.au_vic import AuVicProvider
 from custom_components.fuelcompare_ie.providers.ba_fuel import BaFuelProvider
 from custom_components.fuelcompare_ie.providers.be_carbu import BeCarbuProvider
+from custom_components.fuelcompare_ie.providers.be_mazout import BeMazoutProvider
 from custom_components.fuelcompare_ie.providers.ca_qc import CaQcProvider
 from custom_components.fuelcompare_ie.providers.ch_tcs import ChTcsProvider
 from custom_components.fuelcompare_ie.providers.cz_mbenzin import CzMbenzinProvider
@@ -383,6 +384,15 @@ async def test_be_carbu_brussels(session) -> None:
         session, lat=50.8503, lng=4.3517, radius_km=5.0, postal_code="1000"
     )
     assert stations, "BE carbu: no Brussels stations"
+
+
+# ── BE: in4fuels / SPF Économie — national heating-oil max price ─────────────
+async def test_be_mazout_national(session) -> None:
+    prov = BeMazoutProvider("BE")
+    stations = await prov.async_list_stations(session)
+    assert stations, "BE mazout: no national record"
+    data = await prov.async_fetch(session, "BE")
+    assert data.get("kerosene") is not None, "BE mazout: no heating-oil price"
 
 
 # ── CA QC: CAA-Québec — Montréal ────────────────────────────────────────────
