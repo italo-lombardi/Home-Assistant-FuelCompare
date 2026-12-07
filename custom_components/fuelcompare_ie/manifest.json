@@ -1,6 +1,10 @@
 {
   "domain": "fuelcompare_ie",
   "name": "Fuel Compare",
+  "after_dependencies": [
+    "http",
+    "lovelace"
+  ],
   "codeowners": [
     "@italo-lombardi"
   ],

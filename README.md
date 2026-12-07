@@ -158,6 +158,32 @@ The exact set of entities depends on what data the provider exposes. All provide
 
 ---
 
+## Dashboard card
+
+The integration bundles an optional **Fuel Compare Card** — a fancy price board
+for one configured station. It auto-registers as a Lovelace resource on setup
+(no manual resource step needed in storage-mode dashboards).
+
+Add it from the dashboard's **Add Card** picker ("Fuel Compare Card"), or in
+YAML:
+
+```yaml
+type: custom:fuelcompare-card
+device: <your Fuel Compare station device>
+# optional:
+title: Local Shell
+show_movement: true   # up/down/flat price-change arrows (default on)
+show_status: true     # open/closed pill (default on)
+```
+
+The card shows a tile per fuel the station reports, with the price in the
+provider's currency, a colour-coded movement arrow (down = cheaper = green),
+a "stale" badge when the source hasn't refreshed recently, the station brand,
+and an open/closed pill. Pick the station in the visual editor — the device
+selector is filtered to Fuel Compare stations.
+
+---
+
 ## Behaviour during fetch failures
 
 When a provider is unreachable, the integration **keeps the last known values** instead of flipping entities to `unavailable`. To detect failures, monitor:
