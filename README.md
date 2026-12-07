@@ -158,6 +158,46 @@ The exact set of entities depends on what data the provider exposes. All provide
 
 ---
 
+## Automations
+
+The integration fires a **fuel price changed** event whenever a tracked price
+moves between updates. The **recommended** way to react to it is the named
+automation trigger — pick it in the automation editor's *Triggers* tab (no YAML
+needed), optionally scoped to one station:
+
+```yaml
+triggers:
+  - trigger: fuelcompare_ie.price_changed
+    # optional — limit to one configured station; omit to fire for any:
+    # config_entry_id: <your Fuel Compare station>
+conditions:
+  - condition: template
+    value_template: "{{ trigger.event.data.fuel_type == 'diesel' }}"
+actions:
+  - action: notify.mobile_app
+    data:
+      message: >
+        {{ trigger.event.data.station_name }} diesel:
+        {{ trigger.event.data.old_price }} → {{ trigger.event.data.new_price }}
+```
+
+The event payload carries `station_id`, `station_name`, `fuel_type`,
+`old_price`, and `new_price`.
+
+Equivalent (older) form, watching the raw event — still supported, but the
+named trigger above is preferred:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: fuelcompare_ie_price_changed
+```
+
+> The named trigger needs Home Assistant **2025.11** or newer (it uses HA's
+> trigger platform); the raw-event form works on any version.
+
+---
+
 ## Dashboard card
 
 The integration bundles an optional **Fuel Compare Card** — a fancy price board
