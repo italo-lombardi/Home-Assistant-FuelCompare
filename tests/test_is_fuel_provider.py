@@ -173,19 +173,16 @@ def test_provider_capabilities_include_unleaded() -> None:
     assert "unleaded" in IsFuelProvider.CAPABILITIES
 
 
-def test_provider_capabilities_include_premium_unleaded() -> None:
-    """CAPABILITIES includes 'premium_unleaded' (bensin95_discount)."""
-    assert "premium_unleaded" in IsFuelProvider.CAPABILITIES
+def test_provider_capabilities_exclude_discount_grades() -> None:
+    """CAPABILITIES has no premium_* keys: the feed's *_discount fields are
+    loyalty-card prices of the SAME fuel, not a premium grade."""
+    assert "premium_unleaded" not in IsFuelProvider.CAPABILITIES
+    assert "premium_diesel" not in IsFuelProvider.CAPABILITIES
 
 
 def test_provider_capabilities_include_diesel() -> None:
     """CAPABILITIES includes 'diesel'."""
     assert "diesel" in IsFuelProvider.CAPABILITIES
-
-
-def test_provider_capabilities_include_premium_diesel() -> None:
-    """CAPABILITIES includes 'premium_diesel' (diesel_discount)."""
-    assert "premium_diesel" in IsFuelProvider.CAPABILITIES
 
 
 def test_provider_capabilities_include_name() -> None:
@@ -341,9 +338,7 @@ def test_parse_station_returns_all_required_keys() -> None:
     result = _parse_station(_BASE_STATION)
     required_keys = {
         "unleaded",
-        "premium_unleaded",
         "diesel",
-        "premium_diesel",
         "name",
         "brand",
         "latitude",
@@ -360,22 +355,21 @@ def test_parse_station_bensin95_maps_to_unleaded() -> None:
     assert result["unleaded"] == pytest.approx(191.3)
 
 
-def test_parse_station_bensin95_discount_maps_to_premium_unleaded() -> None:
-    """_parse_station maps bensin95_discount to 'premium_unleaded'."""
+def test_parse_station_discount_fields_not_emitted() -> None:
+    """bensin95_discount / diesel_discount are loyalty-card prices of the same
+    fuel; _parse_station must NOT surface them as premium_* grades."""
     result = _parse_station(_BASE_STATION)
-    assert result["premium_unleaded"] == pytest.approx(188.3)
+    assert "premium_unleaded" not in result
+    assert "premium_diesel" not in result
+    # standard prices stay the (higher) non-discounted ones
+    assert result["unleaded"] == pytest.approx(191.3)
+    assert result["diesel"] == pytest.approx(227.6)
 
 
 def test_parse_station_diesel_field() -> None:
     """_parse_station maps diesel correctly."""
     result = _parse_station(_BASE_STATION)
     assert result["diesel"] == pytest.approx(227.6)
-
-
-def test_parse_station_diesel_discount_maps_to_premium_diesel() -> None:
-    """_parse_station maps diesel_discount to 'premium_diesel'."""
-    result = _parse_station(_BASE_STATION)
-    assert result["premium_diesel"] == pytest.approx(224.6)
 
 
 def test_parse_station_name_field() -> None:
@@ -440,9 +434,7 @@ def test_parse_station_missing_prices_return_none() -> None:
     }
     result = _parse_station(station)
     assert result["unleaded"] is None
-    assert result["premium_unleaded"] is None
     assert result["diesel"] is None
-    assert result["premium_diesel"] is None
 
 
 def test_parse_station_prices_above_ten_not_divided() -> None:
@@ -491,16 +483,17 @@ async def test_async_fetch_diesel_price() -> None:
     assert data["diesel"] == pytest.approx(227.6)
 
 
-async def test_async_fetch_discount_prices() -> None:
-    """async_fetch returns correct discount (premium_unleaded / premium_diesel) prices."""
+async def test_async_fetch_discount_prices_not_exposed() -> None:
+    """async_fetch does not surface the loyalty-card (*_discount) prices as
+    premium grades."""
     resp = _make_mock_response(200, json_data=_PAYLOAD_SINGLE)
     session = _make_session(resp)
 
     provider = _make_provider()
     data = await provider.async_fetch(session, _STATION_KEY)
 
-    assert data["premium_unleaded"] == pytest.approx(188.3)
-    assert data["premium_diesel"] == pytest.approx(224.6)
+    assert "premium_unleaded" not in data
+    assert "premium_diesel" not in data
 
 
 async def test_async_fetch_lat_lng_populated() -> None:
