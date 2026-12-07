@@ -170,6 +170,7 @@ async def test_metadata_properties(hass: HomeAssistant) -> None:
     coordinator = FuelCompareIECoordinator(hass, provider, "s1")
     assert coordinator.provider_capabilities == frozenset({"unleaded"})
     assert coordinator.provider_label == "Meta Label"
+    assert coordinator.provider_key == "meta_test"
     assert coordinator.provider_country == "XX"
     assert coordinator.provider_currency == "£"
     assert coordinator.get_provider_station_page_url("s1") == "https://example.com/s1"
