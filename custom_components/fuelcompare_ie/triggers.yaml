@@ -1,0 +1,12 @@
+# Describes the format for Fuel Compare automation triggers.
+# The price_changed trigger relays the fuelcompare_ie_price_changed bus event;
+# the optional config_entry_id field scopes it to a single configured station
+# (blank fires for any station).
+
+price_changed:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: fuelcompare_ie

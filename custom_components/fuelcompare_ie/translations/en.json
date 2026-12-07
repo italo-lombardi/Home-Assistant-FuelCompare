@@ -103,6 +103,18 @@
       "description": "The **{provider}** data source for **{entry_title}** has failed several consecutive updates, so its prices may be stale. This is often a temporary upstream outage. If it persists, please open a GitHub issue for this integration and attach your diagnostics (the entry's three-dots menu → Download diagnostics) so it can be fixed. The nudge clears automatically on the next successful update."
     }
   },
+  "triggers": {
+    "price_changed": {
+      "name": "Fuel price changed",
+      "description": "A tracked fuel price changed between two updates.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Station",
+          "description": "Limit this trigger to a single configured station. Leave blank to fire for any station."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "adblue": {

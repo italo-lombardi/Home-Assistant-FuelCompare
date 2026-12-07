@@ -1,0 +1,7 @@
+{
+  "triggers": {
+    "price_changed": {
+      "trigger": "mdi:gas-station"
+    }
+  }
+}

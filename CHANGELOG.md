@@ -45,6 +45,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Home Assistant bus event whenever a tracked fuel price changes between polls
   (payload: `station_id`, `station_name`, `fuel_type`, `old_price`,
   `new_price`), so automations can react to price moves.
+- **Named automation trigger `fuelcompare_ie.price_changed`.** A
+  UI-discoverable trigger (pick it in the automation editor's Triggers tab, no
+  YAML needed) wrapping the price-changed event, optionally scoped to a single
+  configured station. The raw `platform: event` form keeps working. Needs Home
+  Assistant 2025.11 or newer (uses HA's trigger platform); the min-HA floor in
+  `hacs.json` was raised to match.
+- **Dashboard card (`custom:fuelcompare-card`).** An optional price board for
+  one configured station — a tile per fuel with the price, a colour-coded
+  movement arrow, a stale badge, brand, and an open/closed pill. Clickable
+  tiles open the more-info dialog; a collapsible More-info section shows
+  address/phone/website/hours/facilities and a statistics-backed price-history
+  sparkline when the station exposes them. Auto-registers as a Lovelace
+  resource; add it from the dashboard card picker.
+- **Downloadable diagnostics.** Config-entry and device diagnostics downloads
+  (three-dots menu → Download diagnostics) capture the coordinator snapshot for
+  bug reports, with the API key, latitude, and longitude redacted.
+- **Stale-provider repairs nudge.** After several consecutive failed updates a
+  repairs issue is raised pointing to the diagnostics download, so a quietly
+  stale data source becomes visible instead of silently serving old prices. It
+  clears automatically on the next successful update.
 
 ### Removed
 - **Removed the dead `ie_fuelcompare` provider.** fuelcompare.ie went offline
