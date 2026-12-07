@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.7.5] - 2026-12-07
+## [0.8.0] - 2026-12-07
 
 ### Added
 - **New provider: Opinet (South Korea).** `kr_opinet` adds South Korean
@@ -92,6 +92,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Victoria API key are welcome — enable the provider and report results.
 
 ### Fixed
+- **Sweden (`se_bensinpriser`) returned priceless stations.** bensinpriser.nu
+  stopped publishing prices in its `/karta/data` map feed (the price fields are
+  now always null). The provider now reads the live prices from each station's
+  detail page instead — the map feed is still used for station discovery and
+  metadata, so only one extra request per configured station per poll.
 - **Diagnostics no longer mislabels metadata as fuels.** The downloadable
   diagnostics `fuels_with_value` map now lists only real fuel-price keys, not
   station metadata (name, brand, address, coordinates, timestamp) that happened

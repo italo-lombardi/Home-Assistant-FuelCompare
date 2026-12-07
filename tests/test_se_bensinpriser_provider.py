@@ -13,6 +13,7 @@ from custom_components.fuelcompare_ie.providers.se_bensinpriser import (
     _HEADERS,
     SEBensinpriserProvider,
     _find_station,
+    _parse_detail_prices,
     _parse_price,
     _parse_station,
 )
@@ -69,6 +70,38 @@ _FAR_STATION: dict = {
 _DATASET: list[dict] = [_BASE_STATION]
 
 
+# Detail-page HTML (prices live here now, not in /karta/data). Mirrors the
+# real bensinpriser.nu station page's "Aktuella kända priser" section.
+_DETAIL_HTML = """
+<section aria-labelledby="current-prices-h2">
+  <h2 id="current-prices-h2">Aktuella kända priser</h2>
+  <ul>
+    <li><span>95 (E10)</span><strong>17,54 kr/l</strong><small>7/12</small></li>
+    <li><span>Diesel</span><strong>19,84 kr/l</strong><small>7/12</small></li>
+    <li><span>Etanol</span><strong>14,39 kr/l</strong><small>7/12</small></li>
+  </ul>
+</section>
+"""
+
+# A detail page with no price section (station exists but has no reports).
+_DETAIL_HTML_EMPTY = "<section><p>Inga kända priser</p></section>"
+
+# A price section with an unknown fuel label, a malformed <li> (no <strong>),
+# a zero price (parses to None → exercises the "price is None" skip branch),
+# and a duplicate: exercises every skip path in both parse loops.
+_DETAIL_HTML_ODD = """
+<section aria-labelledby="current-prices-h2">
+  <ul>
+    <li><span>Biogas</span><strong>12,00 kr/l</strong></li>
+    <li><span>Diesel</span></li>
+    <li><span>Etanol</span><strong>0,00 kr/l</strong></li>
+    <li><span>95 (E10)</span><strong>18,09 kr/l</strong></li>
+    <li><span>95 (E10)</span><strong>99,99 kr/l</strong></li>
+  </ul>
+</section>
+"""
+
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -77,15 +110,22 @@ _DATASET: list[dict] = [_BASE_STATION]
 def _make_mock_response(
     status: int,
     json_data: object = None,
+    text_data: str | None = None,
 ) -> AsyncMock:
     """Build a mock aiohttp response usable as an async context manager."""
     mock_resp = AsyncMock()
     mock_resp.status = status
     mock_resp.json = AsyncMock(return_value=json_data if json_data is not None else [])
+    mock_resp.text = AsyncMock(return_value=text_data if text_data is not None else "")
     mock_resp.raise_for_status = MagicMock()
     mock_resp.__aenter__ = AsyncMock(return_value=mock_resp)
     mock_resp.__aexit__ = AsyncMock(return_value=False)
     return mock_resp
+
+
+def _make_detail_response(html: str = _DETAIL_HTML) -> AsyncMock:
+    """A mock HTML detail-page response (the second GET in async_fetch)."""
+    return _make_mock_response(200, text_data=html)
 
 
 def _make_session(*responses: AsyncMock) -> MagicMock:
@@ -295,34 +335,14 @@ def test_parse_price_does_not_divide_by_100() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_parse_station_maps_price95_to_unleaded() -> None:
-    """_parse_station maps price95 to 'unleaded'."""
+def test_parse_station_prices_are_none_detail_only() -> None:
+    """_parse_station no longer reads prices from /karta/data (prices moved to
+    the detail page), so all fuel keys start None even when the stale list
+    fields carry a value — async_fetch overlays the real prices."""
     result = _parse_station(_BASE_STATION)
-    assert result["unleaded"] == pytest.approx(17.54)
-
-
-def test_parse_station_maps_price_diesel() -> None:
-    """_parse_station maps priceDiesel to 'diesel'."""
-    result = _parse_station(_BASE_STATION)
-    assert result["diesel"] == pytest.approx(19.84)
-
-
-def test_parse_station_maps_price_etanol_to_e85() -> None:
-    """_parse_station maps priceEtanol to 'e85'."""
-    result = _parse_station(_BASE_STATION)
-    assert result["e85"] == pytest.approx(14.39)
-
-
-def test_parse_station_null_price95_is_none() -> None:
-    """_parse_station returns unleaded=None when price95 is null."""
-    result = _parse_station({**_BASE_STATION, "price95": None})
     assert result["unleaded"] is None
-
-
-def test_parse_station_null_diesel_is_none() -> None:
-    """_parse_station returns diesel=None when priceDiesel is null."""
-    result = _parse_station({**_BASE_STATION, "priceDiesel": None})
     assert result["diesel"] is None
+    assert result["e85"] is None
 
 
 def test_parse_station_company_maps_to_name_and_brand() -> None:
@@ -431,7 +451,7 @@ def test_find_station_matches_by_string_id() -> None:
 async def test_async_fetch_success_returns_station_data() -> None:
     """async_fetch returns a populated StationData dict on success."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     data = await provider.async_fetch(session, _STATION_ID)
@@ -443,7 +463,7 @@ async def test_async_fetch_success_returns_station_data() -> None:
 async def test_async_fetch_success_unleaded_price() -> None:
     """async_fetch returns correct unleaded (price95) price."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     data = await provider.async_fetch(session, _STATION_ID)
@@ -454,7 +474,7 @@ async def test_async_fetch_success_unleaded_price() -> None:
 async def test_async_fetch_success_diesel_price() -> None:
     """async_fetch returns correct diesel price."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     data = await provider.async_fetch(session, _STATION_ID)
@@ -465,7 +485,7 @@ async def test_async_fetch_success_diesel_price() -> None:
 async def test_async_fetch_success_e85_price() -> None:
     """async_fetch returns correct e85 (etanol) price."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     data = await provider.async_fetch(session, _STATION_ID)
@@ -476,7 +496,7 @@ async def test_async_fetch_success_e85_price() -> None:
 async def test_async_fetch_success_address_populated() -> None:
     """async_fetch returns address from station record."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     data = await provider.async_fetch(session, _STATION_ID)
@@ -487,7 +507,7 @@ async def test_async_fetch_success_address_populated() -> None:
 async def test_async_fetch_success_coordinates_populated() -> None:
     """async_fetch populates latitude and longitude."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     data = await provider.async_fetch(session, _STATION_ID)
@@ -499,12 +519,12 @@ async def test_async_fetch_success_coordinates_populated() -> None:
 async def test_async_fetch_calls_karta_data_endpoint() -> None:
     """async_fetch calls the /karta/data endpoint."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     await provider.async_fetch(session, _STATION_ID)
 
-    call_args = session.get.call_args
+    call_args = session.get.call_args_list[0]  # first GET = the /karta/data list
     url = call_args.args[0] if call_args.args else call_args.kwargs.get("url", "")
     assert "karta/data" in url
 
@@ -512,12 +532,12 @@ async def test_async_fetch_calls_karta_data_endpoint() -> None:
 async def test_async_fetch_sends_headers() -> None:
     """async_fetch passes _HEADERS on the GET request."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     await provider.async_fetch(session, _STATION_ID)
 
-    call_kwargs = session.get.call_args.kwargs
+    call_kwargs = session.get.call_args_list[0].kwargs
     headers = call_kwargs.get("headers", {})
     assert "User-Agent" in headers
 
@@ -525,7 +545,7 @@ async def test_async_fetch_sends_headers() -> None:
 async def test_async_fetch_prices_not_divided_by_100() -> None:
     """async_fetch prices remain in SEK/litre — no /100 conversion applied."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     data = await provider.async_fetch(session, _STATION_ID)
@@ -543,7 +563,7 @@ async def test_async_fetch_prices_not_divided_by_100() -> None:
 async def test_async_fetch_raises_provider_error_when_station_not_found() -> None:
     """async_fetch raises ProviderError when station_id is not in the dataset."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider(station_id="9999")
 
@@ -554,7 +574,7 @@ async def test_async_fetch_raises_provider_error_when_station_not_found() -> Non
 async def test_async_fetch_raises_provider_error_for_non_array_response() -> None:
     """async_fetch raises ProviderError when the API returns a non-array JSON value."""
     resp = _make_mock_response(200, json_data={"error": "unexpected"})
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
 
@@ -565,7 +585,7 @@ async def test_async_fetch_raises_provider_error_for_non_array_response() -> Non
 async def test_async_fetch_accepts_wrapped_stations_object() -> None:
     """async_fetch parses the current API shape: {"stations": [...]}."""
     resp = _make_mock_response(200, json_data={"stations": _DATASET})
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
 
@@ -576,7 +596,7 @@ async def test_async_fetch_accepts_wrapped_stations_object() -> None:
 async def test_async_fetch_raises_when_wrapped_stations_not_a_list() -> None:
     """A 'stations' value that is not a list is an unexpected format."""
     resp = _make_mock_response(200, json_data={"stations": {"not": "a list"}})
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
 
@@ -601,7 +621,7 @@ async def test_async_fetch_raises_on_http_error() -> None:
     resp.raise_for_status = MagicMock(
         side_effect=ClientError("503 Service Unavailable")
     )
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
 
@@ -617,7 +637,7 @@ async def test_async_fetch_raises_on_http_error() -> None:
 async def test_async_fetch_station_name_returns_company_and_address() -> None:
     """async_fetch_station_name returns 'Company — Address' when both are present."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     name = await provider.async_fetch_station_name(session, _STATION_ID)
@@ -640,7 +660,7 @@ async def test_async_fetch_station_name_returns_none_on_client_error() -> None:
 async def test_async_fetch_station_name_returns_none_when_not_found() -> None:
     """async_fetch_station_name returns None when station_id is not in the dataset."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider(station_id="9999")
     name = await provider.async_fetch_station_name(session, "9999")
@@ -652,7 +672,7 @@ async def test_async_fetch_station_name_returns_none_on_http_error() -> None:
     """async_fetch_station_name returns None when raise_for_status raises."""
     resp = _make_mock_response(500)
     resp.raise_for_status = MagicMock(side_effect=ClientError("500 Server Error"))
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     name = await provider.async_fetch_station_name(session, _STATION_ID)
@@ -669,7 +689,7 @@ async def test_async_list_stations_returns_list_of_tuples() -> None:
     """async_list_stations returns a list of (str, str) tuples."""
     # Centre near the station; radius large enough to include it
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider(latitude=57.929, longitude=12.555, radius_km=5.0)
     result = await provider.async_list_stations(
@@ -686,7 +706,7 @@ async def test_async_list_stations_returns_list_of_tuples() -> None:
 async def test_async_list_stations_label_contains_price95() -> None:
     """async_list_stations label contains station identifier token (no price)."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -701,7 +721,7 @@ async def test_async_list_stations_label_contains_price95() -> None:
 async def test_async_list_stations_label_contains_diesel_price() -> None:
     """async_list_stations label contains station identifier token (no price)."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -716,7 +736,7 @@ async def test_async_list_stations_label_contains_diesel_price() -> None:
 async def test_async_list_stations_station_id_is_string() -> None:
     """async_list_stations returns station id as a string."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -732,7 +752,7 @@ async def test_async_list_stations_filters_by_radius() -> None:
     """async_list_stations excludes stations outside the radius."""
     dataset = [_BASE_STATION, _FAR_STATION]
     resp = _make_mock_response(200, json_data=dataset)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -771,7 +791,7 @@ async def test_async_list_stations_sorted_cheapest_first() -> None:
     resp = _make_mock_response(
         200, json_data=[cheap_alpha_second, expensive_alpha_first]
     )
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -801,7 +821,7 @@ async def test_async_list_stations_no_price_station_sorted_last() -> None:
         "price95": 17.50,
     }
     resp = _make_mock_response(200, json_data=[no_price, with_price])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -816,7 +836,7 @@ async def test_async_list_stations_no_price_station_sorted_last() -> None:
 async def test_async_list_stations_kwargs_override_constructor_coords() -> None:
     """async_list_stations uses lat/lng kwargs instead of constructor values."""
     resp = _make_mock_response(200, json_data=_DATASET)
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     # Constructor has dummy coords far away; kwargs provide correct coords
     provider = _make_provider(latitude=0.0, longitude=0.0)
@@ -832,7 +852,7 @@ async def test_async_list_stations_skips_stations_with_null_lat_lng() -> None:
     """async_list_stations skips stations whose lat or lng is null."""
     null_lat = {**_BASE_STATION, "id": 77, "lat": None, "lng": 12.555}
     resp = _make_mock_response(200, json_data=[null_lat, _BASE_STATION])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -848,7 +868,7 @@ async def test_async_list_stations_skips_stations_with_null_id() -> None:
     """async_list_stations skips stations whose 'id' is null."""
     null_id = {**_BASE_STATION, "id": None}
     resp = _make_mock_response(200, json_data=[null_id, _BASE_STATION])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -893,7 +913,7 @@ async def test_async_list_stations_returns_empty_on_http_error() -> None:
     resp.raise_for_status = MagicMock(
         side_effect=ClientError("503 Service Unavailable")
     )
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(session, lat=57.929, lng=12.555)
@@ -904,7 +924,7 @@ async def test_async_list_stations_returns_empty_on_http_error() -> None:
 async def test_async_list_stations_returns_empty_on_non_array_response() -> None:
     """async_list_stations returns [] when the API returns a non-array JSON value."""
     resp = _make_mock_response(200, json_data={"error": "unexpected"})
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(session, lat=57.929, lng=12.555)
@@ -915,7 +935,7 @@ async def test_async_list_stations_returns_empty_on_non_array_response() -> None
 async def test_async_list_stations_returns_empty_for_empty_dataset() -> None:
     """async_list_stations returns [] when the API dataset is empty."""
     resp = _make_mock_response(200, json_data=[])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(session, lat=57.929, lng=12.555)
@@ -928,7 +948,7 @@ async def test_async_list_stations_returns_empty_when_all_stations_out_of_radius
 ):
     """async_list_stations returns [] when no stations fall within the radius."""
     resp = _make_mock_response(200, json_data=[_FAR_STATION])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -960,7 +980,7 @@ async def test_async_fetch_station_name_returns_name_when_address_absent() -> No
     """async_fetch_station_name returns just the company name when address is empty (line 296)."""
     station_no_address = {**_BASE_STATION, "address": ""}
     resp = _make_mock_response(200, json_data=[station_no_address])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     name = await provider.async_fetch_station_name(session, _STATION_ID)
@@ -988,7 +1008,7 @@ async def test_async_list_stations_skips_stations_with_invalid_lat_string() -> N
     """async_list_stations skips stations whose lat is an unparseable string."""
     bad_lat = {**_BASE_STATION, "id": 55, "lat": "n/a", "lng": 12.555}
     resp = _make_mock_response(200, json_data=[bad_lat, _BASE_STATION])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -1004,7 +1024,7 @@ async def test_async_list_stations_skips_stations_with_invalid_lng_string() -> N
     """async_list_stations skips stations whose lng is an unparseable string."""
     bad_lng = {**_BASE_STATION, "id": 56, "lat": 57.929, "lng": "bad"}
     resp = _make_mock_response(200, json_data=[bad_lng, _BASE_STATION])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -1031,7 +1051,7 @@ async def test_async_list_stations_display_name_company_only() -> None:
         "commune": "",
     }
     resp = _make_mock_response(200, json_data=[no_address])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -1054,7 +1074,7 @@ async def test_async_list_stations_display_name_address_only() -> None:
         "commune": "",
     }
     resp = _make_mock_response(200, json_data=[no_company])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -1076,7 +1096,7 @@ async def test_async_list_stations_display_name_falls_back_to_uid() -> None:
         "commune": "",
     }
     resp = _make_mock_response(200, json_data=[no_name])
-    session = _make_session(resp)
+    session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
     result = await provider.async_list_stations(
@@ -1087,3 +1107,135 @@ async def test_async_list_stations_display_name_falls_back_to_uid() -> None:
     uid, label = result[0]
     assert uid == "62"
     assert label.startswith("62")
+
+
+# ---------------------------------------------------------------------------
+# Detail-page price scrape (prices moved off /karta/data, Dec 2026)
+# ---------------------------------------------------------------------------
+
+
+def test_parse_detail_prices_bs4_path() -> None:
+    """_parse_detail_prices extracts all three fuels from the price section."""
+    prices = _parse_detail_prices(_DETAIL_HTML)
+    assert prices == {
+        "unleaded": pytest.approx(17.54),
+        "diesel": pytest.approx(19.84),
+        "e85": pytest.approx(14.39),
+    }
+
+
+def test_parse_detail_prices_empty_section() -> None:
+    """A detail page with no price list yields an empty dict."""
+    assert _parse_detail_prices(_DETAIL_HTML_EMPTY) == {}
+
+
+def test_parse_detail_prices_skips_unknown_and_malformed() -> None:
+    """Unknown fuel labels, items missing <strong>, and duplicate labels are
+    all skipped; the first known price per fuel wins (bs4 path)."""
+    prices = _parse_detail_prices(_DETAIL_HTML_ODD)
+    assert "diesel" not in prices  # the Diesel <li> has no <strong>
+    assert prices == {"unleaded": pytest.approx(18.09)}  # Biogas skipped, dup ignored
+
+
+def test_parse_detail_prices_regex_skips_unknown_and_dup() -> None:
+    """Regex fallback also skips unknown labels and keeps the first per fuel."""
+    import sys
+    from unittest.mock import patch
+
+    import custom_components.fuelcompare_ie.providers.se_bensinpriser as mod
+
+    with patch.dict(sys.modules, {"bs4": None}):
+        prices = mod._parse_detail_prices(_DETAIL_HTML_ODD)
+    assert prices == {"unleaded": pytest.approx(18.09)}
+
+
+def test_parse_detail_prices_regex_fallback() -> None:
+    """When bs4 is unavailable, the regex fallback still parses prices."""
+    import sys
+    from unittest.mock import patch
+
+    import custom_components.fuelcompare_ie.providers.se_bensinpriser as mod
+
+    # Force `from bs4 import BeautifulSoup` to raise ImportError.
+    with patch.dict(sys.modules, {"bs4": None}):
+        prices = mod._parse_detail_prices(_DETAIL_HTML)
+    assert prices == {
+        "unleaded": pytest.approx(17.54),
+        "diesel": pytest.approx(19.84),
+        "e85": pytest.approx(14.39),
+    }
+
+
+async def test_async_fetch_merges_detail_prices() -> None:
+    """async_fetch overlays the detail-page prices onto the list metadata."""
+    list_resp = _make_mock_response(200, json_data=_DATASET)
+    session = _make_session(list_resp, _make_detail_response())
+    provider = _make_provider()
+    data = await provider.async_fetch(session, _STATION_ID)
+    assert data["unleaded"] == pytest.approx(17.54)
+    assert data["diesel"] == pytest.approx(19.84)
+    assert data["e85"] == pytest.approx(14.39)
+    assert data["brand"] == "St1"  # metadata from the list still present
+
+
+async def test_async_fetch_detail_failure_leaves_prices_none() -> None:
+    """If the detail page errors, metadata still loads and prices stay None."""
+    list_resp = _make_mock_response(200, json_data=_DATASET)
+    err_resp = _make_mock_response(200)
+    err_resp.raise_for_status = MagicMock(side_effect=ClientError("boom"))
+    session = _make_session(list_resp, err_resp)
+    provider = _make_provider()
+    data = await provider.async_fetch(session, _STATION_ID)
+    assert data["unleaded"] is None
+    assert data["diesel"] is None
+    assert data["brand"] == "St1"
+
+
+async def test_async_fetch_empty_detail_leaves_prices_none() -> None:
+    """A detail page with no price section loads metadata, prices None."""
+    list_resp = _make_mock_response(200, json_data=_DATASET)
+    session = _make_session(list_resp, _make_detail_response(_DETAIL_HTML_EMPTY))
+    provider = _make_provider()
+    data = await provider.async_fetch(session, _STATION_ID)
+    assert data["unleaded"] is None
+    assert data["brand"] == "St1"
+
+
+async def test_async_fetch_station_without_link_skips_detail() -> None:
+    """A station record with no detail link does not attempt a detail fetch."""
+    no_link = {**_BASE_STATION, "id": 777, "link": None}
+    list_resp = _make_mock_response(200, json_data=[no_link])
+    session = _make_session(list_resp)  # only ONE response — no detail GET expected
+    provider = _make_provider(station_id="777")
+    data = await provider.async_fetch(session, "777")
+    assert data["unleaded"] is None  # no detail page → no prices
+    assert session.get.call_count == 1  # list only, detail skipped
+
+
+async def test_async_fetch_rejects_foreign_detail_link_ssrf() -> None:
+    """An absolute/foreign link in the untrusted feed is NOT fetched (SSRF
+    guard): no detail GET to the foreign host, prices stay None, metadata ok."""
+    evil = {
+        **_BASE_STATION,
+        "id": 666,
+        "link": "http://169.254.169.254/latest/meta-data",
+    }
+    list_resp = _make_mock_response(200, json_data=[evil])
+    # Provide a detail response too; the guard must prevent it ever being used.
+    session = _make_session(list_resp, _make_detail_response())
+    provider = _make_provider(station_id="666")
+    data = await provider.async_fetch(session, "666")
+    assert data["unleaded"] is None  # refused → no prices
+    assert data["brand"] == "St1"  # metadata still loads
+    assert session.get.call_count == 1  # only /karta/data; foreign host never hit
+
+
+async def test_async_fetch_rejects_other_host_absolute_link() -> None:
+    """A plausible-looking but wrong-host absolute link is also refused."""
+    evil = {**_BASE_STATION, "id": 665, "link": "https://evil.example/station/x"}
+    list_resp = _make_mock_response(200, json_data=[evil])
+    session = _make_session(list_resp, _make_detail_response())
+    provider = _make_provider(station_id="665")
+    data = await provider.async_fetch(session, "665")
+    assert data["unleaded"] is None
+    assert session.get.call_count == 1

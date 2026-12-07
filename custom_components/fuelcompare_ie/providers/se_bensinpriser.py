@@ -55,11 +55,35 @@ CONFIG_MODE = "station_id":
   The station ``id`` integer (stored as a string) is used as station_id.
   async_fetch() downloads the full dataset and finds the matching record.
 
+Price source (changed Dec 2026)
+-------------------------------
+The ``/karta/data`` dump still lists every station with coordinates, brand,
+and address, but it **no longer carries live prices** — the ``price95`` /
+``priceDiesel`` / ``priceEtanol`` fields are now always null (the map UI moved
+prices to a per-station ``tiers`` report-count object that is not an actual
+price). The real prices are published on each station's detail page under a
+``Aktuella kända priser`` ("current known prices") section:
+
+    <section aria-labelledby="current-prices-h2">
+      <ul>
+        <li><span>95 (E10)</span><strong>18,09 kr/l</strong><small>7/12</small></li>
+        <li><span>Diesel</span>  <strong>22,54 kr/l</strong><small>7/12</small></li>
+        <li><span>Etanol</span>  <strong>15,14 kr/l</strong><small>7/12</small></li>
+      </ul>
+    </section>
+
+So ``async_fetch`` finds the station in the dataset (for coordinates / brand /
+the detail-page ``link``) and then fetches that one detail page to read prices.
+This is a single extra GET per configured station per poll — not the full
+dataset — so the added cost is bounded. The config-flow station list and name
+lookup still use ``/karta/data`` only (no per-station fetch while browsing).
+
 Price normalisation
 -------------------
 Bensinpriser.nu prices are already in SEK/litre (e.g. 17.54).  No cents
-conversion is applied.  price95 maps to 'unleaded' (standard petrol E10).
-priceDiesel maps to 'diesel'.  priceEtanol maps to 'e85' (E85 flex fuel).
+conversion is applied.  Swedish uses a comma decimal separator ("18,09"), so
+the detail-page parser converts "," → "." before float().  "95 (E10)" maps to
+'unleaded', "Diesel" to 'diesel', "Etanol" to 'e85'.
 
 POLL_INTERVAL_SECONDS = 3600
     STATION_PAGE_URL: ClassVar[str] = "https://bensinpriser.nu"
@@ -68,7 +92,9 @@ POLL_INTERVAL_SECONDS = 3600
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, ClassVar
+from urllib.parse import urlparse
 
 from aiohttp import ClientSession, ClientTimeout
 
@@ -80,6 +106,10 @@ _LOGGER = logging.getLogger(__name__)
 
 _DATA_URL = "https://bensinpriser.nu/karta/data"
 _STATION_BASE_URL = "https://bensinpriser.nu"
+# The only host we will fetch a detail page from. ``link`` comes from the
+# third-party crowd-sourced feed, so an absolute/foreign URL there must not be
+# fetched verbatim (SSRF) — same guard precedent as mt_fuel / me_fuel.
+_EXPECTED_HOST = "bensinpriser.nu"
 
 _HEADERS: dict[str, str] = {
     "User-Agent": UA_HEADER,
@@ -87,7 +117,82 @@ _HEADERS: dict[str, str] = {
     "Referer": "https://bensinpriser.nu/karta/",
 }
 
+# Headers for the per-station HTML detail page (prices live here now).
+_HTML_HEADERS: dict[str, str] = {
+    "User-Agent": UA_HEADER,
+    "Accept": "text/html",
+    "Referer": "https://bensinpriser.nu/karta/",
+}
+
 _TIMEOUT = ClientTimeout(total=API_TIMEOUT)
+
+# Map a detail-page fuel label to a StationData price key. Matched as a
+# lowercased substring so "95 (E10)" → unleaded, "Diesel" → diesel, etc.
+_FUEL_LABEL_KEYS: tuple[tuple[str, str], ...] = (
+    ("95", "unleaded"),
+    ("diesel", "diesel"),
+    ("etanol", "e85"),
+    ("e85", "e85"),
+)
+
+# Fallback regex: a price list item "<span>LABEL</span> ... <strong>NN,NN kr/l</strong>".
+_PRICE_LI_RE = re.compile(
+    r"<span>(?P<label>[^<]+)</span>\s*<strong>\s*(?P<price>[\d]+[.,]\d+)\s*kr",
+    re.IGNORECASE,
+)
+
+
+def _price_key_for_label(label: str) -> str | None:
+    """Return the StationData price key for a detail-page fuel label, or None."""
+    low = label.strip().lower()
+    for needle, key in _FUEL_LABEL_KEYS:
+        if needle in low:
+            return key
+    return None
+
+
+def _parse_detail_prices(html: str) -> dict[str, float]:
+    """Extract {price_key: price} from a station detail page's price section.
+
+    Prefers BeautifulSoup (HA-core-bundled); falls back to a regex scan — the
+    same precedent as be_carbu / md_fuel / lu_petrol. Swedish comma decimals
+    are normalised. Only the first value seen per fuel key is kept.
+    """
+    prices: dict[str, float] = {}
+
+    try:
+        from bs4 import BeautifulSoup  # type: ignore[import-untyped]
+
+        soup = BeautifulSoup(html, "html.parser")
+        section = soup.find(attrs={"aria-labelledby": "current-prices-h2"})
+        items = section.find_all("li") if section else []
+        for li in items:
+            span = li.find("span")
+            strong = li.find("strong")
+            if not span or not strong:
+                continue
+            key = _price_key_for_label(span.get_text())
+            if key is None or key in prices:
+                continue
+            price = _parse_price(
+                strong.get_text().replace("kr/l", "").replace(",", ".")
+            )
+            if price is not None:
+                prices[key] = price
+        if prices:
+            return prices
+    except Exception as err:  # pragma: no cover - bs4 present in CI/HA
+        _LOGGER.debug("bs4 parse of Bensinpriser.nu detail page failed: %s", err)
+
+    # Regex fallback (bs4 unavailable, or markup the soup path missed).
+    for m in _PRICE_LI_RE.finditer(html):
+        key = _price_key_for_label(m.group("label"))
+        if key is None or key in prices:
+            continue
+        price = _parse_price(m.group("price").replace(",", "."))
+        if price is not None:
+            prices[key] = price
+    return prices
 
 
 def _parse_price(raw: Any) -> float | None:
@@ -97,7 +202,8 @@ def _parse_price(raw: Any) -> float | None:
     Prices are already in SEK/litre — no cents conversion applied.
 
     Args:
-        raw: Raw price value from the API (float, int, None, or string).
+        raw: Raw price value (float, int, None, or a string such as a
+            comma-normalised figure scraped from the detail page).
 
     Returns:
         Rounded float price in SEK/litre, or None if invalid/unavailable.
@@ -137,9 +243,11 @@ def _parse_station(station: dict[str, Any]) -> StationData:
     website: str | None = f"{_STATION_BASE_URL}{link}" if link else None
 
     return {
-        "unleaded": _parse_price(station.get("price95")),
-        "diesel": _parse_price(station.get("priceDiesel")),
-        "e85": _parse_price(station.get("priceEtanol")),
+        # Prices are no longer in /karta/data (always null there now); they are
+        # filled in from the station detail page by async_fetch. Start as None.
+        "unleaded": None,
+        "diesel": None,
+        "e85": None,
         "name": station.get("company") or None,
         "brand": station.get("company") or None,
         "address": station.get("address") or None,
@@ -231,9 +339,11 @@ class SEBensinpriserProvider(BaseProvider):
     ) -> StationData:
         """Fetch and return normalised station data for station_id.
 
-        Downloads the full /karta/data dataset and finds the station whose
-        ``id`` matches station_id.  The dataset is not cached between poll
-        cycles (the coordinator manages polling cadence via POLL_INTERVAL_SECONDS).
+        Downloads the full /karta/data dataset for the station's metadata
+        (coordinates, brand, address, detail-page link), then fetches that one
+        detail page and parses the live prices from it — the /karta/data dump
+        no longer carries prices. The dataset is not cached between poll cycles
+        (the coordinator manages cadence via POLL_INTERVAL_SECONDS).
 
         Args:
             session:    aiohttp ClientSession provided by the coordinator.
@@ -257,15 +367,58 @@ class SEBensinpriserProvider(BaseProvider):
                 "https://bensinpriser.nu/karta/ directly."
             )
 
+        data = _parse_station(station)
+
+        # Prices live only on the detail page now. Fetch it and merge; a
+        # failure or a priceless page leaves the metadata intact (prices None).
+        link = station.get("link")
+        if link:
+            prices = await self._fetch_detail_prices(session, str(link))
+            for key, value in prices.items():
+                data[key] = value  # type: ignore[literal-required]
+
         _LOGGER.debug(
             "Bensinpriser.nu parsed data for station %s: unleaded=%s diesel=%s e85=%s",
             station_id,
-            station.get("price95"),
-            station.get("priceDiesel"),
-            station.get("priceEtanol"),
+            data.get("unleaded"),
+            data.get("diesel"),
+            data.get("e85"),
         )
 
-        return _parse_station(station)
+        return data
+
+    async def _fetch_detail_prices(
+        self, session: ClientSession, link: str
+    ) -> dict[str, float]:
+        """Fetch one station detail page and return its parsed prices.
+
+        Best-effort: any network/parse failure logs and returns {} so the
+        station still loads with metadata (prices stay None) rather than
+        failing the whole update.
+
+        ``link`` originates from the untrusted /karta/data feed, so the
+        resolved URL is pinned to the bensinpriser.nu host before any request —
+        an absolute/foreign link is refused (SSRF guard), not fetched.
+        """
+        url = link if link.startswith("http") else f"{_STATION_BASE_URL}{link}"
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or parsed.netloc != _EXPECTED_HOST:
+            _LOGGER.warning(
+                "Bensinpriser.nu: refusing detail fetch to unexpected host %r "
+                "(SSRF guard); station loads without prices",
+                parsed.netloc,
+            )
+            return {}
+        try:
+            async with session.get(
+                url, headers=_HTML_HEADERS, timeout=_TIMEOUT
+            ) as response:
+                response.raise_for_status()
+                html = await response.text()
+        except Exception as err:
+            _LOGGER.debug("Bensinpriser.nu detail fetch failed for %s: %s", url, err)
+            return {}
+        return _parse_detail_prices(html)
 
     async def async_fetch_station_name(
         self,
