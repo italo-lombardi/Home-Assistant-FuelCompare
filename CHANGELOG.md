@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.0] - 2026-12-07
 
+**First stable release since 0.7.4.** Nine new providers (Mexico, Romania, Andorra, Luxembourg, a Netherlands per-station source, Belgian heating oil and three key-gated), a dashboard card, price-change triggers, and a station-by-station accuracy audit that fixed wrong or missing data in 8 existing providers. **26 providers are now ✅ Tested.**
+
+### ⚠️ Upgrade notes
+- **Requires Home Assistant 2025.11 or newer** (was 2024.1) — needed for the new automation trigger.
+- **Iceland (`is_fuel`): the "Premium Unleaded" / "Premium Diesel" sensors are removed** — they were loyalty-card discounts of the same fuel, not premium grades. They show as unavailable; delete them.
+- **pumps.ie (`ie_pumps`) is disabled** — the domain stopped resolving. Existing entries show a setup repair; switch to FuelFinder.ie.
+- **fuelcompare.ie (`ie_fuelcompare`) is removed** — the site shut down on 30 June 2026; affected entries show a repair pointing to FuelFinder.ie.
+- **EU Oil Bulletin "EU27" entries now show Euro Area prices** — the bulletin no longer publishes an EU-wide row; this entry previously failed with "not found".
+- **Two entries sharing a station ID** (e.g. a national source + EU Oil Bulletin for the same country) used to silently lose one entry's sensors. New entries get provider-scoped IDs; re-add an affected entry to fix it. Existing entries keep their IDs, history and automations.
+
 > 🧪 **Testers wanted — key-gated providers.** Seven providers ship **disabled** because they need an API key or subscriber token the project doesn't have: **Fuel Prices QLD**, **Tankerkoenig (Germany)**, **Drivstoffpriser (Norway)**, **SAFPIS (South Australia)**, **Opinet (South Korea)**, **mBenzin.cz (Czech Republic)** and **Servo Saver VIC**. If you hold a key, please enable the provider and [open an issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) with your results.
 
 ### Known issues
@@ -15,61 +25,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Czech Republic (`cz_ccs`)** — its only source has not updated since July 2026; check the `lastupdated` attribute before relying on the price.
 
 ### Added
-- **New provider: Belgium heating-oil max price** — `be_mazout`, the official SPF Économie daily maximum heating-oil (mazout) price via the keyless in4fuels.be mirror → `kerosene`; a single national pseudo-station.
-- **New provider: Govern d'Andorra (Andorra)** — `ad_govern`, keyless official Govern d'Andorra feed; ~55 per-station prices by parish (gasolina 95/98 → unleaded/premium, gasoil → diesel, heating gasoil → kerosene).
-- **New provider: CRE (Mexico)** — `mx_cre`, keyless official CRE open-data feeds, ~13 000 per-station prices with coordinates (regular/premium/diesel).
-- **New provider: Monitorul Prețurilor (Romania)** — `ro_monitorulpreturilor`, keyless official Competition Council data; per-station prices with coordinates (unleaded/premium/diesel/premium diesel/LPG), via a locality-name search.
-- **New provider: Opinet (South Korea)** — `kr_opinet`, national-average prices; ships **disabled** (needs a free Opinet API key).
-- **New provider: mBenzin.cz (Czech Republic)** — `cz_mbenzin`, per-station prices complementing `cz_ccs`; ships **disabled** (needs a key, free on request from mBenzin.cz).
-- **New provider: PompWijzer (Netherlands)** — `nl_pompwijzer`, keyless per-station prices; upgrades NL from the national-average `nl_anwb` fallback. Enabled by default.
-- **New provider: SAFPIS (South Australia)** — `au_sa`; ships **disabled** (needs a SAFPIS subscriber token).
-- **New provider: petrol.lu (Luxembourg)** — `lu_petrol`, official statutory max prices as a national pseudo-station, replacing the broken carbu.com source.
-- **Richer Italian station data** — `it_mase` now also exposes phone, website, and services/amenities (best-effort).
-- **Italian attended-pump (servito) prices** — `it_mase` now also exposes `unleaded_servito` and `diesel_servito`: the staffed-pump price (often ~10–30 c/L dearer than self-service), read from the MIMIT feed's `isSelf=0` rows. The base `unleaded`/`diesel` keep the cheapest (self) price. ~40% of Italian stations report servito for these fuels.
-- **Price-movement attributes** — each price sensor gains `price_previous`, `price_change`, `price_direction`, and a `price_is_stale` flag.
-- **New `fuelcompare_ie_price_changed` event** — fired when a tracked price changes (payload: station_id, station_name, fuel_type, old_price, new_price).
-- **Named automation trigger `fuelcompare_ie.price_changed`** — UI-discoverable, optionally station-scoped; needs HA 2025.11+ (raised the `hacs.json` floor).
-- **Dashboard card (`custom:fuelcompare-card`)** — per-station price board with movement arrows, stale badge, clickable tiles, collapsible details + price-history sparkline; auto-registers as a Lovelace resource. A `details_expanded` toggle (default off) opens the More-info section by default.
-- **Downloadable diagnostics** — config-entry + device diagnostics with API key and coordinates redacted.
-- **Stale-provider repairs nudge** — raised after several consecutive failed updates, pointing to the diagnostics download; clears on the next success.
-
-### Removed
-- **Removed the dead `ie_fuelcompare` provider** — fuelcompare.ie offline since 30 June 2026; existing entries load inert with a repair pointing to `ie_fuelfinder`/`ie_pumps`, and an unknown provider key now fails cleanly.
-
-### Changed
-- **New repairs/trigger strings translated into all 40 non-English locales** — `provider_stale`, `setup_failed`, and the `price_changed` trigger, native-speaker validated.
-- **Servo Saver VIC (`au_vic`) kept disabled** — still off (keyed, untested); retains DEBUG diagnostics for testers (API key never logged).
-- **pumps.ie (`ie_pumps`) disabled** — the domain stopped resolving in December 2026; hidden from new setups, existing entries raise a setup repair. Use FuelFinder.ie.
+- **New provider: CRE (Mexico)** — `mx_cre`, keyless official open data, ~13 000 stations with coordinates (regular/premium/diesel).
+- **New provider: Monitorul Prețurilor (Romania)** — `ro_monitorulpreturilor`, keyless official Competition Council data; per-station prices via a locality-name search.
+- **New provider: Govern d'Andorra (Andorra)** — `ad_govern`, keyless official feed; ~55 stations by parish.
+- **New provider: petrol.lu (Luxembourg)** — `lu_petrol`, official statutory maximum prices, replacing the broken carbu.com source.
+- **New provider: PompWijzer (Netherlands)** — `nl_pompwijzer`, keyless per-station prices (upgrades NL from the national average).
+- **New provider: Belgium heating-oil maximum price** — `be_mazout`, the official SPF Économie daily maximum (mazout) as `kerosene`.
+- **New key-gated providers (ship disabled):** Opinet (`kr_opinet`, South Korea), mBenzin.cz (`cz_mbenzin`, Czech per-station, key free on request) and SAFPIS (`au_sa`, South Australia).
+- **Dashboard card (`custom:fuelcompare-card`)** — per-station price board with movement arrows, stale badge, collapsible details and a price-history sparkline; auto-registers as a Lovelace resource.
+- **Price movement** — each price sensor gains `price_previous`, `price_change`, `price_direction` and `price_is_stale`, kept across restarts.
+- **Automation trigger `fuelcompare_ie.price_changed`** — UI-discoverable and optionally station-scoped; also fired as the `fuelcompare_ie_price_changed` event.
+- **Italian attended-pump (servito) prices** — `it_mase` adds `unleaded_servito` / `diesel_servito` alongside the cheapest self-service price, plus phone, website and amenities.
+- **Diagnostics download** — config-entry and device diagnostics, with API key and coordinates redacted.
+- **Repairs** — a nudge after repeated failed updates, and a `setup_failed` repair for entries that never load.
 
 ### Fixed
-- **Price movement now survives a restart** — the price sensor restores its last recorded value on startup, so the card's movement arrow shows on the first post-restart poll instead of staying blank for ~2 polls.
-- **Sweden (`se_bensinpriser`) returned priceless stations** — bensinpriser.nu dropped prices from the map feed; prices now read from each station's detail page.
-- **Diagnostics mislabelled metadata as fuels** — `fuels_with_value` now lists only real fuel-price keys.
-- **Broken-from-boot entries now surface a repair** — setup failures are counted across retries and raise `setup_failed` once past the threshold.
-- **FuelFinder.ie (`ie_fuelfinder`) returned HTTP 403** — Vercel bot gate now rejects non-browser UAs; the provider sends the site's own browser UA.
-- **Sweden (`se_bensinpriser`) returned no stations** — now accepts the new `{"stations": […]}` feed shape as well as the bare array.
-- **Backfilled 35 translations** with seven fields added to `en.json` after the originals were written (`show_on_map`, `provider_label`, `country_code`, `station_page_url`, `station_id`, `device_tracker.station_tracker`).
-- **`fuelcompare_ie_deprecation` description** updated to past tense across all 35 legacy locales.
-- **`abort.no_stations_found` / `_location`** now carry the "Cancel and try…" instruction across all 35 legacy locales.
-- **Language-specific translation fixes** — register, false-friend, typo, and terminology corrections across de/fr/da/bs/ca/gl/el/es/et/pt/eu/fi/ga/is/lb/lv/nl/nn/ro/ru/sr/tr/uk.
-- **Romania (`ro_monitorulpreturilor`) failed TLS verification in Home Assistant** — the site serves the wrong Sectigo intermediate; the provider now pins the missing one (verification stays on).
-- **Sweden (`se_bensinpriser`) blanked prices silently on a blocked detail page** — a failed detail request (e.g. Cloudflare 403) now raises, so the last prices are kept and the fetch problem is reported.
-- **Sweden (`se_bensinpriser`) station picker now lists nearest stations first** — was alphabetical, which buried nearby stations behind stale ones of the same brand.
-- **Two providers sharing a station ID silently lost all sensors** (e.g. Belgium heating oil + EU Oil Bulletin Belgium, both `BE`) — new entries now get provider-scoped entity and device IDs; existing entries keep their IDs unchanged (re-add an affected entry to fix it).
-- **Belgium (`be_carbu`) Super 98 was always empty** — carbu.com's slug is `SP98`, not `E5`.
-- **Belgium (`be_carbu`) station address was always empty** — the `<br/>` inside the address attribute cut parsing short.
-- **Belgium heating oil (`be_mazout`) showed tomorrow's price** — now reports the maximum price currently in force.
-- **Iceland (`is_fuel`) showed loyalty-card discounts as "Premium" grades** — the feed has no premium fuel; those sensors are removed (existing Premium sensors for Gasvaktin go unavailable).
-- **Slovenia (`si_goriva`) showed €0.001/L at some stations** — the upstream "no price" placeholder now reads as no price.
-- **Netherlands (`nl_anwb`) "last updated" read "in EUR"** — now shows the bulletin date.
-- **Croatia (`hr_mzoe`) showed stale kuna-scale prices (e.g. €10.49/L) at ~30 stations** — values above €3/L are now treated as no price.
-- **Croatia (`hr_mzoe`) county was always empty and the county picker listed every station** — county now resolved from the station's settlement (stations whose county can't be resolved still appear in every county list).
-- **EU Oil Bulletin default station failed ("country 'EU27' not found")** — current bulletins publish no EU-wide row; `EU27` (the old default and setup hint) now falls back to the Euro Area aggregate, and the default is `EURO`.
-- **Slovenia (`si_goriva`) premium was always empty** — no Slovenian station publishes 98; Eurosuper 100 now fills `premium_unleaded`.
+- **Wrong or missing data found by a station-by-station audit against each upstream:**
+  - **Belgium (`be_carbu`)** — Super 98 was always empty, and the station address was always empty.
+  - **Croatia (`hr_mzoe`)** — ~30 stations showed stale kuna-scale prices (e.g. €10.49/L); now no price. County was always empty and the county picker listed every station; now resolved.
+  - **Iceland (`is_fuel`)** — loyalty-card discounts were shown as premium grades (see Upgrade notes).
+  - **Netherlands (`nl_anwb`)** — "last updated" read "in EUR"; now the bulletin date.
+  - **Slovenia (`si_goriva`)** — some stations showed €0.001/L; premium was always empty (now Eurosuper 100).
+  - **EU Oil Bulletin** — the default "EU27" station failed with "not found" (see Upgrade notes).
+- **Sweden (`se_bensinpriser`)** — returned no stations, then priceless stations after bensinpriser.nu changed its site; prices now come from each station's page, a blocked page no longer silently blanks prices, and the station picker lists the nearest stations first.
+- **FuelFinder.ie (`ie_fuelfinder`)** — returned HTTP 403 after the site added a bot gate.
+- **Diagnostics** — `fuels_with_value` no longer lists metadata as fuels.
+- **Translations** — 35 locales backfilled with seven missing fields, plus register, typo and terminology fixes across 23 languages; new strings translated into all 40 non-English locales by native-speaker review.
 
 ### Internal
-- Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`, `lu_carbu`, `fi_tankille`) now skip while disabled instead of failing, and resume if re-enabled.
-- Live smoke tests for every active provider now fetch a station and assert a real price, not just a station list.
+- Live smoke tests now fetch a station and assert a real price for every active provider; disabled providers' tests skip until re-enabled.
 
 ## [0.7.4] - 2026-11-14
 
