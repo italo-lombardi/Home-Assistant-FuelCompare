@@ -67,7 +67,7 @@ Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinat
 | CRE (Mexico) | 🇲🇽 Mexico | Unleaded, Premium, Diesel | Location + picker | — | ✅ Tested |
 | ANRE (Moldova) | 🇲🇩 Moldova | Unleaded, Diesel | Country picker | — | ✅ Tested |
 | Min. of Energy (Montenegro) | 🇲🇪 Montenegro | Unleaded, Diesel, Kerosene | Country picker | — | 🤖 Smoke-tested |
-| Netherlands (ANWB) | 🇳🇱 Netherlands | Diesel, E10, LPG, Kerosene | Country picker | — | ✅ Tested |
+| Netherlands (ANWB) | 🇳🇱 Netherlands | Unleaded, Diesel, LPG, Kerosene | Country picker | — | ✅ Tested |
 | PompWijzer (Netherlands) | 🇳🇱 Netherlands | Unleaded, Premium, Diesel | Location + picker | — | ✅ Tested |
 | Drivstoffpriser (Norway) | 🇳🇴 Norway | Unleaded, Diesel, Premium | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
 | ORLEN Wholesale (Poland) | 🇵🇱 Poland | Unleaded, Diesel, E85, LPG, Kerosene | Country picker | — | ✅ Tested |
