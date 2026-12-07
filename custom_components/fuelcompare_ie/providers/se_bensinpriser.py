@@ -281,6 +281,7 @@ class SEBensinpriserProvider(BaseProvider):
     LABEL = "Bensinpriser.nu (Sweden)"
     CONFIG_MODE = "station_id"
     STATION_LOOKUP_MODE = "location_search"
+    PRESERVE_PICKER_ORDER = True  # nearest-first; see async_list_stations
     STATION_PAGE_URL: ClassVar[str] = "https://bensinpriser.nu"
     POLL_INTERVAL_SECONDS = 3600  # 1 hour as specified
     CURRENCY: ClassVar[str] = "kr"

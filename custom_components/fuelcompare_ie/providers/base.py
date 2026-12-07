@@ -295,6 +295,13 @@ class BaseProvider(ABC):
     Only used when STATION_LOOKUP_MODE='manual_id'.
     """
 
+    PRESERVE_PICKER_ORDER: ClassVar[bool] = False
+    """Keep async_list_stations' order in the config-flow picker.
+
+    By default the picker re-sorts labels alphabetically. Set True when the
+    provider's order carries meaning (e.g. nearest-first).
+    """
+
     POLL_INTERVAL_SECONDS: ClassVar[int] = 1800
     """Default polling interval in seconds. Coordinator uses this value.
 
