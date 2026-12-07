@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-12-07
 
 ### Added
+- **New provider: Belgium heating-oil max price** — `be_mazout`, the official SPF Économie daily maximum heating-oil (mazout) price via the keyless in4fuels.be mirror → `kerosene`; a single national pseudo-station.
 - **New provider: Govern d'Andorra (Andorra)** — `ad_govern`, keyless official Govern d'Andorra feed; ~55 per-station prices by parish (gasolina 95/98 → unleaded/premium, gasoil → diesel, heating gasoil → kerosene).
 - **New provider: CRE (Mexico)** — `mx_cre`, keyless official CRE open-data feeds, ~13 000 per-station prices with coordinates (regular/premium/diesel).
 - **New provider: Monitorul Prețurilor (Romania)** — `ro_monitorulpreturilor`, keyless official Competition Council data; per-station prices with coordinates (unleaded/premium/diesel/premium diesel/LPG), via a locality-name search.

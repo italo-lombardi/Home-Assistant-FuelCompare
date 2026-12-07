@@ -13,6 +13,7 @@ from .au_vic import AuVicProvider
 from .ba_fuel import BaFuelProvider
 from .base import ALL_SENSOR_KEYS, BaseProvider, ProviderError, StationData
 from .be_carbu import BeCarbuProvider
+from .be_mazout import BeMazoutProvider
 from .ca_qc import CaQcProvider
 from .ch_tcs import ChTcsProvider
 from .cz_ccs import CzCcsProvider
@@ -57,6 +58,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     AtEcontrolProvider.PROVIDER_KEY: AtEcontrolProvider,
     BaFuelProvider.PROVIDER_KEY: BaFuelProvider,
     BeCarbuProvider.PROVIDER_KEY: BeCarbuProvider,
+    BeMazoutProvider.PROVIDER_KEY: BeMazoutProvider,
     HRMzoeProvider.PROVIDER_KEY: HRMzoeProvider,
     CzCcsProvider.PROVIDER_KEY: CzCcsProvider,
     CzMbenzinProvider.PROVIDER_KEY: CzMbenzinProvider,
@@ -111,6 +113,7 @@ _all_provider_keys = [
     AtEcontrolProvider.PROVIDER_KEY,
     BaFuelProvider.PROVIDER_KEY,
     BeCarbuProvider.PROVIDER_KEY,
+    BeMazoutProvider.PROVIDER_KEY,
     HRMzoeProvider.PROVIDER_KEY,
     CzCcsProvider.PROVIDER_KEY,
     CzMbenzinProvider.PROVIDER_KEY,
