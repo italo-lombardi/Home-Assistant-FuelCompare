@@ -340,6 +340,31 @@ def test_parse_price_negative_input() -> None:
     assert _parse_price(-1.5) is None
 
 
+def test_parse_price_placeholder_0_001_is_none() -> None:
+    """goriva.si publishes 0.001 as a 'no price' placeholder (e.g. Shell
+    stations); it must NOT surface as a 0.001 EUR/litre price."""
+    assert _parse_price(0.001) is None
+    assert _parse_price("0.001") is None
+
+
+def test_parse_price_just_below_floor_is_none_and_floor_is_kept() -> None:
+    """Floor is 0.1: values below are placeholders, the floor itself is kept."""
+    assert _parse_price(0.099) is None
+    assert _parse_price(0.1) == pytest.approx(0.1)
+
+
+def test_parse_station_placeholder_unleaded_is_none_but_diesel_kept() -> None:
+    """A Shell-style station ('95': 0.001) reports unleaded None, not 0.001,
+    while its real diesel price is still returned."""
+    station = {
+        **_BASE_STATION,
+        "prices": {"95": 0.001, "dizel": 1.666, "98": None},
+    }
+    result = _parse_station(station, {_FRANCHISE_PK: _BRAND_NAME})
+    assert result["unleaded"] is None
+    assert result["diesel"] == pytest.approx(1.666)
+
+
 def test_parse_price_string_float() -> None:
     """_parse_price parses numeric strings."""
     assert _parse_price("1.465") == pytest.approx(1.465)
