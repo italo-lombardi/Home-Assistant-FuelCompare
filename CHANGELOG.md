@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **New provider: Govern d'Andorra (Andorra)** — `ad_govern`, keyless official Govern d'Andorra feed; ~55 per-station prices by parish (gasolina 95/98 → unleaded/premium, gasoil → diesel, heating gasoil → kerosene).
 - **New provider: CRE (Mexico)** — `mx_cre`, keyless official CRE open-data feeds, ~13 000 per-station prices with coordinates (regular/premium/diesel).
+- **New provider: Monitorul Prețurilor (Romania)** — `ro_monitorulpreturilor`, keyless official Competition Council data; per-station prices with coordinates (unleaded/premium/diesel/premium diesel/LPG), via a locality-name search.
 - **New provider: Opinet (South Korea)** — `kr_opinet`, national-average prices; ships **disabled** (needs a free Opinet API key).
 - **New provider: mBenzin.cz (Czech Republic)** — `cz_mbenzin`, per-station prices complementing `cz_ccs`; ships **disabled** (needs a key, free on request from mBenzin.cz).
 - **New provider: PompWijzer (Netherlands)** — `nl_pompwijzer`, keyless per-station prices; upgrades NL from the national-average `nl_anwb` fallback. Enabled by default.

@@ -73,6 +73,7 @@ _COUNTRY_NAMES: dict[str, str] = {
     "NO": "Norway",
     "PL": "Poland",
     "PT": "Portugal",
+    "RO": "Romania",
     "SI": "Slovenia",
     "ES": "Spain",
     "SE": "Sweden",
@@ -584,16 +585,24 @@ class FuelCompareIEConfigFlow(ConfigFlow, domain=DOMAIN):
             self._station_county = user_input[CONF_STATION_COUNTY]
             return await self.async_step_station_picker()
 
-        # Build county list from the country. For IE use the 26 counties + all-Ireland.
-        county_options = _counties_for_country(self._country)
-        if not county_options:
-            return self.async_abort(reason="no_counties_for_country")
-
         # Surface a no-stations-from-picker error on re-entry, then clear it.
         errors: dict[str, str] = {}
         if self._pending_error:
             errors["base"] = self._pending_error
             self._pending_error = ""
+
+        # Build county list from the country. For IE use the 26 counties + all-Ireland.
+        county_options = _counties_for_country(self._country)
+        if not county_options:
+            # No fixed county list for this country — fall back to a free-text
+            # locality field. Used by name-search providers (e.g. Romania) whose
+            # upstream resolves a typed locality name to a region on the fly,
+            # rather than offering a fixed dropdown.
+            return self.async_show_form(
+                step_id="county",
+                data_schema=vol.Schema({vol.Required(CONF_STATION_COUNTY): str}),
+                errors=errors,
+            )
 
         return self.async_show_form(
             step_id="county",

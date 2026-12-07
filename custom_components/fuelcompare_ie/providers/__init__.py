@@ -43,6 +43,7 @@ from .nl_pompwijzer import NlPompwijzerProvider
 from .no_drivstoff import NoDrivstoffProvider
 from .pl_benzyna import PlBenzynaProvider
 from .pt_dgeg import PtDgegProvider
+from .ro_monitorulpreturilor import RoMonitorulPreturilorProvider
 from .se_bensinpriser import SEBensinpriserProvider
 from .si_goriva import SiGorivaProvider
 
@@ -78,6 +79,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     NoDrivstoffProvider.PROVIDER_KEY: NoDrivstoffProvider,
     PlBenzynaProvider.PROVIDER_KEY: PlBenzynaProvider,
     PtDgegProvider.PROVIDER_KEY: PtDgegProvider,
+    RoMonitorulPreturilorProvider.PROVIDER_KEY: RoMonitorulPreturilorProvider,
     SiGorivaProvider.PROVIDER_KEY: SiGorivaProvider,
     EsMineturProvider.PROVIDER_KEY: EsMineturProvider,
     SEBensinpriserProvider.PROVIDER_KEY: SEBensinpriserProvider,
@@ -131,6 +133,7 @@ _all_provider_keys = [
     NoDrivstoffProvider.PROVIDER_KEY,
     PlBenzynaProvider.PROVIDER_KEY,
     PtDgegProvider.PROVIDER_KEY,
+    RoMonitorulPreturilorProvider.PROVIDER_KEY,
     SiGorivaProvider.PROVIDER_KEY,
     EsMineturProvider.PROVIDER_KEY,
     SEBensinpriserProvider.PROVIDER_KEY,

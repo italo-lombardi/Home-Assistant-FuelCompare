@@ -3142,8 +3142,16 @@ async def test_async_step_user_aborts_when_no_countries(hass: HomeAssistant) -> 
 # ---------------------------------------------------------------------------
 
 
-async def test_async_step_county_aborts_when_no_counties(hass: HomeAssistant) -> None:
-    """async_step_county aborts with no_counties_for_country when country has no county map."""
+async def test_async_step_county_free_text_when_no_counties(
+    hass: HomeAssistant,
+) -> None:
+    """With no fixed county map, async_step_county shows a free-text locality form.
+
+    county_search providers in a country without a predefined county list (e.g.
+    Romania) fall back to a free-text CONF_STATION_COUNTY field, which the
+    provider resolves to a region on the fly — rather than aborting.
+    """
+    from custom_components.fuelcompare_ie.const import CONF_STATION_COUNTY
     from custom_components.fuelcompare_ie.providers import PROVIDER_REGISTRY
     from custom_components.fuelcompare_ie.providers.base import BaseProvider
 
@@ -3184,8 +3192,10 @@ async def test_async_step_county_aborts_when_no_counties(hass: HomeAssistant) ->
                 result = await hass.config_entries.flow.async_configure(
                     result["flow_id"], user_input={CONF_PROVIDER: "xx_fake_county_test"}
                 )
-            assert result["type"] == "abort"
-            assert result["reason"] == "no_counties_for_country"
+            # No fixed county list for XX → free-text locality form, not abort.
+            assert result["type"] == "form"
+            assert result["step_id"] == "county"
+            assert CONF_STATION_COUNTY in result["data_schema"].schema
     finally:
         PROVIDER_REGISTRY.pop("xx_fake_county_test", None)
 
