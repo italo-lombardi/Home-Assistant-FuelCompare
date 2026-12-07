@@ -21,7 +21,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DAYS, DOMAIN
 from .coordinator import FuelCompareIECoordinator
-from .helpers import _device_info
+from .helpers import _device_info, scope_entity_ids
 
 _LOGGER = logging.getLogger(__name__)
 _TIME_RE = re.compile(r"(\d+)(?::(\d+))?\s*(a\.m\.|p\.m\.|am|pm)", re.IGNORECASE)
@@ -255,6 +255,7 @@ async def async_setup_entry(
                 )
             )
 
+    scope_entity_ids(entities, entry, station_id)
     async_add_entities(entities)
 
 

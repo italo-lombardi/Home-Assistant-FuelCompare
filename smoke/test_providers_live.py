@@ -173,11 +173,28 @@ async def test_lu_petrol_national(session) -> None:
 
 # ── ME: Min. of Energy — Podgorica ──────────────────────────────────────────
 async def test_me_fuel_podgorica(session) -> None:
+    # data.gov.me (Montenegro CKAN) is a global_list provider: one national
+    # record, all prices from a single fetch. It can be slow/unreachable from
+    # some networks (15s+ timeouts observed) — skip on an upstream outage, fail
+    # on a real parse/price regression.
+    from custom_components.fuelcompare_ie.providers.base import ProviderError
+
     prov = MeFuelProvider("")
     stations = await prov.async_list_stations(
         session, lat=42.4304, lng=19.2594, radius_km=15.0
     )
     assert stations, "ME: no Podgorica stations"
+    sid = stations[0][0]
+    try:
+        data = await prov.async_fetch(session, sid)
+    except ProviderError as err:
+        msg = str(err).lower()
+        if "request failed" in msg or "timed out" in msg or "timeout" in msg:
+            pytest.skip(f"data.gov.me unreachable (upstream outage): {err}")
+        raise
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"ME: national record has no prices ({data})"
+    )
 
 
 # ── NL: PompWijzer — Amsterdam (per-station, keyless) ───────────────────────
@@ -319,6 +336,13 @@ async def test_at_econtrol_vienna(session) -> None:
         session, lat=48.2082, lng=16.3738, radius_km=5.0
     )
     assert stations, "AT econtrol: no Vienna stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "AT econtrol: no priced station among first 5 Vienna results"
 
 
 async def test_at_econtrol_vienna_radius_filter(session) -> None:
@@ -346,6 +370,13 @@ async def test_au_fuelwatch_perth(session) -> None:
     prov = AuFuelwatchProvider("", county="25")
     stations = await prov.async_list_stations(session, county="25")
     assert stations, "AU FuelWatch: no Perth Metro stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "AU FuelWatch: no priced station among first 5 Perth Metro results"
 
 
 async def test_au_fuelwatch_perth_two_stations_distinct(session) -> None:
@@ -391,15 +422,31 @@ async def test_au_nsw_sydney(session) -> None:
         session, lat=-33.8688, lng=151.2093, radius_km=5.0
     )
     assert stations, "AU NSW FuelCheck: no Sydney stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "AU NSW FuelCheck: no priced station among first 5 Sydney results"
 
 
 # ── BE: carbu.com Belgium — Brussels (postal code 1000) ─────────────────────
 async def test_be_carbu_brussels(session) -> None:
-    prov = BeCarbuProvider("", latitude=50.8503, longitude=4.3517, radius_km=5.0)
+    prov = BeCarbuProvider(
+        "", latitude=50.8503, longitude=4.3517, radius_km=5.0, postal_code="1000"
+    )
     stations = await prov.async_list_stations(
         session, lat=50.8503, lng=4.3517, radius_km=5.0, postal_code="1000"
     )
     assert stations, "BE carbu: no Brussels stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "BE carbu: no priced station among first 5 Brussels results"
 
 
 # ── BE: in4fuels / SPF Économie — national heating-oil max price ─────────────
@@ -418,6 +465,13 @@ async def test_ca_qc_montreal(session) -> None:
         session, lat=45.5017, lng=-73.5673, radius_km=5.0
     )
     assert stations, "CA QC: no Montréal stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "CA QC: no priced station among first 5 Montréal results"
 
 
 # ── CH: TCS — Bern ──────────────────────────────────────────────────────────
@@ -427,6 +481,13 @@ async def test_ch_tcs_bern(session) -> None:
         session, lat=46.9481, lng=7.4474, radius_km=5.0
     )
     assert stations, "CH TCS: no Bern stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "CH TCS: no priced station among first 5 Bern results"
 
 
 # ── FR: prix-carburants.gouv.fr — Paris ─────────────────────────────────────
@@ -436,6 +497,13 @@ async def test_fr_carburants_paris(session) -> None:
         session, lat=48.8566, lng=2.3522, radius_km=5.0
     )
     assert stations, "FR carburants: no Paris stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "FR carburants: no priced station among first 5 Paris results"
 
 
 # ── GB: fuelfinder.uk — London ──────────────────────────────────────────────
@@ -445,6 +513,13 @@ async def test_gb_fuelfinder_london(session) -> None:
         session, lat=51.5074, lng=-0.1278, radius_km=5.0
     )
     assert stations, "GB fuelfinder: no London stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "GB fuelfinder: no priced station among first 5 London results"
 
 
 # ── GR: fuelgov.gr — Attica prefecture ──────────────────────────────────────
@@ -452,6 +527,13 @@ async def test_gr_fuelgov_athens(session) -> None:
     prov = GrFuelgovProvider("GR", prefecture_id=1)  # Attica
     stations = await prov.async_list_stations(session)
     assert stations, "GR fuelgov: no Attica stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "GR fuelgov: no priced station among first 5 Attica results"
 
 
 # ── IS: gasvaktin.is — Reykjavík ────────────────────────────────────────────
@@ -461,6 +543,13 @@ async def test_is_fuel_reykjavik(session) -> None:
         session, lat=64.1265, lng=-21.8174, radius_km=20.0
     )
     assert stations, "IS gasvaktin: no Reykjavík stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "IS gasvaktin: no priced station among first 5 Reykjavík results"
 
 
 # ── IT: MASE — Rome ─────────────────────────────────────────────────────────
@@ -470,6 +559,13 @@ async def test_it_mase_rome(session) -> None:
         session, lat=41.9028, lng=12.4964, radius_km=5.0
     )
     assert stations, "IT MASE: no Rome stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "IT MASE: no priced station among first 5 Rome results"
 
 
 async def test_it_mase_fetch_with_enrichment(session) -> None:
@@ -509,6 +605,13 @@ async def test_lt_saurida_vilnius(session) -> None:
         session, lat=54.6872, lng=25.2797, radius_km=5.0
     )
     assert stations, "LT saurida: no Vilnius stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "LT saurida: no priced station among first 5 Vilnius results"
 
 
 # ── SE: bensinpriser.se — Stockholm ─────────────────────────────────────────
@@ -520,6 +623,15 @@ async def test_se_bensinpriser_stockholm(session) -> None:
         session, lat=59.3293, lng=18.0686, radius_km=10.0
     )
     assert stations, "SE bensinpriser: no Stockholm stations"
+    # Prices are crowd-sourced per station detail page (fresh only if reported
+    # in the last 3 days); the list is nearest-first, so walk the closest few.
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "SE bensinpriser: no priced station among nearest 5 Stockholm"
 
 
 # ── MX: CRE — Mexico City ────────────────────────────────────────────────────
@@ -557,6 +669,13 @@ async def test_si_goriva_ljubljana(session) -> None:
         session, lat=46.0569, lng=14.5058, radius_km=5.0
     )
     assert stations, "SI goriva: no Ljubljana stations"
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "SI goriva: no priced station among first 5 Ljubljana results"
 
 
 # ── national / global_list providers (single national record per country) ──────
@@ -686,27 +805,10 @@ async def test_ie_fuelfinder_dublin(session) -> None:
 
 # ── RO: Monitorul Prețurilor — Bucharest (locality-scoped) ──────────────────
 async def test_ro_monitorulpreturilor_bucharest(session) -> None:
-    # monitorulpreturilor.info serves an incomplete TLS chain (missing the
-    # Sectigo intermediate). Browsers/curl fetch it via AIA; Python's ssl does
-    # not, so a dev box using the certifi bundle fails to verify. This is a
-    # local trust-store limitation, not an upstream regression — skip on that
-    # specific cert error, fail on everything else.
-    import aiohttp
-
+    # The server sends the wrong Sectigo intermediate; the provider pins the
+    # missing one (_SSL_CONTEXT). A TLS failure here is a real regression.
     prov = RoMonitorulPreturilorProvider("", county="Bucuresti")
-    try:
-        stations = await prov.async_list_stations(session, county="Bucuresti")
-    except aiohttp.ClientConnectorCertificateError as err:
-        pytest.skip(f"RO: local TLS trust-store cannot verify incomplete chain: {err}")
-    # async_list_stations swallows errors and returns [] — if the TLS failure
-    # was swallowed rather than raised, probe the host directly to classify it.
-    if not stations:
-        try:
-            await prov._resolve_uats(session, "Bucuresti")
-        except aiohttp.ClientConnectorCertificateError as err:
-            pytest.skip(
-                f"RO: local TLS trust-store cannot verify incomplete chain: {err}"
-            )
+    stations = await prov.async_list_stations(session, county="Bucuresti")
     assert stations, "RO Monitorul Prețurilor: no Bucharest stations"
     priced = False
     for uid, _label in stations[:5]:

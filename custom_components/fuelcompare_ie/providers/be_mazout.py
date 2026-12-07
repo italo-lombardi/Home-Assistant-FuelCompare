@@ -8,7 +8,9 @@ not directly fetchable; in4fuels mirrors the same official figures.
 
   GET https://in4fuels.be/fr/tools/prix-combustibles
 
-The table lists ~60 days of history, newest first. Each body row:
+The table lists ~60 days of history, newest first. The top row is usually
+tomorrow's price ("Prix à partir de demain"), so the row used is the newest one
+whose valid-from date is <= today (Europe/Brussels). Each body row:
   <td data-label="Valable à partir du">08/12/2026</td>        <!-- valid-from date -->
   <td data-label="Quantité"><ul><li>&lt; 2.000 L</li>
                                 <li>≥ 2.000 L</li>
@@ -17,7 +19,7 @@ The table lists ~60 days of history, newest first. Each body row:
                                             <li>€ 1.2117 /L</li>
                                             <li>€ 1.2548 /L</li></ul></td>
 
-Prices are EUR/litre, DOT decimal. We take the newest row's first
+Prices are EUR/litre, DOT decimal. We take the in-force row's first
 "Gasoil de chauffage" price — the < 2.000 L (small-delivery) retail tier, the
 consumer-relevant figure — and map it to the existing ``kerosene`` key (the
 project's heating-oil convention). No new fuel key, no translations.
@@ -42,7 +44,9 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import date, datetime
 from typing import ClassVar
+from zoneinfo import ZoneInfo
 
 from aiohttp import ClientSession, ClientTimeout
 
@@ -68,6 +72,20 @@ _HEADERS: dict[str, str] = {
 _PRICE_RE = re.compile(r"€\s*([0-9]+\.[0-9]+)\s*/\s*L", re.IGNORECASE)
 # "Valable à partir du" cell → DD/MM/YYYY.
 _DATE_RE = re.compile(r"(\d{2}/\d{2}/\d{4})")
+# Prices take effect on the Belgian calendar day, whatever the host timezone.
+_BRUSSELS_TZ = ZoneInfo("Europe/Brussels")
+
+
+def _today() -> date:
+    return datetime.now(_BRUSSELS_TZ).date()
+
+
+def _valid_from(raw: str) -> date | None:
+    """Parse a DD/MM/YYYY 'valid from' cell → date, or None if malformed."""
+    try:
+        return datetime.strptime(raw, "%d/%m/%Y").date()
+    except ValueError:
+        return None
 
 
 def _parse_price(raw: str) -> float | None:
@@ -80,38 +98,46 @@ def _parse_price(raw: str) -> float | None:
 
 
 def _parse_station_data(html: str) -> StationData:
-    """Parse the newest heating-oil max price from the in4fuels table.
+    """Parse the in-force heating-oil max price from the in4fuels table.
 
-    bs4 primary (grab the 'Gasoil de chauffage' column of the first body row);
-    regex fallback (first €-price after the first date). Raises ProviderError
-    if no price can be found.
+    bs4 primary: the 'Gasoil de chauffage' column of the newest body row whose
+    valid-from date is <= today (the top row is often tomorrow's price).
+    Regex fallback (bs4 missing/failed): first €-price on the page.
+    Raises ProviderError if no price can be found.
     """
     price: float | None = None
-    date: str | None = None
+    date_str: str | None = None
 
     try:
         from bs4 import BeautifulSoup  # type: ignore[import-untyped]
 
         soup = BeautifulSoup(html, "html.parser")
-        row = soup.find("tr", class_="table__body-row")
-        if row is not None:
-            cells = row.find_all("td")
-            if cells:
-                dm = _DATE_RE.search(cells[0].get_text(" ", strip=True))
-                date = dm.group(1) if dm else None
+        today = _today()
+        # Rows are newest-first, but the top row is usually tomorrow's price
+        # ("Prix à partir de demain", not yet in force). Use the first row whose
+        # valid-from date is today or earlier.
+        for row in soup.find_all("tr", class_="table__body-row"):
+            dm = _DATE_RE.search(row.get_text(" ", strip=True))
+            valid_from = _valid_from(dm.group(1)) if dm else None
+            if dm is None or valid_from is None or valid_from > today:
+                continue
+            date_str = dm.group(1)
             # The 'Gasoil de chauffage' column — match by data-label.
             heating = row.find("td", attrs={"data-label": "Gasoil de chauffage"})
             if heating is not None:
                 pm = _PRICE_RE.search(heating.get_text(" ", strip=True))
                 if pm:
                     price = _parse_price(pm.group(1))
+            break
     except Exception as err:  # pragma: no cover - bs4 present in CI/HA
         _LOGGER.debug("bs4 parse of in4fuels page failed: %s", err)
 
     if price is None:
         # Regex fallback: first price anywhere after the first date.
+        # ponytail: ignores validity dates (may return tomorrow's price); only
+        # reached when bs4 is missing/failed, add date filtering if that happens.
         dm = _DATE_RE.search(html)
-        date = date or (dm.group(1) if dm else None)
+        date_str = date_str or (dm.group(1) if dm else None)
         pm = _PRICE_RE.search(html)
         if pm:
             price = _parse_price(pm.group(1))
@@ -125,7 +151,7 @@ def _parse_station_data(html: str) -> StationData:
     return {
         "kerosene": price,
         "name": "Belgium — official maximum heating-oil price",
-        "lastupdated": date,
+        "lastupdated": date_str,
     }
 
 

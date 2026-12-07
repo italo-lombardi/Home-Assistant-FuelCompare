@@ -71,6 +71,10 @@ MAX_PAGES = 100
 # Franchise (brand) cache TTL — matches station cache
 _FRANCHISE_CACHE_TTL = 3600
 
+# Any raw price below this is a placeholder, not a price (goriva.si sends 0.001
+# for stations with no real price, e.g. Shell).  Real EUR/litre prices are > 0.5.
+_MIN_PLAUSIBLE_PRICE = 0.1
+
 # Mapping from goriva.si price dict keys to StationData keys.
 # IMPORTANT: Diesel is "dizel" (Slovenian), not "diesel".
 _PRICE_KEY_MAP: dict[str, str] = {
@@ -451,7 +455,9 @@ def _parse_price(raw: Any) -> float | None:
     """Parse a raw price value from the goriva.si prices dict.
 
     Prices are already in EUR/litre (e.g. 1.465).  Returns None for null,
-    zero, or non-numeric values.  Applies the standard >10 → /100 guard
+    non-numeric, non-positive or placeholder values: goriva.si publishes
+    ``0.001`` for stations (e.g. Shell) that have no real price, which must not
+    surface as a 0.001 EUR/litre price.  Applies the standard >10 → /100 guard
     in case the API ever switches to cents (currently not observed).
 
     Args:
@@ -466,7 +472,7 @@ def _parse_price(raw: Any) -> float | None:
         val = float(raw)
     except (ValueError, TypeError):
         return None
-    if val <= 0:
+    if val < _MIN_PLAUSIBLE_PRICE:
         return None
     # Normalise cents to EUR/litre (guard for unexpected unit change)
     if val > 10:

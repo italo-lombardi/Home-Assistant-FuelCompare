@@ -19,6 +19,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .const import (
     CONF_API_KEY,
     CONF_COUNTRY,
+    CONF_ENTITY_ID_SCHEME,
     CONF_LATITUDE,
     CONF_LONGITUDE,
     CONF_POSTAL_CODE,
@@ -31,6 +32,7 @@ from .const import (
     DEFAULT_COUNTRY,
     DEFAULT_RADIUS_KM,
     DOMAIN,
+    ENTITY_ID_SCHEME_PROVIDER_SCOPED,
     LEGACY_DEAD_PROVIDER,
 )
 from .providers import PROVIDER_REGISTRY
@@ -690,7 +692,8 @@ class FuelCompareIEConfigFlow(ConfigFlow, domain=DOMAIN):
                 except Exception as err:
                     _LOGGER.warning("Failed to load station list: %s", err)
 
-            station_list = sorted(station_list, key=lambda x: x[1].lower())
+            if not getattr(provider_cls, "PRESERVE_PICKER_ORDER", False):
+                station_list = sorted(station_list, key=lambda x: x[1].lower())
             self._station_list = station_list
 
         has_location_caps = (
@@ -867,6 +870,7 @@ class FuelCompareIEConfigFlow(ConfigFlow, domain=DOMAIN):
             data: dict[str, Any] = {
                 CONF_COUNTRY: self._country,
                 CONF_PROVIDER: self._provider_key,
+                CONF_ENTITY_ID_SCHEME: ENTITY_ID_SCHEME_PROVIDER_SCOPED,
             }
             options: dict[str, Any] = {}
             if self._api_key:

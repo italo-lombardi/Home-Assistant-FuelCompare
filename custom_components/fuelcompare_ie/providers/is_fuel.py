@@ -38,13 +38,14 @@ Fuel type mapping
 API field            → StationData key   Notes
 ---------              ----------------   -----
 bensin95             → unleaded           Standard 95 octane petrol, ISK/litre
-bensin95_discount    → premium_unleaded   Discounted 95 (loyalty-card price)
 diesel               → diesel             Standard diesel, ISK/litre
-diesel_discount      → premium_diesel     Discounted diesel (loyalty-card price)
 
-The "discount" fields are the loyalty-card / fleet-card prices available at
-many Icelandic stations.  They are mapped to the closest StationData keys with
-the understanding that sensor labels clarify the distinction.
+The feed also carries ``bensin95_discount`` and ``diesel_discount``.  These are
+the loyalty-card / fleet-card prices of the SAME 95-octane petrol and the SAME
+diesel (the feed has no 98-octane or premium grade at all), so they are
+deliberately NOT emitted: mapping them to ``premium_unleaded`` /
+``premium_diesel`` showed users a "Premium" price that was always cheaper than
+the standard grade.
 
 Price values
 ------------
@@ -150,9 +151,7 @@ def _parse_station(station: dict[str, Any]) -> StationData:
     return {
         # Fuel prices (ISK/litre)
         "unleaded": _parse_price(station.get("bensin95")),
-        "premium_unleaded": _parse_price(station.get("bensin95_discount")),
         "diesel": _parse_price(station.get("diesel")),
-        "premium_diesel": _parse_price(station.get("diesel_discount")),
         # Station identity
         "name": station.get("name") or None,
         "brand": company,
@@ -228,9 +227,7 @@ class IsFuelProvider(BaseProvider):
         {
             # Fuel prices (ISK/litre)
             "unleaded",  # bensin95 — standard 95 octane petrol
-            "premium_unleaded",  # bensin95_discount — loyalty-card petrol price
             "diesel",  # diesel — standard diesel
-            "premium_diesel",  # diesel_discount — loyalty-card diesel price
             # Station identity
             "name",
             "brand",
@@ -302,13 +299,10 @@ class IsFuelProvider(BaseProvider):
             )
 
         _LOGGER.debug(
-            "Gasvaktin parsed data for station %s: "
-            "bensin95=%s diesel=%s bensin95_discount=%s diesel_discount=%s",
+            "Gasvaktin parsed data for station %s: bensin95=%s diesel=%s",
             station_id,
             station.get("bensin95"),
             station.get("diesel"),
-            station.get("bensin95_discount"),
-            station.get("diesel_discount"),
         )
 
         return _parse_station(station)

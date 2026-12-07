@@ -2,9 +2,18 @@
 
 from __future__ import annotations
 
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from collections.abc import Iterable
 
-from .const import DOMAIN
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.entity import Entity
+
+from .const import (
+    CONF_ENTITY_ID_SCHEME,
+    CONF_PROVIDER,
+    DOMAIN,
+    ENTITY_ID_SCHEME_PROVIDER_SCOPED,
+)
 
 
 def _device_info(station_id: str, station_name: str, manufacturer: str) -> DeviceInfo:
@@ -15,3 +24,28 @@ def _device_info(station_id: str, station_name: str, manufacturer: str) -> Devic
         manufacturer=manufacturer,
         entry_type=DeviceEntryType.SERVICE,
     )
+
+
+def scope_entity_ids(
+    entities: Iterable[Entity], entry: ConfigEntry, station_id: str
+) -> None:
+    """Scope entity unique_ids and device identifiers by provider (new entries).
+
+    Legacy IDs "<domain>_<station_id>_<suffix>" collide when two providers share
+    a station_id, and Home Assistant then silently drops the second entry's
+    entities. Entries created with scheme 2 get "<domain>_<provider>_<station_id>
+    _<suffix>" instead. Entries without the marker are left untouched, so no
+    existing user's entity IDs, history or automations change.
+    """
+    if entry.data.get(CONF_ENTITY_ID_SCHEME) != ENTITY_ID_SCHEME_PROVIDER_SCOPED:
+        return
+    provider = entry.data[CONF_PROVIDER]
+    legacy = f"{DOMAIN}_{station_id}_"
+    scoped = f"{DOMAIN}_{provider}_{station_id}_"
+    for entity in entities:
+        uid = entity._attr_unique_id
+        if uid and uid.startswith(legacy):
+            entity._attr_unique_id = scoped + uid[len(legacy) :]
+        info = getattr(entity, "_attr_device_info", None)
+        if info:
+            info["identifiers"] = {(DOMAIN, f"{provider}_{station_id}")}

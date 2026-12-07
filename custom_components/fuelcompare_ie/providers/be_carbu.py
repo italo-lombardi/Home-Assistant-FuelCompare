@@ -31,7 +31,7 @@ carbu.com uses short slugs in the station listing URL path:
   StationData key   Carbu slug   Display name
   ---------------   ----------   ------------
   unleaded          E10          Super 95 (E10)
-  premium_unleaded  E5           Super 98 (E5)
+  premium_unleaded  SP98         Super 98 (E5)
   diesel            D            Diesel (B7)
   lpg               LPG          LPG / Autogas
   cng               CNG          CNG
@@ -148,7 +148,7 @@ _TIMEOUT = ClientTimeout(total=API_TIMEOUT * 3)  # scraping can be slow
 
 _FUEL_KEY_TO_SLUG: dict[str, str] = {
     "unleaded": "E10",  # Super 95 (E10)
-    "premium_unleaded": "E5",  # Super 98 (E5)
+    "premium_unleaded": "SP98",  # Super 98 (E5); carbu.com slug is SP98, not E5
     "diesel": "GO",  # Diesel (Gasoil) — carbu.com uses "GO" not "D"
     "lpg": "LPG",  # LPG / Autogas
     "cng": "CNG",  # Compressed Natural Gas
@@ -157,7 +157,7 @@ _FUEL_KEY_TO_SLUG: dict[str, str] = {
 # All slugs we ever fan-out to during a station listing
 _ALL_SLUGS: tuple[str, ...] = (
     "E10",
-    "E5",
+    "SP98",
     "GO",
     "LPG",
     "CNG",
@@ -215,6 +215,10 @@ def _extract_price_from_text(text: str) -> float | None:
     return round(val, 3)
 
 
+# Opening tag, skipping over quoted attribute values (which may contain ">").
+_OPEN_TAG_RE = re.compile(r"""<[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>""")
+
+
 def _parse_station_html(html: str, fuel_key: str) -> list[dict[str, Any]]:
     """Parse the carbu.com station listing HTML.
 
@@ -253,14 +257,19 @@ def _parse_station_html(html: str, fuel_key: str) -> list[dict[str, Any]]:
         station_id = match.group(1)
         block_start = match.start()
         block_end = matches[i + 1].start() if i + 1 < len(matches) else len(html)
-        # Use the opening tag for data attributes
-        tag_end = html.index(">", match.start()) + 1
-        tag_text = html[match.start() : tag_end]
+        # Use the opening tag for data attributes. Quote-aware: a bare ">" inside
+        # an attribute value (data-address="Street 1<br/>1000 City") must not end
+        # the tag. Falls back to the first-">" match on unbalanced quotes.
+        full_tag = _OPEN_TAG_RE.match(html, match.start())
+        tag_text = full_tag.group(0) if full_tag else match.group(0)
         section = html[block_start:block_end]
 
         def _attr(name: str, text: str = tag_text) -> str | None:
-            m = re.search(rf'data-{name}=["\']([^"\']*)["\']', text, re.IGNORECASE)
-            return m.group(1).strip() if m else None
+            # Backreference so an apostrophe inside "..." (L'Etoile) is kept.
+            m = re.search(
+                rf'data-{name}=(["\'])(.*?)\1', text, re.IGNORECASE | re.DOTALL
+            )
+            return m.group(2).strip() if m else None
 
         # Extract from data attributes first (modern layout)
         price_raw = _attr("price") or _attr("prix")
@@ -308,8 +317,13 @@ def _parse_station_html(html: str, fuel_key: str) -> list[dict[str, Any]]:
         name: str | None = (
             re.sub(r"&[a-zA-Z]+;", " ", name_raw).strip() if name_raw else None
         )
+        # carbu.com separates street and postcode/city with <br/> — render as ", ".
         address: str | None = (
-            re.sub(r"&[a-zA-Z]+;", " ", address_raw).strip() if address_raw else None
+            re.sub(
+                r"&[a-zA-Z]+;", " ", re.sub(r"\s*<br\s*/?>\s*", ", ", address_raw)
+            ).strip()
+            if address_raw
+            else None
         )
 
         postal_match = re.search(

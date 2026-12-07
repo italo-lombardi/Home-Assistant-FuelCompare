@@ -12,7 +12,7 @@
 [![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=italo-lombardi&repository=Home-Assistant-FuelCompare&category=integration)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuelcompare_ie)
 
-> ⚠️ **Early multi-country release — testers welcome.** 9 providers are verified end-to-end on production Home Assistant installs (✅ Tested — Ireland ×2 + EU Oil Bulletin + FuelWatch WA + UK Fuel Finder + Albania + Austria + Mexico + Greece), 22 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 13 are currently disabled because their upstream is broken (6) or requires an API key the project lacks (7: Fuel Prices QLD, Tankerkoenig, Drivstoffpriser, **SAFPIS SA**, **Opinet (South Korea)**, **mBenzin.cz**, **Servo Saver VIC**) (⚠️ Disabled). The former fuelcompare.ie provider was removed after its site shut down on 30 June 2026 — switch affected entries to FuelFinder.ie. **If you hold a subscriber token / API key for any key-gated provider, please enable it and [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) with your results — these need testers.** See the [status legend](#supported-data-sources) below. Please install, try it out, and open an issue for any bug, missing data point, or improvement idea.
+> ⚠️ **Early multi-country release — testers welcome.** 22 providers are verified in Home Assistant against live upstream data (✅ Tested), 9 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 13 are currently disabled because their upstream is broken (6) or requires an API key the project lacks (7: Fuel Prices QLD, Tankerkoenig, Drivstoffpriser, **SAFPIS SA**, **Opinet (South Korea)**, **mBenzin.cz**, **Servo Saver VIC**) (⚠️ Disabled). The former fuelcompare.ie provider was removed after its site shut down on 30 June 2026 — switch affected entries to FuelFinder.ie. **If you hold a subscriber token / API key for any key-gated provider, please enable it and [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) with your results — these need testers.** See the [status legend](#supported-data-sources) below. Please install, try it out, and open an issue for any bug, missing data point, or improvement idea.
 
 > **Disclaimer:** This is an independent, unofficial custom integration. It is not affiliated with, endorsed by, or connected to any of the data providers it accesses. All provider names, websites, and trademarks are the property of their respective owners. This project reads publicly available data for personal, non-commercial use only.
 
@@ -35,9 +35,9 @@ Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinat
 | Provider | Country | Key Fuel Types | Lookup | Requires API Key | Status |
 |----------|---------|----------------|--------|------------------|--------|
 | Albania National Average (cargopedia.net) | 🇦🇱 Albania | Unleaded, Diesel, LPG | Country picker | — | ✅ Tested |
-| Govern d'Andorra | 🇦🇩 Andorra | Unleaded, Premium, Diesel, Kerosene | Pick from list | — | 🤖 Smoke-tested |
+| Govern d'Andorra | 🇦🇩 Andorra | Unleaded, Premium, Diesel, Kerosene | Pick from list | — | ✅ Tested |
 | Fuel Prices QLD (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
-| FuelCheck NSW (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | — | 🤖 Smoke-tested |
+| FuelCheck NSW (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | — | ✅ Tested |
 | FuelWatch (Australia WA) | 🇦🇺 Australia | Unleaded, Diesel, E10, LPG | Location + picker | — | ✅ Tested |
 | Servo Saver VIC (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
 | SAFPIS (Australia — SA) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
@@ -45,43 +45,43 @@ Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinat
 | Carbu.com (Belgium) | 🇧🇪 Belgium | Unleaded, Diesel, LPG, CNG | Location + picker | — | 🤖 Smoke-tested |
 | Heating oil max price (Belgium) | 🇧🇪 Belgium | Kerosene (heating oil) | National | — | 🤖 Smoke-tested |
 | cijenegoriva.ba (Bosnia and Herzegovina) | 🇧🇦 Bosnia & Herzegovina | Diesel, LPG | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
-| Régie de l'énergie (Canada — QC) | 🇨🇦 Canada | Unleaded, Diesel, Premium | Location + picker | — | 🤖 Smoke-tested |
-| MINGOR (Croatia) | 🇭🇷 Croatia | Unleaded, Diesel, LPG | County picker → station | — | 🤖 Smoke-tested |
+| Régie de l'énergie (Canada — QC) | 🇨🇦 Canada | Unleaded, Diesel, Premium | Location + picker | — | ✅ Tested |
+| MINGOR (Croatia) | 🇭🇷 Croatia | Unleaded, Diesel, LPG | County picker → station | — | ✅ Tested |
 | MF ČR Price Caps (Czech Republic) | 🇨🇿 Czech Republic | Unleaded, Diesel | Country picker | — | 🤖 Smoke-tested |
 | mBenzin.cz (Czech Republic) | 🇨🇿 Czech Republic | Unleaded, Premium, Diesel, Diesel Plus, LPG, CNG, AdBlue | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
 | FuelFinder (Denmark) | 🇩🇰 Denmark | Unleaded, Diesel, Premium | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
 | EC Weekly Oil Bulletin (EU) | 🇪🇺 European Union | Unleaded, Diesel, LPG, Kerosene | Country picker | — | ✅ Tested |
 | Statistics Finland — National Average | 🇫🇮 Finland | Unleaded, Diesel, E10, Kerosene | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
-| Prix Carburants (France) | 🇫🇷 France | Unleaded, Diesel, E10, E85, LPG | Location + picker | — | 🤖 Smoke-tested |
+| Prix Carburants (France) | 🇫🇷 France | Unleaded, Diesel, E10, E85, LPG | Location + picker | — | ✅ Tested |
 | Tankerkoenig (Germany) | 🇩🇪 Germany | Unleaded, Diesel, E10 | Location + picker (API key required) | 🔑 | ⚠️ Disabled (untested, API key required) |
 | Greek Ministry of Energy | 🇬🇷 Greece | Unleaded, Diesel, Premium, LPG | Location + picker | — | ✅ Tested |
-| Gasvaktin (Iceland) | 🇮🇸 Iceland | Unleaded, Diesel, Premium | Location + picker | — | 🤖 Smoke-tested |
+| Gasvaktin (Iceland) | 🇮🇸 Iceland | Unleaded, Diesel | Location + picker | — | 🤖 Smoke-tested |
 | FuelFinder.ie | 🇮🇪 Ireland | Diesel, Petrol, Kerosene, CNG | County picker → station | — | ✅ Tested |
 | fuelcompare.ie | 🇮🇪 Ireland | Unleaded, Diesel | Numeric station ID | — | ⚠️ Disabled (site shut down on 30 June 2026 — use FuelFinder.ie or pumps.ie) |
 | pumps.ie | 🇮🇪 Ireland | Unleaded, Diesel, Petrol | Location + picker | — | ✅ Tested |
-| MIMIT/MASE (Italy) | 🇮🇹 Italy | Unleaded, Diesel, LPG, CNG | Location + picker | — | 🤖 Smoke-tested |
-| Saurida (Lithuania) | 🇱🇹 Lithuania | Unleaded, Diesel, Premium, LPG | Location + picker | — | 🤖 Smoke-tested |
+| MIMIT/MASE (Italy) | 🇮🇹 Italy | Unleaded, Diesel, LPG, CNG | Location + picker | — | ✅ Tested |
+| Saurida (Lithuania) | 🇱🇹 Lithuania | Unleaded, Diesel, Premium, LPG | Location + picker | — | ✅ Tested |
 | carbu.com Luxembourg | 🇱🇺 Luxembourg | Unleaded, Diesel, LPG, CNG | Location + picker | — | ⚠️ Disabled (upstream unavailable — use petrol.lu) |
 | petrol.lu official max prices | 🇱🇺 Luxembourg | Unleaded, Premium, Diesel, Kerosene | Country picker | — | 🤖 Smoke-tested |
-| Malta | 🇲🇹 Malta | Unleaded, Diesel, LPG, Kerosene | Country picker | — | 🤖 Smoke-tested |
+| Malta | 🇲🇹 Malta | Unleaded, Diesel, LPG, Kerosene | Country picker | — | ✅ Tested |
 | CRE (Mexico) | 🇲🇽 Mexico | Unleaded, Premium, Diesel | Location + picker | — | ✅ Tested |
-| ANRE (Moldova) | 🇲🇩 Moldova | Unleaded, Diesel | Country picker | — | 🤖 Smoke-tested |
+| ANRE (Moldova) | 🇲🇩 Moldova | Unleaded, Diesel | Country picker | — | ✅ Tested |
 | Min. of Energy (Montenegro) | 🇲🇪 Montenegro | Unleaded, Diesel, Kerosene | Country picker | — | 🤖 Smoke-tested |
 | Netherlands (ANWB) | 🇳🇱 Netherlands | Diesel, E10, LPG, Kerosene | Country picker | — | 🤖 Smoke-tested |
-| PompWijzer (Netherlands) | 🇳🇱 Netherlands | Unleaded, Premium, Diesel | Location + picker | — | 🤖 Smoke-tested |
+| PompWijzer (Netherlands) | 🇳🇱 Netherlands | Unleaded, Premium, Diesel | Location + picker | — | ✅ Tested |
 | Drivstoffpriser (Norway) | 🇳🇴 Norway | Unleaded, Diesel, Premium | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
-| ORLEN Wholesale (Poland) | 🇵🇱 Poland | Unleaded, Diesel, E85, LPG, Kerosene | Country picker | — | 🤖 Smoke-tested |
+| ORLEN Wholesale (Poland) | 🇵🇱 Poland | Unleaded, Diesel, E85, LPG, Kerosene | Country picker | — | ✅ Tested |
 | DGEG (Portugal) | 🇵🇹 Portugal | Unleaded, Diesel, LPG | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
-| Monitorul Prețurilor (Romania) | 🇷🇴 Romania | Unleaded, Premium, Diesel, Premium diesel, LPG | Locality + picker | — | 🤖 Smoke-tested |
+| Monitorul Prețurilor (Romania) | 🇷🇴 Romania | Unleaded, Premium, Diesel, Premium diesel, LPG | Locality + picker | — | ✅ Tested |
 | goriva.si (Slovenia) | 🇸🇮 Slovenia | Unleaded, Diesel, Premium, LPG | Location + picker | — | 🤖 Smoke-tested |
 | Opinet (South Korea) | 🇰🇷 South Korea | Unleaded, Premium, Diesel, Kerosene, LPG | National average | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
 | MINETUR (Spain) | 🇪🇸 Spain | Unleaded, Diesel, Premium, LPG | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
 | Bensinpriser.nu (Sweden) | 🇸🇪 Sweden | Unleaded, Diesel, E85 | Location + picker | — | 🤖 Smoke-tested |
-| TCS Benzinpreis-Radar (Switzerland) | 🇨🇭 Switzerland | Unleaded, Diesel, Premium | Location + picker | — | 🤖 Smoke-tested |
+| TCS Benzinpreis-Radar (Switzerland) | 🇨🇭 Switzerland | Unleaded, Diesel, Premium | Location + picker | — | ✅ Tested |
 | Fuel Finder (UK) | 🇬🇧 United Kingdom | Unleaded, Diesel, Premium, Opening Hours | Location + picker | — | ✅ Tested |
 
 **Status legend:**
-- ✅ **Tested** — verified on a production Home Assistant install with live upstream data over multiple polls.
+- ✅ **Tested** — running in Home Assistant with live upstream data, and verified correct: either on a production install over multiple polls, or with prices, fuel mapping and units checked station-by-station against the upstream source.
 - 🤖 **Smoke-tested** — deployed in a dev Home Assistant; `async_list_stations` and `async_fetch` returned populated sensors (`fetch_problem` = off, fuel prices live). Not yet long-running tested.
 - ⚠️ **Disabled** — provider is currently failing against its upstream (empty list, HTTP 4xx/5xx, or stale cache without refresh) **or** requires an API key the project does not have. Hidden from the config flow so new entries cannot be created. Existing entries continue loading from cache. Will be re-enabled once the upstream contract is fixed or a tester confirms the API-key flow works.
 

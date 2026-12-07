@@ -764,33 +764,27 @@ async def test_async_list_stations_filters_by_radius() -> None:
     assert "300" not in ids  # far station excluded
 
 
-async def test_async_list_stations_sorted_cheapest_first() -> None:
-    """async_list_stations sorts stations alphabetically by label (not by price).
+async def test_async_list_stations_sorted_nearest_first() -> None:
+    """async_list_stations sorts nearest-first, not alphabetically by label.
 
-    Uses company names where the alphabetically-first station ("Aral") is the MORE
-    expensive one, so if the test were sorting by price the order would be reversed.
-    Confirms the sort is label-alphabetical, not price-ascending.
+    "Aral" sorts first alphabetically but is farther from the search centre, so
+    an alphabetical sort would put it first; distance sort must put Shell first.
     """
-    # "Aral" sorts before "Shell" alphabetically but is more expensive
-    expensive_alpha_first = {
+    far_alpha_first = {
         **_BASE_STATION,
         "id": 1,
         "company": "Aral",
-        "lat": 57.929,
+        "lat": 57.950,  # ~2.3 km north of the centre
         "lng": 12.555,
-        "price95": 18.50,
     }
-    cheap_alpha_second = {
+    near_alpha_second = {
         **_BASE_STATION,
         "id": 2,
         "company": "Shell",
-        "lat": 57.929,
+        "lat": 57.929,  # at the centre
         "lng": 12.555,
-        "price95": 16.00,
     }
-    resp = _make_mock_response(
-        200, json_data=[cheap_alpha_second, expensive_alpha_first]
-    )
+    resp = _make_mock_response(200, json_data=[far_alpha_first, near_alpha_second])
     session = _make_session(resp, _make_detail_response())
 
     provider = _make_provider()
@@ -798,13 +792,11 @@ async def test_async_list_stations_sorted_cheapest_first() -> None:
         session, lat=57.929, lng=12.555, radius_km=5.0
     )
 
-    # Alphabetical order: "Aral" before "Shell" — even though Aral is more expensive
-    assert result[0][0] == "1"  # Aral first (alpha)
-    assert result[1][0] == "2"  # Shell second (alpha)
+    assert [sid for sid, _ in result] == ["2", "1"]
 
 
 async def test_async_list_stations_no_price_station_sorted_last() -> None:
-    """Stations sort alphabetically by label regardless of price availability."""
+    """Equidistant stations fall back to label order, regardless of price."""
     no_price = {
         **_BASE_STATION,
         "id": 50,
@@ -1178,17 +1170,15 @@ async def test_async_fetch_merges_detail_prices() -> None:
     assert data["brand"] == "St1"  # metadata from the list still present
 
 
-async def test_async_fetch_detail_failure_leaves_prices_none() -> None:
-    """If the detail page errors, metadata still loads and prices stay None."""
+async def test_async_fetch_detail_failure_raises() -> None:
+    """A failed detail request (e.g. Cloudflare 403) raises, never blanks prices."""
     list_resp = _make_mock_response(200, json_data=_DATASET)
-    err_resp = _make_mock_response(200)
-    err_resp.raise_for_status = MagicMock(side_effect=ClientError("boom"))
+    err_resp = _make_mock_response(403)
+    err_resp.raise_for_status = MagicMock(side_effect=ClientError("403 Forbidden"))
     session = _make_session(list_resp, err_resp)
     provider = _make_provider()
-    data = await provider.async_fetch(session, _STATION_ID)
-    assert data["unleaded"] is None
-    assert data["diesel"] is None
-    assert data["brand"] == "St1"
+    with pytest.raises(ProviderError, match="detail page fetch failed"):
+        await provider.async_fetch(session, _STATION_ID)
 
 
 async def test_async_fetch_empty_detail_leaves_prices_none() -> None:

@@ -122,6 +122,8 @@ async def test_config_flow_valid_station_id(hass: HomeAssistant) -> None:
     assert result["data"][CONF_STATION_ID] == "123"
     assert result["data"][CONF_COUNTRY] == DEFAULT_COUNTRY
     assert result["data"][CONF_PROVIDER] == _MANUAL_PROVIDER_KEY
+    # New entries always get provider-scoped entity/device IDs.
+    assert result["data"]["entity_id_scheme"] == 2
     assert result["title"] == "Circle K"
 
 
@@ -816,6 +818,62 @@ async def test_station_picker_empty_global_list_shows_error(
         assert result["reason"] == "no_stations_found_global"
     finally:
         PROVIDER_REGISTRY.pop("eu_empty_global_list_test", None)
+
+
+@pytest.mark.parametrize(
+    ("preserve", "expected"),
+    [(True, ["2", "1"]), (False, ["1", "2"])],
+)
+async def test_station_picker_order_respects_preserve_flag(
+    hass: HomeAssistant, preserve: bool, expected: list[str]
+) -> None:
+    """PRESERVE_PICKER_ORDER keeps the provider's (nearest-first) order."""
+    from custom_components.fuelcompare_ie.config_flow import FuelCompareIEConfigFlow
+    from custom_components.fuelcompare_ie.providers import PROVIDER_REGISTRY
+    from custom_components.fuelcompare_ie.providers.base import BaseProvider
+
+    class _OrderedProvider(BaseProvider):
+        COUNTRY = "EU"
+        PROVIDER_KEY = "eu_ordered_picker_test"
+        LABEL = "Ordered Picker Test"
+        STATION_LOOKUP_MODE = "global_list"
+        CURRENCY = "EUR"
+        PRESERVE_PICKER_ORDER = preserve
+
+        def __init__(self, station_id: str, **_: object) -> None:
+            pass
+
+        async def async_fetch(self, session, station_id):
+            return {}
+
+        async def async_fetch_station_name(self, session, station_id):
+            return None
+
+        async def async_list_stations(self, session, **kwargs):
+            # Nearest first, deliberately NOT alphabetical.
+            return [("2", "Zeta (near)"), ("1", "Alpha (far)")]
+
+    PROVIDER_REGISTRY["eu_ordered_picker_test"] = _OrderedProvider
+    try:
+        flow = FuelCompareIEConfigFlow()
+        flow.hass = hass
+        flow._provider_key = "eu_ordered_picker_test"
+        flow._country = "EU"
+        flow._station_county = ""
+        flow._latitude = None
+        flow._longitude = None
+        flow._radius_km = 10.0
+        flow._postal_code = ""
+        flow._api_key = ""
+
+        with patch(
+            "custom_components.fuelcompare_ie.config_flow.async_get_clientsession"
+        ):
+            await flow.async_step_station_picker(user_input=None)
+
+        assert [sid for sid, _ in flow._station_list] == expected
+    finally:
+        PROVIDER_REGISTRY.pop("eu_ordered_picker_test", None)
 
 
 # ---------------------------------------------------------------------------

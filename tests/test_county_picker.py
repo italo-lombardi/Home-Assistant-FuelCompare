@@ -42,7 +42,7 @@ _RAW = {
             "lat": 15.97,  # NOTE: swapped — this is actually longitude
             "long": 45.81,  # NOTE: swapped — this is actually latitude
             "obveznik_id": 10,
-            "zupanija_id": 1,
+            "mjesto": "ZAGREB",
             "cjenici": [
                 {"id": 1, "gorivo_id": 101, "cijena": 1.45},  # diesel
                 {"id": 2, "gorivo_id": 201, "cijena": 1.55},  # unleaded
@@ -55,7 +55,7 @@ _RAW = {
             "lat": 16.44,
             "long": 43.51,
             "obveznik_id": 11,
-            "zupanija_id": 2,
+            "mjesto": "SPLIT",
             "cjenici": [
                 {"id": 3, "gorivo_id": 101, "cijena": 1.42},
             ],
@@ -82,8 +82,12 @@ _RAW = {
         {"id": 2, "tip_goriva": "Dizelska"},
     ],
     "opcija": [],
-    "opcinas": [],
-    "naseljes": [],
+    # Live shape: station "mjesto" -> naseljes.ime -> opcina_grads -> zupanijas.
+    "opcina_grads": [{"id": 10, "zupanija_id": 1}, {"id": 20, "zupanija_id": 2}],
+    "naseljes": [
+        {"id": 100, "opcina_grad_id": 10, "ime": "Zagreb"},
+        {"id": 200, "opcina_grad_id": 20, "ime": "Split"},
+    ],
 }
 
 

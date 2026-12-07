@@ -44,9 +44,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`fuelcompare_ie_deprecation` description** updated to past tense across all 35 legacy locales.
 - **`abort.no_stations_found` / `_location`** now carry the "Cancel and try…" instruction across all 35 legacy locales.
 - **Language-specific translation fixes** — register, false-friend, typo, and terminology corrections across de/fr/da/bs/ca/gl/el/es/et/pt/eu/fi/ga/is/lb/lv/nl/nn/ro/ru/sr/tr/uk.
+- **Romania (`ro_monitorulpreturilor`) failed TLS verification in Home Assistant** — the site serves the wrong Sectigo intermediate; the provider now pins the missing one (verification stays on).
+- **Sweden (`se_bensinpriser`) blanked prices silently on a blocked detail page** — a failed detail request (e.g. Cloudflare 403) now raises, so the last prices are kept and the fetch problem is reported.
+- **Sweden (`se_bensinpriser`) station picker now lists nearest stations first** — was alphabetical, which buried nearby stations behind stale ones of the same brand.
+- **Two providers sharing a station ID silently lost all sensors** (e.g. Belgium heating oil + EU Oil Bulletin Belgium, both `BE`) — new entries now get provider-scoped entity and device IDs; existing entries keep their IDs unchanged (re-add an affected entry to fix it).
+- **Belgium (`be_carbu`) Super 98 was always empty** — carbu.com's slug is `SP98`, not `E5`.
+- **Belgium (`be_carbu`) station address was always empty** — the `<br/>` inside the address attribute cut parsing short.
+- **Belgium heating oil (`be_mazout`) showed tomorrow's price** — now reports the maximum price currently in force.
+- **Iceland (`is_fuel`) showed loyalty-card discounts as "Premium" grades** — the feed has no premium fuel; those sensors are removed (existing Premium sensors for Gasvaktin go unavailable).
+- **Slovenia (`si_goriva`) showed €0.001/L at some stations** — the upstream "no price" placeholder now reads as no price.
+- **Netherlands (`nl_anwb`) "last updated" read "in EUR"** — now shows the bulletin date.
+- **Croatia (`hr_mzoe`) showed stale kuna-scale prices (e.g. €10.49/L) at ~30 stations** — values above €3/L are now treated as no price.
+- **Croatia (`hr_mzoe`) county was always empty and the county picker listed every station** — county now resolved from the station's settlement (stations whose county can't be resolved still appear in every county list).
 
 ### Internal
 - Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`, `lu_carbu`, `fi_tankille`) now skip while disabled instead of failing, and resume if re-enabled.
+- Live smoke tests for every active provider now fetch a station and assert a real price, not just a station list.
 
 ## [0.7.4] - 2026-11-14
 

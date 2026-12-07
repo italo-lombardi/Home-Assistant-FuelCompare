@@ -138,8 +138,7 @@ class HRMzoeProvider(BaseProvider):
             _LOGGER.debug("async_list_stations failed: %s", err)
             return []
 
-        # Build county name lookup from zupanijas
-        county_map = {z["id"]: z.get("naziv", "") for z in raw.get("zupanijas", [])}
+        places = _county_by_place(raw)
 
         # Build operator/brand lookup
         brand_map = {o["id"]: o.get("naziv", "") for o in raw.get("obvezniks", [])}
@@ -150,12 +149,11 @@ class HRMzoeProvider(BaseProvider):
             if not sid:
                 continue
 
-            # County filter — compare normalized (lowercase, underscores→spaces)
+            # County filter — compare normalized (lowercase, underscores→spaces).
+            # A station whose county can't be resolved is kept (shown everywhere).
             if county_filter != "croatia":
                 station_county = (
-                    county_map.get(station.get("zupanija_id") or 0, "")
-                    .lower()
-                    .replace(" ", "_")
+                    (_station_county(station, places) or "").lower().replace(" ", "_")
                 )
                 if county_filter.replace(
                     " ", "_"
@@ -205,6 +203,39 @@ def _find_station_in_data(raw: dict, station_id: str) -> dict | None:
     return None
 
 
+# ponytail: fixed ceiling. Real EUR/L prices sit ~1.0-2.3; ~30 stations still
+# publish years-old kuna-scale values (7.8-14.8, LPG 3.5-8.0) plus garbage
+# (166, 536). A kuna value is stale, so drop it rather than convert it.
+# Raise the ceiling if real prices ever approach 3 EUR/L.
+_MAX_PLAUSIBLE_EUR = 3.0
+
+
+def _county_by_place(raw: dict) -> dict[str, str]:
+    """Map an upper-cased place name to its county name.
+
+    Stations carry only a place name (``mjesto``); the county is reached via
+    naselje (settlement) -> opcina_grad (municipality) -> zupanija (county).
+    A place name shared by settlements in different counties is left out, so
+    those stations get no county rather than a wrong one.
+    """
+    counties = {z["id"]: z.get("naziv", "") for z in raw.get("zupanijas", [])}
+    municipality_county = {
+        o["id"]: o.get("zupanija_id") for o in raw.get("opcina_grads", [])
+    }
+    candidates: dict[str, set[str]] = {}
+    for settlement in raw.get("naseljes", []):
+        county = counties.get(municipality_county.get(settlement.get("opcina_grad_id")))
+        name = (settlement.get("ime") or "").upper()
+        if county and name:
+            candidates.setdefault(name, set()).add(county)
+    return {name: next(iter(c)) for name, c in candidates.items() if len(c) == 1}
+
+
+def _station_county(station: dict, places: dict[str, str]) -> str | None:
+    """Return the station's county name, or None if it can't be resolved."""
+    return places.get((station.get("mjesto") or "").upper())
+
+
 def _extract_prices(
     station: dict,
     vrsta_tip: dict[int, int],
@@ -226,7 +257,7 @@ def _extract_prices(
             continue
         try:
             price = float(cijena)
-            if price > 0:
+            if 0 < price <= _MAX_PLAUSIBLE_EUR:
                 prices.setdefault(key, []).append(price)
         except (ValueError, TypeError):
             pass
@@ -245,7 +276,6 @@ def _parse_station(station: dict, raw: dict) -> StationData:
     vrsta_tip = {v["id"]: v["tip_goriva_id"] for v in raw.get("vrsta_gorivas", [])}
     gorivo_vrsta = {g["id"]: g["vrsta_goriva_id"] for g in raw.get("gorivos", [])}
     brand_map = {o["id"]: o.get("naziv", "") for o in raw.get("obvezniks", [])}
-    county_map = {z["id"]: z.get("naziv", "") for z in raw.get("zupanijas", [])}
 
     prices = _extract_prices(station, vrsta_tip, gorivo_vrsta)
 
@@ -262,7 +292,7 @@ def _parse_station(station: dict, raw: dict) -> StationData:
         longitude = None
 
     brand = brand_map.get(station.get("obveznik_id"), "") or None
-    county = county_map.get(station.get("zupanija_id") or 0, "") or None
+    county = _station_county(station, _county_by_place(raw))
 
     name = station.get("naziv") or None
 
