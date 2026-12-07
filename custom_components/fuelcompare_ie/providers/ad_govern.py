@@ -219,6 +219,7 @@ class AdGovernProvider(BaseProvider):
             "brand": meta.get("brand"),
             "address": meta.get("address"),
             "county": meta.get("county"),
+            "source_station_id": station_id,
         }
 
     async def async_fetch_station_name(

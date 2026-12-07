@@ -184,6 +184,7 @@ async def test_async_fetch_merges_fuels() -> None:
     assert data["unleaded"] == pytest.approx(1.323)
     assert data["diesel"] == pytest.approx(1.553)
     assert data["kerosene"] is None  # empty kerosene feed
+    assert data["source_station_id"] == "53"
 
 
 async def test_async_fetch_unknown_station_raises() -> None:
