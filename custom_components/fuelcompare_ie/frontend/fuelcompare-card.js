@@ -43,6 +43,33 @@ const FUELS = {
 const FUEL_KEYS = Object.keys(FUELS);
 const DOMAIN = "fuelcompare_ie";
 
+// Station info sensors that can appear under the "more info" toggle, by the
+// tail of their entity_id (translation_key). kind drives how the value shows.
+const INFO_FIELDS = [
+  { suffix: "address", label: "Address", kind: "text" },
+  { suffix: "county", label: "County", kind: "text" },
+  { suffix: "location", label: "Location", kind: "text" },
+  { suffix: "phone", label: "Phone", kind: "tel" },
+  { suffix: "website", label: "Website", kind: "url" },
+  { suffix: "opening_hours", label: "Opening hours", kind: "text" },
+  { suffix: "working_hours", label: "Working hours", kind: "text" },
+  { suffix: "price_confidence", label: "Price confidence", kind: "text" },
+  { suffix: "price_last_updated", label: "Price updated", kind: "timestamp" },
+];
+
+// Facility binary_sensors shown as chips when present + "on".
+const FACILITIES = [
+  { suffix: "has_shop", label: "Shop", icon: "mdi:shopping" },
+  { suffix: "has_toilet", label: "Toilet", icon: "mdi:toilet" },
+  { suffix: "has_car_wash", label: "Car wash", icon: "mdi:car-wash" },
+  { suffix: "has_atm", label: "ATM", icon: "mdi:atm" },
+  { suffix: "has_electric_charging", label: "EV charging", icon: "mdi:ev-station" },
+  { suffix: "has_disabled_access", label: "Accessible", icon: "mdi:wheelchair-accessibility" },
+  { suffix: "accepts_cash", label: "Cash", icon: "mdi:cash" },
+  { suffix: "accepts_cards", label: "Cards", icon: "mdi:credit-card" },
+  { suffix: "accepts_contactless", label: "Contactless", icon: "mdi:contactless-payment" },
+];
+
 window.customCards = window.customCards || [];
 window.customCards.push({
   type: "fuelcompare-card",
@@ -56,7 +83,7 @@ window.customCards.push({
 
 class FuelCompareCard extends LitElement {
   static get properties() {
-    return { hass: {}, _config: {} };
+    return { hass: {}, _config: {}, _expanded: { state: true } };
   }
 
   // Minimal valid config so the card picker renders immediately: auto-pick the
@@ -165,6 +192,54 @@ class FuelCompareCard extends LitElement {
     );
   }
 
+  _toggleExpanded() {
+    this._expanded = !this._expanded;
+  }
+
+  // A usable http(s) URL or null. Guards against provider-supplied
+  // "javascript:"/"data:" schemes — Lit does NOT sanitize an href, so only an
+  // explicit http(s) value is allowed to become a link; anything else renders
+  // as plain text by the caller.
+  _safeUrl(raw) {
+    if (typeof raw !== "string") return null;
+    return /^https?:\/\//i.test(raw.trim()) ? raw.trim() : null;
+  }
+
+  _hasValue(st) {
+    return (
+      st &&
+      st.state != null &&
+      st.state !== "" &&
+      st.state !== "unknown" &&
+      st.state !== "unavailable"
+    );
+  }
+
+  // Present info rows: {label, kind, value, entity_id}. Only fields whose
+  // sensor exists on the device AND has a non-empty value are returned.
+  _infoRows() {
+    const rows = [];
+    for (const f of INFO_FIELDS) {
+      const st = this._byIdSuffix(f.suffix, "sensor.");
+      if (this._hasValue(st)) {
+        rows.push({ label: f.label, kind: f.kind, value: st.state, entity_id: st.entity_id });
+      }
+    }
+    return rows;
+  }
+
+  // Facility chips that are present AND currently "on".
+  _facilityChips() {
+    const chips = [];
+    for (const f of FACILITIES) {
+      const st = this._byIdSuffix(f.suffix, "binary_sensor.");
+      if (st && st.state === "on") {
+        chips.push({ label: f.label, icon: f.icon });
+      }
+    }
+    return chips;
+  }
+
   render() {
     if (!this.hass || !this._config) return html``;
     if (!this._config.device) {
@@ -226,8 +301,70 @@ class FuelCompareCard extends LitElement {
           : html`<div class="grid">
               ${tiles.map((t) => this._tile(t))}
             </div>`}
+        ${this._renderMoreInfo()}
       </ha-card>
     `;
+  }
+
+  _renderMoreInfo() {
+    const rows = this._infoRows();
+    const chips = this._facilityChips();
+    if (rows.length === 0 && chips.length === 0) return "";
+    return html`
+      <div class="more">
+        <button
+          class="more-toggle"
+          aria-expanded=${this._expanded ? "true" : "false"}
+          @click=${this._toggleExpanded}
+        >
+          <ha-icon icon="mdi:chevron-${this._expanded ? "up" : "down"}"></ha-icon>
+          ${this._expanded ? "Hide details" : "More info"}
+        </button>
+        ${this._expanded
+          ? html`<div class="more-body">
+              ${rows.length
+                ? html`<table class="info">
+                    ${rows.map(
+                      (r) => html`<tr>
+                        <td class="k">${r.label}</td>
+                        <td class="v">${this._renderInfoValue(r)}</td>
+                      </tr>`
+                    )}
+                  </table>`
+                : ""}
+              ${chips.length
+                ? html`<div class="chips">
+                    ${chips.map(
+                      (c) => html`<span class="chip"
+                        ><ha-icon icon="${c.icon}"></ha-icon>${c.label}</span
+                      >`
+                    )}
+                  </div>`
+                : ""}
+            </div>`
+          : ""}
+      </div>
+    `;
+  }
+
+  _renderInfoValue(r) {
+    if (r.kind === "url") {
+      const url = this._safeUrl(r.value);
+      // Only a verified http(s) URL becomes a link; anything else is text
+      // (prevents a provider-supplied javascript:/data: href from executing).
+      return url
+        ? html`<a href=${url} target="_blank" rel="noopener noreferrer"
+            >${r.value}</a
+          >`
+        : html`${r.value}`;
+    }
+    if (r.kind === "tel") {
+      // Allow a tel: link only for a plain phone-number-shaped string.
+      return /^[+0-9()\-\s]+$/.test(r.value)
+        ? html`<a href=${`tel:${r.value.replace(/\s+/g, "")}`}>${r.value}</a>`
+        : html`${r.value}`;
+    }
+    return html`${r.value}`;
   }
 
   _tile(t) {
@@ -397,6 +534,66 @@ class FuelCompareCard extends LitElement {
         padding: 20px;
         text-align: center;
         color: var(--secondary-text-color);
+      }
+      .more {
+        margin-top: 12px;
+        border-top: 1px solid var(--divider-color, rgba(0, 0, 0, 0.12));
+        padding-top: 8px;
+      }
+      .more-toggle {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        background: none;
+        border: none;
+        color: var(--primary-color);
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        padding: 4px 0;
+      }
+      .more-body {
+        margin-top: 8px;
+      }
+      table.info {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+      table.info td {
+        padding: 4px 0;
+        vertical-align: top;
+      }
+      table.info .k {
+        color: var(--secondary-text-color);
+        white-space: nowrap;
+        padding-right: 12px;
+        width: 1%;
+      }
+      table.info .v {
+        word-break: break-word;
+      }
+      table.info a {
+        color: var(--primary-color);
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.75rem;
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: var(--secondary-background-color);
+        color: var(--primary-text-color);
+      }
+      .chip ha-icon {
+        --mdc-icon-size: 16px;
       }
     `;
   }
