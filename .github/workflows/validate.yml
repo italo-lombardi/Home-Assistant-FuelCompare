@@ -7,6 +7,12 @@ on:
     - cron: "0 0 * * *"
   workflow_dispatch:
 
+# All jobs are read-only (checkout + lint/test/validate); restrict the default
+# GITHUB_TOKEN to the minimum. Closes CodeQL "workflow does not contain
+# permissions" (alerts #36/#37).
+permissions:
+  contents: read
+
 jobs:
   validate-hacs:
     runs-on: "ubuntu-latest"
