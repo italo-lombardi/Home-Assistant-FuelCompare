@@ -52,6 +52,7 @@ from custom_components.fuelcompare_ie.providers.lt_saurida import LtSauridaProvi
 from custom_components.fuelcompare_ie.providers.lu_carbu import LuCarbuProvider
 from custom_components.fuelcompare_ie.providers.lu_petrol import LuPetrolProvider
 from custom_components.fuelcompare_ie.providers.me_fuel import MeFuelProvider
+from custom_components.fuelcompare_ie.providers.mx_cre import MxCreProvider
 from custom_components.fuelcompare_ie.providers.nl_pompwijzer import (
     NlPompwijzerProvider,
 )
@@ -492,6 +493,21 @@ async def test_se_bensinpriser_stockholm(session) -> None:
         session, lat=59.3293, lng=18.0686, radius_km=10.0
     )
     assert stations, "SE bensinpriser: no Stockholm stations"
+
+
+# ── MX: CRE — Mexico City ────────────────────────────────────────────────────
+async def test_mx_cre_mexico_city(session) -> None:
+    prov = MxCreProvider("", latitude=19.4326, longitude=-99.1332, radius_km=10.0)
+    stations = await prov.async_list_stations(
+        session, lat=19.4326, lng=-99.1332, radius_km=10.0
+    )
+    assert stations, "MX CRE: no Mexico City stations"
+    # Fetch the first station and confirm at least one fuel price came through.
+    sid = stations[0][0]
+    data = await prov.async_fetch(session, sid)
+    assert any(
+        data.get(k) is not None for k in ("unleaded", "premium_unleaded", "diesel")
+    ), "MX CRE: station has no prices"
 
 
 # ── SI: goriva.si — Ljubljana ────────────────────────────────────────────────

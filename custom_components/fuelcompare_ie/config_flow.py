@@ -67,6 +67,7 @@ _COUNTRY_NAMES: dict[str, str] = {
     "MT": "Malta",
     "MD": "Moldova",
     "ME": "Montenegro",
+    "MX": "Mexico",
     "NL": "Netherlands",
     "NO": "Norway",
     "PL": "Poland",
