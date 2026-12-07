@@ -41,7 +41,7 @@ async def test_validate_config_rejects_foreign_entry(hass: HomeAssistant) -> Non
 async def test_unscoped_trigger_fires_on_any_station(hass: HomeAssistant) -> None:
 
     cls = (await fc_trigger.async_get_triggers(hass))["price_changed"]
-    trig = cls(hass, TriggerConfig(options={}))
+    trig = cls(hass, TriggerConfig(key="price_changed", options={}))
     fired: list[dict] = []
     remove = await trig.async_attach_runner(lambda data, desc, ctx: fired.append(data))
     hass.bus.async_fire(
@@ -69,7 +69,11 @@ async def test_scoped_trigger_only_fires_for_its_station(hass: HomeAssistant) ->
     entry.add_to_hass(hass)
     cls = (await fc_trigger.async_get_triggers(hass))["price_changed"]
     trig = cls(
-        hass, TriggerConfig(options={fc_trigger.CONF_CONFIG_ENTRY_ID: entry.entry_id})
+        hass,
+        TriggerConfig(
+            key="price_changed",
+            options={fc_trigger.CONF_CONFIG_ENTRY_ID: entry.entry_id},
+        ),
     )
     fired: list[dict] = []
     remove = await trig.async_attach_runner(lambda data, desc, ctx: fired.append(data))
