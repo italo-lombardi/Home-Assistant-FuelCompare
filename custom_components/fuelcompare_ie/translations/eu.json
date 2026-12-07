@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS ziurtagiriaren egiaztapena desgaituta",
       "description": "**{entry_title}**-ren pumps.ie hornitzaileak TLS ziurtagiriaren egiaztapena desgaituta du guneko ziurtagiria iraungitu delako. Datuak transmisioan enkriptatuta jarraitzen dute, baina zerbitzariaren nortasuna ez da egiaztatzen."
+    },
+    "provider_stale": {
+      "title": "{provider} ez da azkenaldian eguneratu",
+      "description": "**{entry_title}**-ren **{provider}** datu-iturriak hainbat eguneraketa huts egin ditu segidan, beraz, bere prezioak zaharkituta egon litezke. Hau askotan goi-mailako zerbitzuaren aldi baterako etenaldi bat da. Jarraitzen badu, mesedez, ireki GitHub arazo bat integrazio honetarako eta erantsi zure diagnostikoak (sarreraren hiru puntuen menua → Deskargatu diagnostikoak) konpondu ahal izateko. Oharra automatikoki desagertuko da hurrengo eguneraketa arrakastatsuan."
+    },
+    "setup_failed": {
+      "title": "Ezin izan da {provider} konfiguratu",
+      "description": "**{entry_title}**-ren **{provider}** datu-iturriak hainbat aldiz huts egin du kargatzean segidan, beraz, gasolindegi honek ez du daturik batere. Hau askotan abioan gertatzen den goi-mailako zerbitzuaren aldi baterako etenaldi bat da, eta automatikoki desagertzen da behin kargatzen denean. Jarraitzen badu, mesedez, ireki GitHub arazo bat integrazio honetarako eta sartu errorea Ezarpenak → Sistema → Erregistroak atalean (bilatu Fuel Compare) konpondu ahal izateko."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API gakoa",
           "radius_km": "Bilaketa-erradioa (km)",
           "show_on_map": "Erakutsi gasolindegia mapan"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Erregai-prezioa aldatu da",
+      "description": "Jarraipena egiten zaion erregai-prezio bat aldatu da bi eguneraketaren artean.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Gasolindegia",
+          "description": "Mugatu abiarazle hau konfiguratutako gasolindegi bakar batera. Utzi hutsik edozein gasolindegirako abiarazteko."
         }
       }
     }

@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-Zertifikaatsprüfung deaktivéiert",
       "description": "Den pumps.ie-Ubidder fir **{entry_title}** huet d'TLS-Zertifikaatsprüfung deaktivéiert, well d'Zertifikat vun der Säit ofgelaf ass. D'Daten gi weiderhin verschlësselt iwwerdroe, mä d'Identitéit vum Server gëtt net iwwerpréift."
+    },
+    "provider_stale": {
+      "title": "{provider} gouf viru kuerzem net aktualiséiert",
+      "description": "D'Dateequell **{provider}** fir **{entry_title}** huet e puer openeen folgend Updates verfeelt, dofir kënnen hir Präisser veroudert sinn. Dëst ass dacks eng temporär Stéierung bei der Quell. Wann et unhält, maacht w.e.g. en GitHub-Issue fir dës Integratioun op a hänkt är Diagnostik drun (am Dräipunktmenü vum Andrag → Diagnostik eroflueden), fir datt et behuewe ka ginn. Den Hiweis verschwënnt automatesch beim nächsten erfollegräichen Update."
+    },
+    "setup_failed": {
+      "title": "{provider} konnt net ageriicht ginn",
+      "description": "D'Dateequell **{provider}** fir **{entry_title}** huet e puer Mol hannereneen net gelueden, dofir huet dës Statioun guer keng Donnéeën. Dëst ass dacks eng temporär Stéierung bei der Quell beim Start a verschwënnt automatesch, soubal se lued. Wann et unhält, maacht w.e.g. en GitHub-Issue fir dës Integratioun op a füügt de Feeler aus Astellungen → System → Protokoller derbäi (sicht no Fuel Compare), fir datt et behuewe ka ginn."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API-Schlëssel",
           "radius_km": "Sichradius (km)",
           "show_on_map": "Statioun op der Kaart weisen"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Dräifstoffpräis geännert",
+      "description": "E verfollegte Dräifstoffpräis huet sech tëscht zwee Updates geännert.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Statioun",
+          "description": "Beschränkt dësen Ausléiser op eng eenzeg konfiguréiert Statioun. Loosst et eidel, fir all Statioun auszeleisen."
         }
       }
     }

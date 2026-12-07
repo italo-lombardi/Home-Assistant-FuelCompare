@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntry
 
 from .const import CONF_API_KEY, CONF_LATITUDE, CONF_LONGITUDE, DOMAIN
+from .providers.base import FUEL_PRICE_KEYS
 
 # Keys scrubbed from the config dump: the API key is a secret; exact lat/lng is
 # personal location. The provider/country/station fields are kept (they're what
@@ -29,11 +30,13 @@ def _coordinator_snapshot(coordinator: Any) -> dict[str, Any]:
     data = coordinator.data or {}
     # Report which fuel keys currently have a numeric value vs are None/absent —
     # the useful signal for "is this provider returning prices" — without
-    # dumping the full station payload.
+    # dumping the full station payload. Restrict to actual fuel-price keys so
+    # metadata capabilities (name, brand, address, lat/lng, lastupdated) are not
+    # reported as if they were fuels.
     fuels = {
         k: (isinstance(v, (int, float)))
         for k, v in data.items()
-        if k in coordinator.provider_capabilities
+        if k in coordinator.provider_capabilities and k in FUEL_PRICE_KEYS
     }
     return {
         "provider_key": coordinator.provider_key,

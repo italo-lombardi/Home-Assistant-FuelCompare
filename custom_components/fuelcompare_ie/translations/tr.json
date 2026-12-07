@@ -97,6 +97,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS sertifika doğrulaması devre dışı",
       "description": "**{entry_title}** için pumps.ie sağlayıcısında, sitenin sertifikasının süresi dolduğundan TLS sertifika doğrulaması devre dışı bırakıldı. Veriler aktarım sırasında şifreleniyor ancak sunucu kimliği doğrulanmıyor."
+    },
+    "provider_stale": {
+      "title": "{provider} yakın zamanda güncellenmedi",
+      "description": "**{entry_title}** için **{provider}** veri kaynağı art arda birkaç güncellemede başarısız oldu, bu nedenle fiyatları güncel olmayabilir. Bu genellikle geçici bir kaynak kesintisidir. Sorun devam ederse, düzeltilebilmesi için bu entegrasyon için bir GitHub sorunu açın ve tanılama verilerinizi ekleyin (girişin üç nokta menüsü → Tanılama verilerini indir). Bu uyarı, bir sonraki başarılı güncellemede otomatik olarak temizlenir."
+    },
+    "setup_failed": {
+      "title": "{provider} kurulamadı",
+      "description": "**{entry_title}** için **{provider}** veri kaynağı art arda birkaç kez yüklenemedi, bu nedenle bu istasyonun hiç verisi yok. Bu genellikle başlangıçta yaşanan geçici bir kaynak kesintisidir ve yüklendiğinde otomatik olarak düzelir. Sorun devam ederse, düzeltilebilmesi için bu entegrasyon için bir GitHub sorunu açın ve Ayarlar → Sistem → Günlükler bölümündeki hatayı ekleyin (Fuel Compare için arama yapın)."
     }
   },
   "entity": {
@@ -242,6 +250,18 @@
     "device_tracker": {
       "station_tracker": {
         "name": "Konum"
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Yakıt fiyatı değişti",
+      "description": "Takip edilen bir yakıt fiyatı iki güncelleme arasında değişti.",
+      "fields": {
+        "config_entry_id": {
+          "name": "İstasyon",
+          "description": "Bu tetikleyiciyi tek bir yapılandırılmış istasyonla sınırlayın. Herhangi bir istasyon için tetiklenmesini istiyorsanız boş bırakın."
+        }
       }
     }
   }

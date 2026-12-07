@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Fíordheimhniú deimhnithe TLS pumps.ie díchumasaithe",
       "description": "Tá fíordheimhniú deimhnithe TLS díchumasaithe ag soláthraí pumps.ie do **{entry_title}** toisc go bhfuil deimhniú an tsuímh imithe in éag. Tá na sonraí fós criptithe le linn tarchurtha, ach ní fíordheimhnítear céannacht an fhreastalaí."
+    },
+    "provider_stale": {
+      "title": "Níor nuashonraíodh {provider} le déanaí",
+      "description": "Theip ar fhoinse sonraí **{provider}** do **{entry_title}** roinnt nuashonruithe as a chéile a dhéanamh, mar sin seans go bhfuil a cuid praghsanna as dáta. Is minic gur briseadh sealadach ag an bhfoinse suas an tsrutha é seo. Má leanann sé, oscail ceist GitHub don chomhtháthú seo le do thoil agus ceangail do dhiagnóisic (roghchlár trí phonc na hiontrála → Íoslódáil diagnóisic) ionas gur féidir é a dheisiú. Glanann an nod go huathoibríoch ar an gcéad nuashonrú rathúil eile."
+    },
+    "setup_failed": {
+      "title": "Níorbh fhéidir {provider} a shocrú",
+      "description": "Theip ar fhoinse sonraí **{provider}** do **{entry_title}** luchtú roinnt uaireanta as a chéile, mar sin níl aon sonraí ar bith ag an stáisiún seo. Is minic gur briseadh sealadach ag an bhfoinse suas an tsrutha le linn an tosaithe é seo agus glanann sé go huathoibríoch a luaithe a luchtaíonn sé. Má leanann sé, oscail ceist GitHub don chomhtháthú seo le do thoil agus cuir an earráid ó Socruithe → Córas → Logaí san áireamh (cuardaigh Fuel Compare) ionas gur féidir é a dheisiú."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Eochair API",
           "radius_km": "Raidias cuardaigh (km)",
           "show_on_map": "Taispeáin an stáisiún ar an léarscáil"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Athraíodh praghas breosla",
+      "description": "Athraíodh praghas breosla rianaithe idir dhá nuashonrú.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stáisiún",
+          "description": "Teorannaigh an truicear seo go stáisiún cumraithe amháin. Fág folamh chun lámhach le haghaidh aon stáisiúin."
         }
       }
     }

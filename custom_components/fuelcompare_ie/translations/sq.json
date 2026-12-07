@@ -85,6 +85,26 @@
     "ie_pumps_tls_disabled": {
       "title": "Verifikimi i certifikatës TLS të pumps.ie është çaktivizuar",
       "description": "Ofruesi pumps.ie për **{entry_title}** ka verifikimin e certifikatës TLS të çaktivizuar sepse certifikata e faqes ka skaduar. Të dhënat janë ende të enkriptuara gjatë transmetimit, por identiteti i serverit nuk verifikohet."
+    },
+    "provider_stale": {
+      "title": "{provider} nuk është përditësuar së fundmi",
+      "description": "Burimi i të dhënave **{provider}** për **{entry_title}** ka dështuar në disa përditësime radhazi, prandaj çmimet e tij mund të jenë të vjetruara. Kjo zakonisht është një ndërprerje e përkohshme e burimit. Nëse vazhdon, ju lutemi hapni një çështje në GitHub për këtë integrim dhe bashkëngjitni diagnostikën tuaj (nga menyja me tre pika e hyrjes → Shkarko diagnostikën) që të mund të rregullohet. Njoftimi largohet automatikisht në përditësimin e radhës të suksesshëm."
+    },
+    "setup_failed": {
+      "title": "{provider} nuk mund të konfigurohej",
+      "description": "Burimi i të dhënave **{provider}** për **{entry_title}** ka dështuar të ngarkohet disa herë radhazi, prandaj ky stacion nuk ka fare të dhëna. Kjo zakonisht është një ndërprerje e përkohshme e burimit gjatë nisjes dhe largohet automatikisht sapo të ngarkohet. Nëse vazhdon, ju lutemi hapni një çështje në GitHub për këtë integrim dhe përfshini gabimin nga Cilësimet → Sistemi → Regjistrat (kërkoni për Fuel Compare) që të mund të rregullohet."
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Çmimi i karburantit ndryshoi",
+      "description": "Një çmim karburanti i monitoruar ndryshoi midis dy përditësimeve.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stacioni",
+          "description": "Kufizoni këtë nxitës në një stacion të vetëm të konfiguruar. Lëreni bosh që të aktivizohet për çdo stacion."
+        }
+      }
     }
   },
   "entity": {

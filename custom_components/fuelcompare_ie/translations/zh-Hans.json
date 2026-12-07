@@ -97,6 +97,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS 证书验证已禁用",
       "description": "**{entry_title}** 的 pumps.ie 提供商已禁用 TLS 证书验证，原因是该网站的证书已过期。传输中的数据仍经过加密，但服务器身份未经验证。"
+    },
+    "provider_stale": {
+      "title": "{provider} 最近未更新",
+      "description": "**{entry_title}** 的 **{provider}** 数据来源已连续多次更新失败，因此其价格可能已过时。这通常是上游服务的临时中断。如果问题持续存在，请为此集成在 GitHub 上提交 issue，并附上您的诊断信息（在该条目的三点菜单中选择 → 下载诊断），以便修复。下次成功更新后，此提示会自动消除。"
+    },
+    "setup_failed": {
+      "title": "无法设置 {provider}",
+      "description": "**{entry_title}** 的 **{provider}** 数据来源已连续多次加载失败，因此该加油站完全没有数据。这通常是启动时上游服务的临时中断，加载成功后会自动恢复。如果问题持续存在，请为此集成在 GitHub 上提交 issue，并附上“设置 → 系统 → 日志”中的错误信息（搜索 Fuel Compare），以便修复。"
     }
   },
   "entity": {
@@ -242,6 +250,18 @@
     "device_tracker": {
       "station_tracker": {
         "name": "位置"
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "燃油价格已变动",
+      "description": "两次更新之间，被跟踪的燃油价格发生了变动。",
+      "fields": {
+        "config_entry_id": {
+          "name": "加油站",
+          "description": "将此触发器限定为单个已配置的加油站。留空则对任意加油站触发。"
+        }
       }
     }
   }

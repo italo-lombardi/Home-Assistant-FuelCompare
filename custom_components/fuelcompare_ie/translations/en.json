@@ -101,6 +101,10 @@
     "provider_stale": {
       "title": "{provider} has not updated recently",
       "description": "The **{provider}** data source for **{entry_title}** has failed several consecutive updates, so its prices may be stale. This is often a temporary upstream outage. If it persists, please open a GitHub issue for this integration and attach your diagnostics (the entry's three-dots menu → Download diagnostics) so it can be fixed. The nudge clears automatically on the next successful update."
+    },
+    "setup_failed": {
+      "title": "{provider} could not be set up",
+      "description": "The **{provider}** data source for **{entry_title}** has failed to load several times in a row, so this station has no data at all. This is often a temporary upstream outage at startup and clears automatically once it loads. If it persists, please open a GitHub issue for this integration and include the error from Settings → System → Logs (search for Fuel Compare) so it can be fixed."
     }
   },
   "triggers": {

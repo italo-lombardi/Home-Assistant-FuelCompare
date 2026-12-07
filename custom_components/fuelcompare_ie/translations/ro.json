@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Verificarea certificatului TLS pumps.ie dezactivată",
       "description": "Furnizorul pumps.ie pentru **{entry_title}** are verificarea certificatului TLS dezactivată deoarece certificatul site-ului a expirat. Datele sunt în continuare criptate în tranzit, însă identitatea serverului nu este verificată."
+    },
+    "provider_stale": {
+      "title": "{provider} nu s-a mai actualizat recent",
+      "description": "Sursa de date **{provider}** pentru **{entry_title}** a eșuat la mai multe actualizări consecutive, așa că prețurile pot fi învechite. De cele mai multe ori este o întrerupere temporară la sursă. Dacă problema persistă, vă rugăm să deschideți un issue pe GitHub pentru această integrare și să atașați diagnosticarea (meniul cu trei puncte al intrării → Descărcare diagnosticare), pentru a putea fi remediată. Notificarea dispare automat la următoarea actualizare reușită."
+    },
+    "setup_failed": {
+      "title": "{provider} nu a putut fi configurat",
+      "description": "Sursa de date **{provider}** pentru **{entry_title}** a eșuat la încărcare de mai multe ori la rând, așa că această stație nu are deloc date. De cele mai multe ori este o întrerupere temporară la sursă în timpul pornirii și dispare automat după ce se încarcă. Dacă problema persistă, vă rugăm să deschideți un issue pe GitHub pentru această integrare și să includeți eroarea din Setări → Sistem → Jurnale (căutați Fuel Compare), pentru a putea fi remediată."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Cheie API",
           "radius_km": "Raza de căutare (km)",
           "show_on_map": "Afișați stația pe hartă"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Prețul combustibilului s-a modificat",
+      "description": "Un preț de combustibil monitorizat s-a modificat între două actualizări.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stație",
+          "description": "Limitați acest declanșator la o singură stație configurată. Lăsați gol pentru a se declanșa pentru orice stație."
         }
       }
     }

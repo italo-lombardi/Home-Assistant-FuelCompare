@@ -97,6 +97,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS 인증서 검증 비활성화",
       "description": "**{entry_title}**의 pumps.ie 공급자는 사이트 인증서가 만료되어 TLS 인증서 검증이 비활성화되어 있습니다. 데이터는 전송 중 암호화되지만 서버 신원은 확인되지 않습니다."
+    },
+    "provider_stale": {
+      "title": "{provider}이(가) 최근 업데이트되지 않았습니다",
+      "description": "**{entry_title}**의 **{provider}** 데이터 소스가 연속으로 여러 번 업데이트에 실패하여 가격이 오래된 정보일 수 있습니다. 대개 일시적인 상위 서버 장애입니다. 문제가 계속되면 이 통합구성요소의 GitHub 이슈를 등록하고 진단 정보(항목의 점 세 개 메뉴 → 진단 정보 다운로드)를 첨부해 주시면 수정할 수 있습니다. 이 알림은 다음 업데이트가 성공하면 자동으로 사라집니다."
+    },
+    "setup_failed": {
+      "title": "{provider}을(를) 설정할 수 없습니다",
+      "description": "**{entry_title}**의 **{provider}** 데이터 소스가 연속으로 여러 번 로드에 실패하여 이 주유소에 데이터가 전혀 없습니다. 대개 시작 시 발생하는 일시적인 상위 서버 장애이며 정상적으로 로드되면 자동으로 사라집니다. 문제가 계속되면 이 통합구성요소의 GitHub 이슈를 등록하고 설정 → 시스템 → 로그에서 확인한 오류(Fuel Compare 검색)를 함께 올려 주시면 수정할 수 있습니다."
     }
   },
   "entity": {
@@ -242,6 +250,18 @@
     "device_tracker": {
       "station_tracker": {
         "name": "위치"
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "연료 가격 변경됨",
+      "description": "추적 중인 연료 가격이 두 업데이트 사이에 변경되었습니다.",
+      "fields": {
+        "config_entry_id": {
+          "name": "주유소",
+          "description": "이 트리거를 설정된 단일 주유소로 제한합니다. 비워 두면 모든 주유소에 대해 실행됩니다."
+        }
       }
     }
   }

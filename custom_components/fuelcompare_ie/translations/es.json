@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Verificación de certificado TLS de pumps.ie desactivada",
       "description": "El proveedor pumps.ie para **{entry_title}** tiene la verificación del certificado TLS desactivada porque el certificado del sitio ha caducado. Los datos siguen cifrados en tránsito, pero no se verifica la identidad del servidor."
+    },
+    "provider_stale": {
+      "title": "{provider} no se ha actualizado recientemente",
+      "description": "La fuente de datos **{provider}** para **{entry_title}** ha fallado en varias actualizaciones consecutivas, por lo que sus precios pueden estar desactualizados. Esto suele deberse a una interrupción temporal del servicio de origen. Si persiste, abra una incidencia en GitHub para esta integración y adjunte sus diagnósticos (menú de tres puntos de la entrada → Descargar diagnósticos) para que pueda solucionarse. El aviso se borra automáticamente en la próxima actualización correcta."
+    },
+    "setup_failed": {
+      "title": "No se pudo configurar {provider}",
+      "description": "La fuente de datos **{provider}** para **{entry_title}** no se ha podido cargar varias veces seguidas, por lo que esta estación no tiene ningún dato. Esto suele deberse a una interrupción temporal del servicio de origen durante el arranque y se resuelve automáticamente una vez que se carga. Si persiste, abra una incidencia en GitHub para esta integración e incluya el error de Ajustes → Sistema → Registros (busque Fuel Compare) para que pueda solucionarse."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Clave API",
           "radius_km": "Radio de búsqueda (km)",
           "show_on_map": "Mostrar estación en el mapa"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Cambio de precio de combustible",
+      "description": "Un precio de combustible supervisado cambió entre dos actualizaciones.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Estación",
+          "description": "Limita este activador a una única estación configurada. Deje en blanco para que se active con cualquier estación."
         }
       }
     }

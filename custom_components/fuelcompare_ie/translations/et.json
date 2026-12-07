@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS sertifikaadi kontrollimine on keelatud",
       "description": "Kirje **{entry_title}** pumps.ie pakkuja jaoks on TLS sertifikaadi kontrollimine keelatud, kuna saidi sertifikaat on aegunud. Andmed on edastuse ajal endiselt krüpteeritud, kuid serveri identiteeti ei kontrollita."
+    },
+    "provider_stale": {
+      "title": "{provider} ei ole hiljuti värskendunud",
+      "description": "Kirje **{entry_title}** andmeallikas **{provider}** on mitu järjestikust värskendust ebaõnnestunud, mistõttu selle hinnad võivad olla aegunud. Sageli on tegemist ajutise tõrkega allikas. Kui see püsib, avage palun selle integratsiooni jaoks GitHubis probleem ja lisage oma diagnostika (kirje kolme punkti menüü → Laadi diagnostika alla), et seda saaks parandada. Teade kaob automaatselt järgmise eduka värskenduse järel."
+    },
+    "setup_failed": {
+      "title": "{provider} seadistamine ebaõnnestus",
+      "description": "Kirje **{entry_title}** andmeallikas **{provider}** ei suutnud mitu korda järjest laadida, mistõttu sellel jaamal pole üldse andmeid. Sageli on tegemist ajutise käivitusaegse tõrkega allikas ning see laheneb automaatselt, kui laadimine õnnestub. Kui see püsib, avage palun selle integratsiooni jaoks GitHubis probleem ja lisage veateade asukohast Seaded → Süsteem → Logid (otsige „Fuel Compare“), et seda saaks parandada."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API võti",
           "radius_km": "Otsinguraadius (km)",
           "show_on_map": "Näita tanklat kaardil"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Kütusehind muutus",
+      "description": "Jälgitav kütusehind muutus kahe värskenduse vahel.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jaam",
+          "description": "Piira see päästik ühe seadistatud jaamaga. Jäta tühjaks, et see rakenduks mis tahes jaama puhul."
         }
       }
     }

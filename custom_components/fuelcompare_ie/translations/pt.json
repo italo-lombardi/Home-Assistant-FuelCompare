@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Verificação do certificado TLS do pumps.ie desativada",
       "description": "O fornecedor pumps.ie para **{entry_title}** tem a verificação do certificado TLS desativada porque o certificado do site expirou. Os dados ainda são encriptados em trânsito, mas a identidade do servidor não é verificada."
+    },
+    "provider_stale": {
+      "title": "{provider} não foi atualizado recentemente",
+      "description": "A fonte de dados **{provider}** para **{entry_title}** falhou várias atualizações consecutivas, pelo que os seus preços podem estar desatualizados. Isto deve-se frequentemente a uma indisponibilidade temporária na origem. Se persistir, abra uma issue no GitHub para esta integração e anexe os seus diagnósticos (menu de três pontos da entrada → Descarregar diagnósticos) para que possa ser corrigido. O aviso desaparece automaticamente na próxima atualização bem-sucedida."
+    },
+    "setup_failed": {
+      "title": "Não foi possível configurar {provider}",
+      "description": "A fonte de dados **{provider}** para **{entry_title}** falhou ao carregar várias vezes seguidas, pelo que esta estação não tem quaisquer dados. Isto deve-se frequentemente a uma indisponibilidade temporária na origem durante o arranque e desaparece automaticamente assim que carregar. Se persistir, abra uma issue no GitHub para esta integração e inclua o erro em Definições → Sistema → Registos (procure por Fuel Compare) para que possa ser corrigido."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Chave de API",
           "radius_km": "Raio de pesquisa (km)",
           "show_on_map": "Mostrar estação no mapa"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Preço do combustível alterado",
+      "description": "Um preço de combustível monitorizado mudou entre duas atualizações.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Estação",
+          "description": "Limite este acionador a uma única estação configurada. Deixe em branco para acionar para qualquer estação."
         }
       }
     }

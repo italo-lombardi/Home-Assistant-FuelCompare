@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-vottorðsstaðfesting óvirk",
       "description": "pumps.ie-veitandinn fyrir **{entry_title}** er með TLS-vottorðsstaðfestingu óvirka vegna þess að vottorð síðunnar er útrunnið. Gögn eru enn dulkóðuð við flutning, en auðkenni þjónsins er ekki staðfest."
+    },
+    "provider_stale": {
+      "title": "{provider} hefur ekki uppfærst nýlega",
+      "description": "Gagnagjafanum **{provider}** fyrir **{entry_title}** hefur mistekist nokkrar uppfærslur í röð og því gæti verðið verið úrelt. Oftast er um að ræða tímabundna bilun hjá gagnaveitunni. Ef þetta heldur áfram skaltu opna GitHub-vandamál fyrir þessa samþættingu og hengja við greiningargögnin þín (þriggja punkta valmynd færslunnar → Hlaða niður greiningargögnum) svo hægt sé að laga það. Áminningin hverfur sjálfkrafa við næstu vel heppnuðu uppfærslu."
+    },
+    "setup_failed": {
+      "title": "Ekki tókst að setja upp {provider}",
+      "description": "Gagnagjafanum **{provider}** fyrir **{entry_title}** hefur mistekist að hlaðast nokkrum sinnum í röð og því hefur þessi stöð engin gögn. Oftast er um að ræða tímabundna bilun hjá gagnaveitunni við ræsingu sem hverfur sjálfkrafa um leið og hann hleðst. Ef þetta heldur áfram skaltu opna GitHub-vandamál fyrir þessa samþættingu og láta villuna fylgja með úr Stillingar → Kerfi → Atburðaskrár (leitaðu að Fuel Compare) svo hægt sé að laga það."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API-lykill",
           "radius_km": "Leitarradíus (km)",
           "show_on_map": "Sýna stöð á korti"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Eldsneytisverð breyttist",
+      "description": "Rakið eldsneytisverð breyttist milli tveggja uppfærslna.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stöð",
+          "description": "Takmarkaðu þennan atburð við eina tiltekna stillta stöð. Skildu eftir autt til að ræsa fyrir hvaða stöð sem er."
         }
       }
     }
