@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Pliivaba (teenindusega)"
+      },
+      "diesel_servito": {
+        "name": "Diisel (teenindusega)"
+      },
       "unleaded": {
         "name": "Pliivaba"
       },

@@ -139,6 +139,12 @@
       "premium_unleaded": {
         "name": "Benzinë Premium pa Plumb"
       },
+      "unleaded_servito": {
+        "name": "Pa Plumb (Me Shërbim)"
+      },
+      "diesel_servito": {
+        "name": "Naftë (Me Shërbim)"
+      },
       "unleaded": {
         "name": "Pa Plumb"
       },

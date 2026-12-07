@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Berun gabeko premiuma"
       },
+      "unleaded_servito": {
+        "name": "Berun gabea (zerbitzuarekin)"
+      },
+      "diesel_servito": {
+        "name": "Diesela (zerbitzuarekin)"
+      },
       "unleaded": {
         "name": "Berun gabea"
       },

@@ -139,6 +139,12 @@
       "premium_unleaded": {
         "name": "高級無鉛"
       },
+      "unleaded_servito": {
+        "name": "無鉛（有人服務）"
+      },
+      "diesel_servito": {
+        "name": "柴油（有人服務）"
+      },
       "unleaded": {
         "name": "無鉛"
       },

@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Bezolovnatý (s obsluhou)"
+      },
+      "diesel_servito": {
+        "name": "Nafta (s obsluhou)"
+      },
       "unleaded": {
         "name": "Bezolovnatý"
       },

@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Blyfri (med betjening)"
+      },
+      "diesel_servito": {
+        "name": "Diesel (med betjening)"
+      },
       "unleaded": {
         "name": "Blyfri"
       },

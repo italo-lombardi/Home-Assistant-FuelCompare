@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Neosvinčen (s postrežbo)"
+      },
+      "diesel_servito": {
+        "name": "Dizel (s postrežbo)"
+      },
       "unleaded": {
         "name": "Neosvinčen"
       },

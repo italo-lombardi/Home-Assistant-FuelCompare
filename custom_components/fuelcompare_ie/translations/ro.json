@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Fără plumb (cu deservire)"
+      },
+      "diesel_servito": {
+        "name": "Motorină (cu deservire)"
+      },
       "unleaded": {
         "name": "Fără plumb"
       },

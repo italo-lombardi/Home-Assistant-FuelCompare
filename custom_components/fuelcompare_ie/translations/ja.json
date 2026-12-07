@@ -139,6 +139,12 @@
       "premium_unleaded": {
         "name": "ハイオク"
       },
+      "unleaded_servito": {
+        "name": "レギュラー (フルサービス)"
+      },
+      "diesel_servito": {
+        "name": "軽油 (フルサービス)"
+      },
       "unleaded": {
         "name": "レギュラー"
       },

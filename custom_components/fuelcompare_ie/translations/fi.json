@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Lyijytön (Servito)"
+      },
+      "diesel_servito": {
+        "name": "Diesel (Servito)"
+      },
       "unleaded": {
         "name": "Lyijytön"
       },
