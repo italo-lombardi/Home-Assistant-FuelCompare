@@ -61,6 +61,10 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
         return self._provider.LABEL
 
     @property
+    def provider_key(self) -> str:
+        return self._provider.PROVIDER_KEY
+
+    @property
     def provider_country(self) -> str:
         return self._provider.COUNTRY
 
