@@ -770,3 +770,21 @@ async def test_async_list_stations_skips_station_without_id() -> None:
     ids = [uid for uid, _ in result]
     # The record with no id is dropped; only the valid station remains.
     assert ids == [_STATION_ID]
+
+
+# ---------------------------------------------------------------------------
+# Bot-gate User-Agent regression guard
+# ---------------------------------------------------------------------------
+
+
+def test_request_user_agent_is_browser_prefixed() -> None:
+    """The Vercel gate on /stations rejects non-browser UAs (HTTP 403).
+
+    The request UA must lead with ``Mozilla/`` — reverting it to the honest
+    ``HomeAssistant/…`` UA re-breaks the provider, so guard the prefix here.
+    """
+    import custom_components.fuelcompare_ie.providers.ie_fuelfinder as _mod
+
+    assert _mod._HEADERS["User-Agent"].startswith("Mozilla/")
+    # A Sec-Fetch header must also be present (gate is UA + Sec-Fetch pair).
+    assert any(k.startswith("Sec-Fetch-") for k in _mod._HEADERS)

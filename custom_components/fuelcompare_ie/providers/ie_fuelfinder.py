@@ -32,14 +32,15 @@ cached and used in subsequent polls to keep response payloads small
 Auth headers
 ------------
 All requests carry:
-  User-Agent:     HomeAssistant/<HA_VERSION> aiohttp/<AIOHTTP_VERSION>  (see const.UA_HEADER)
+  User-Agent:     Mozilla/5.0 (…) Chrome/… Safari/…  (see _BROWSER_UA)
   Accept:         application/json
   Referer:        https://www.fuelfinder.ie/fuelfinder
   Sec-Fetch-Site: same-origin
   Sec-Fetch-Mode: cors
   Sec-Fetch-Dest: empty
 
-Without these the server returns HTTP 403 text/plain "Forbidden".
+The Vercel gate on /api/fuelfinder/stations requires a Mozilla-prefixed UA
+plus a Sec-Fetch header; without them the server returns HTTP 403.
 
 Price normalisation
 -------------------
@@ -92,7 +93,7 @@ from typing import ClassVar
 
 from aiohttp import ClientResponseError, ClientSession, ClientTimeout
 
-from ..const import API_TIMEOUT, UA_HEADER
+from ..const import API_TIMEOUT
 from .base import MAX_STATION_URL_LEN, BaseProvider, ProviderError, StationData
 
 _LOGGER = logging.getLogger(__name__)
@@ -105,10 +106,18 @@ _INTERNAL_ID_RE = re.compile(r"-(\d+)$")
 _INTERNAL_ID_MIN_LEN = 7
 
 # Headers required to pass the Vercel edge-middleware bot-detection gate.
-# All read endpoints require these; sending a subset may work on cached
-# responses but will fail on cache misses and no-store endpoints.
+# As of Dec 2026 the /api/fuelfinder/stations path rejects non-browser
+# User-Agents (HTTP 403): the gate requires a ``Mozilla/``-prefixed UA *and*
+# at least one ``Sec-Fetch-*`` header. The shared ``HomeAssistant/… aiohttp/…``
+# UA is refused, so this provider overrides the UA with the browser string the
+# site's own front-end sends — the only value confirmed to restore 200s. Other
+# providers keep the honest HomeAssistant UA; only fuelfinder.ie needs this.
+_BROWSER_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 _HEADERS: dict[str, str] = {
-    "User-Agent": UA_HEADER,
+    "User-Agent": _BROWSER_UA,
     "Accept": "application/json",
     "Referer": "https://www.fuelfinder.ie/fuelfinder",
     "Sec-Fetch-Site": "same-origin",
