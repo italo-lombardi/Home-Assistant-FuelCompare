@@ -49,6 +49,7 @@ _COUNTRY_NAMES: dict[str, str] = {
     # Ireland — primary market
     "IE": "Ireland",
     # Europe — alphabetical by display name
+    "AD": "Andorra",
     "AL": "Albania",
     "AT": "Austria",
     "BA": "Bosnia and Herzegovina",

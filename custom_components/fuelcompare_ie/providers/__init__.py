@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .ad_govern import AdGovernProvider
 from .al_fuel import AlFuelProvider
 from .at_econtrol import AtEcontrolProvider
 from .au_fuelwatch import AuFuelwatchProvider
@@ -50,6 +51,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     IEFuelFinderProvider.PROVIDER_KEY: IEFuelFinderProvider,
     IePumpsProvider.PROVIDER_KEY: IePumpsProvider,
     # ── Europe ────────────────────────────────────────────────────────────────
+    AdGovernProvider.PROVIDER_KEY: AdGovernProvider,
     AlFuelProvider.PROVIDER_KEY: AlFuelProvider,
     AtEcontrolProvider.PROVIDER_KEY: AtEcontrolProvider,
     BaFuelProvider.PROVIDER_KEY: BaFuelProvider,
@@ -102,6 +104,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
 _all_provider_keys = [
     IEFuelFinderProvider.PROVIDER_KEY,
     IePumpsProvider.PROVIDER_KEY,
+    AdGovernProvider.PROVIDER_KEY,
     AlFuelProvider.PROVIDER_KEY,
     AtEcontrolProvider.PROVIDER_KEY,
     BaFuelProvider.PROVIDER_KEY,

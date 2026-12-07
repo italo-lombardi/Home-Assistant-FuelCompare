@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import pytest
 
+from custom_components.fuelcompare_ie.providers.ad_govern import AdGovernProvider
 from custom_components.fuelcompare_ie.providers.at_econtrol import AtEcontrolProvider
 from custom_components.fuelcompare_ie.providers.au_fuelwatch import AuFuelwatchProvider
 from custom_components.fuelcompare_ie.providers.au_nsw import AuNswProvider
@@ -508,6 +509,19 @@ async def test_mx_cre_mexico_city(session) -> None:
     assert any(
         data.get(k) is not None for k in ("unleaded", "premium_unleaded", "diesel")
     ), "MX CRE: station has no prices"
+
+
+# ── AD: Govern d'Andorra — national list ─────────────────────────────────────
+async def test_ad_govern_national(session) -> None:
+    prov = AdGovernProvider("")
+    stations = await prov.async_list_stations(session)
+    assert stations, "AD govern: no stations"
+    sid = stations[0][0]
+    data = await prov.async_fetch(session, sid)
+    assert any(
+        data.get(k) is not None
+        for k in ("unleaded", "premium_unleaded", "diesel", "kerosene")
+    ), "AD govern: station has no prices"
 
 
 # ── SI: goriva.si — Ljubljana ────────────────────────────────────────────────

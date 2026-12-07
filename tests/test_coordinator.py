@@ -339,6 +339,7 @@ def test_non_eur_providers_override_currency() -> None:
     # AL is included: al_fuel.py reports prices in EUR/litre (cargopedia.net source),
     # though Albania's national currency is ALL (lek).
     _EUR_COUNTRIES = {
+        "AD",
         "AL",
         "AT",
         "BE",
