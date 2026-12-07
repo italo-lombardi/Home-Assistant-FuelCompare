@@ -27,7 +27,10 @@ def _device_info(station_id: str, station_name: str, manufacturer: str) -> Devic
 
 
 def scope_entity_ids(
-    entities: Iterable[Entity], entry: ConfigEntry, station_id: str
+    entities: Iterable[Entity],
+    entry: ConfigEntry,
+    station_id: str,
+    manufacturer: str,
 ) -> None:
     """Scope entity unique_ids and device identifiers by provider (new entries).
 
@@ -36,6 +39,10 @@ def scope_entity_ids(
     entities. Entries created with scheme 2 get "<domain>_<provider>_<station_id>
     _<suffix>" instead. Entries without the marker are left untouched, so no
     existing user's entity IDs, history or automations change.
+
+    Device info is rebuilt (same name/manufacturer every platform passes to
+    _device_info), never mutated: item-assigning DeviceInfo is deprecated and
+    stops working in Home Assistant 2027.12.
     """
     if entry.data.get(CONF_ENTITY_ID_SCHEME) != ENTITY_ID_SCHEME_PROVIDER_SCOPED:
         return
@@ -46,6 +53,7 @@ def scope_entity_ids(
         uid = entity._attr_unique_id
         if uid and uid.startswith(legacy):
             entity._attr_unique_id = scoped + uid[len(legacy) :]
-        info = getattr(entity, "_attr_device_info", None)
-        if info:
-            info["identifiers"] = {(DOMAIN, f"{provider}_{station_id}")}
+        if getattr(entity, "_attr_device_info", None):
+            entity._attr_device_info = _device_info(
+                f"{provider}_{station_id}", entry.title, manufacturer
+            )

@@ -30,7 +30,9 @@ async def async_setup_entry(
         entities = [
             StationDeviceTracker(coordinator, coordinator.station_id, entry.title)
         ]
-        scope_entity_ids(entities, entry, coordinator.station_id)
+        scope_entity_ids(
+            entities, entry, coordinator.station_id, coordinator.provider_label
+        )
         async_add_entities(entities)
 
 
