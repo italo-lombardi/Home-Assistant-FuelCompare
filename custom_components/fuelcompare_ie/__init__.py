@@ -354,6 +354,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # failed the entry stays loaded and the issue should remain visible.
         async_delete_issue(hass, DOMAIN, f"fuelcompare_ie_deprecation_{entry.entry_id}")
         async_delete_issue(hass, DOMAIN, f"ie_pumps_tls_disabled_{entry.entry_id}")
+        async_delete_issue(hass, DOMAIN, f"provider_stale_{entry.entry_id}")
         # When the last config entry is gone, forget the card-install marker so
         # a future entry re-registers the resource (version may have changed).
         remaining = [

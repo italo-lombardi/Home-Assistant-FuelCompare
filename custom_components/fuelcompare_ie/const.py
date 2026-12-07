@@ -11,6 +11,10 @@ EVENT_PRICE_CHANGED = f"{DOMAIN}_price_changed"
 
 # A price is considered stale when the last successful fetch is older than this
 # multiple of the provider's poll interval (covers one missed cycle + slack).
+# Reused with two units, same intent ("persistently not updating"): the is_stale
+# property treats data older than N× the poll interval as stale (time), and the
+# coordinator raises the provider-stale repairs nudge after N consecutive failed
+# polls (count).
 STALE_FETCH_INTERVAL_MULTIPLIER = 3
 
 # Config flow

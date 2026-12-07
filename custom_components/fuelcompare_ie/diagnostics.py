@@ -69,7 +69,22 @@ async def async_get_config_entry_diagnostics(
     }
     coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
     if coordinator is not None:
-        diag["coordinator"] = _coordinator_snapshot(coordinator)
+        snapshot = _coordinator_snapshot(coordinator)
+        # Belt-and-braces: last_exception is free text that async_redact_data
+        # can't reach. Every keyed provider is hardened not to echo its key in a
+        # ProviderError, but scrub any configured key value (options AND data)
+        # out of the exception text anyway so a future provider that forgets
+        # can't leak it via diagnostics.
+        exc = snapshot.get("last_exception")
+        if isinstance(exc, str):
+            for key in (
+                entry.options.get(CONF_API_KEY),
+                entry.data.get(CONF_API_KEY),
+            ):
+                if key and key in exc:
+                    exc = exc.replace(key, "***")
+            snapshot["last_exception"] = exc
+        diag["coordinator"] = snapshot
     else:
         # Dead/legacy (ie_fuelcompare) or not-yet-loaded entry: no coordinator.
         diag["coordinator"] = None
