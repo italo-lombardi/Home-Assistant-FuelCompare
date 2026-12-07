@@ -139,8 +139,12 @@ class FuelCompareCard extends LitElement {
       show_movement: true,
       show_status: true,
       show_history: true,
+      details_expanded: false,
       ...config,
     };
+    // Seed the collapsible More-info state from config: default collapsed,
+    // or start expanded when details_expanded is on.
+    this._expanded = this._config.details_expanded === true;
   }
 
   getCardSize() {
@@ -817,6 +821,8 @@ class FuelCompareCardEditor extends LitElement {
     if (this._hasOpenState()) {
       toggles.push({ name: "show_status", selector: { boolean: {} } });
     }
+    // Always offered — controls whether the More-info section starts expanded.
+    toggles.push({ name: "details_expanded", selector: { boolean: {} } });
     const schema = [
       {
         name: "device",
@@ -838,6 +844,7 @@ class FuelCompareCardEditor extends LitElement {
       show_movement: "Show price movement",
       show_history: "Show price history",
       show_status: "Show open/closed",
+      details_expanded: "Expand details by default",
     }[schema.name] || schema.name;
   }
 
