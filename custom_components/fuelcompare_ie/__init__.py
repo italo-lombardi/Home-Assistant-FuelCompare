@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import inspect
+import json
 import logging
 import re
+from pathlib import Path
 from typing import Any
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
@@ -36,6 +40,108 @@ from .providers import PROVIDER_REGISTRY
 _LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR]
+
+CARD_FILENAME = "fuelcompare-card.js"
+CARD_URL = f"/{DOMAIN}/{CARD_FILENAME}"
+_CARD_INSTALLED_KEY = "_card_installed"
+
+
+def _card_version() -> str:
+    """Cache-bust key: manifest version + a hash of the card JS content.
+
+    Hashing the JS makes the resource URL change whenever the card file is
+    edited, even at the same integration version, so browsers refetch it.
+    """
+    component = Path(__file__).parent
+    version = "0.0.0"
+    try:
+        with (component / "manifest.json").open() as f:
+            version = json.load(f).get("version", "0.0.0")
+    except (OSError, ValueError):  # pragma: no cover - manifest always present
+        pass
+    card = component / "frontend" / CARD_FILENAME
+    if card.exists():
+        digest = hashlib.md5(card.read_bytes(), usedforsecurity=False).hexdigest()
+        return f"{version}-{digest[:8]}"
+    return version
+
+
+async def _async_install_card(hass: HomeAssistant) -> None:
+    """Serve the card JS from the component dir and register it as a resource.
+
+    Idempotent and version-gated so concurrent entry setups do not re-run it.
+    Wholly best-effort: the bundled card is a convenience, never required for
+    the integration to work, so ANY failure here is caught and logged rather
+    than allowed to fail entry setup (a user can always add the resource by
+    hand). Catching broadly is deliberate for that reason.
+    """
+    try:
+        await _async_install_card_impl(hass)
+    except Exception as err:
+        _LOGGER.warning(
+            "Fuel Compare card could not be installed (%s); add the resource "
+            "manually if you want the dashboard card: url %s, type module",
+            err,
+            CARD_URL,
+        )
+
+
+async def _async_install_card_impl(hass: HomeAssistant) -> None:
+    """Register the card static path + Lovelace resource (version-gated)."""
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    version = await hass.async_add_executor_job(_card_version)
+    if domain_data.get(_CARD_INSTALLED_KEY) == version:
+        return
+
+    source = Path(__file__).parent / "frontend" / CARD_FILENAME
+    if not await hass.async_add_executor_job(source.exists):
+        _LOGGER.warning("Fuel Compare card JS not found at %s", source)
+        return
+
+    try:
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(CARD_URL, str(source), True)]
+        )
+    except (RuntimeError, ValueError):
+        # Already registered (e.g. integration reload) — harmless.
+        _LOGGER.debug("Static path %s already registered", CARD_URL)
+
+    await _async_register_lovelace_resource(hass, version)
+
+    # Claim the slot only after every step succeeded, so a failure mid-way
+    # (caught by the outer guard) leaves the marker unset and the next entry
+    # setup this session retries instead of skipping as "installed".
+    domain_data[_CARD_INSTALLED_KEY] = version
+
+
+async def _async_register_lovelace_resource(hass: HomeAssistant, version: str) -> None:
+    """Add or update the card's Lovelace resource (storage-mode dashboards)."""
+    resource_url = f"{CARD_URL}?{version}"
+    lovelace = hass.data.get("lovelace")
+    resources = getattr(lovelace, "resources", None)
+    if resources is None:
+        # Lovelace not initialised (e.g. YAML-mode dashboards) — nothing to
+        # register against; the user adds the resource manually.
+        _LOGGER.info(
+            "Lovelace resources unavailable; add the card manually: "
+            "url %s, type module",
+            resource_url,
+        )
+        return
+    if not resources.loaded:
+        await resources.async_load()
+
+    existing = [r for r in resources.async_items() if CARD_FILENAME in r.get("url", "")]
+    if not existing:
+        await resources.async_create_item({"res_type": "module", "url": resource_url})
+        _LOGGER.info("Registered %s as a Lovelace resource", resource_url)
+        return
+
+    first = existing[0]
+    if first.get("url") != resource_url:
+        await resources.async_update_item(
+            first["id"], {"res_type": "module", "url": resource_url}
+        )
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -69,6 +175,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             translation_key="fuelcompare_ie_deprecation",
             translation_placeholders={"entry_title": entry.title},
         )
+        await _async_install_card(hass)
         return True
 
     # Location-mode providers (DE, FR, ES, PT, AT, IT, SI, GB, AU) have no
@@ -215,6 +322,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     entry.async_on_unload(entry.add_update_listener(_reload_entry))
 
+    await _async_install_card(hass)
+
     return True
 
 
@@ -245,5 +354,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # failed the entry stays loaded and the issue should remain visible.
         async_delete_issue(hass, DOMAIN, f"fuelcompare_ie_deprecation_{entry.entry_id}")
         async_delete_issue(hass, DOMAIN, f"ie_pumps_tls_disabled_{entry.entry_id}")
+        # When the last config entry is gone, forget the card-install marker so
+        # a future entry re-registers the resource (version may have changed).
+        remaining = [
+            e
+            for e in hass.config_entries.async_entries(DOMAIN)
+            if e.entry_id != entry.entry_id
+        ]
+        if not remaining:
+            hass.data[DOMAIN].pop(_CARD_INSTALLED_KEY, None)
 
     return unload_ok
