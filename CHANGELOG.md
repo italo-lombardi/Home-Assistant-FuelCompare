@@ -5,9 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.7.5] - 2026-12-06
+## [0.7.5] - 2026-12-07
 
 ### Added
+- **New provider: Opinet (South Korea).** `kr_opinet` adds South Korean
+  national-average fuel prices from Opinet, the official Korea National Oil
+  Corporation price portal (gasoline → unleaded, premium gasoline → premium
+  unleaded, diesel, kerosene, LPG), as a single national pseudo-station. It
+  ships **disabled** (it needs a free Opinet API key the project doesn't
+  bundle) — register a key, enable it, and help test it.
+- **New provider: mBenzin.cz (Czech Republic).** `cz_mbenzin` adds Czech
+  per-station fuel prices (unleaded, premium, diesel, diesel plus, LPG, CNG,
+  AdBlue), complementing the national price-cap `cz_ccs` provider with real
+  station-level data. It ships **disabled** (it needs a free mBenzin.cz access
+  key the project doesn't bundle) — request a key, enable it, and help test it.
+- **New provider: PompWijzer (Netherlands).** `nl_pompwijzer` adds Dutch
+  per-station fuel prices (Euro 95 → unleaded, Euro 98 → premium unleaded,
+  diesel) from the keyless PompWijzer read API, upgrading the Netherlands from
+  the national-average `nl_anwb` source (kept as a fallback) to live
+  station-level prices with distance ranking. Enabled by default.
 - **New provider: SAFPIS (South Australia).** `au_sa` adds South Australian
   fuel prices from the SAFPIS API. It ships **disabled** (it needs a SAFPIS
   subscriber token the project doesn't bundle) — enable it with your own token
