@@ -1623,7 +1623,7 @@ async def test_async_setup_entry_prefecture_id_valid(hass: HomeAssistant) -> Non
 
 
 async def test_async_setup_entry_prefecture_id_invalid_skipped(
-    hass: HomeAssistant,
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Lines 88-91: non-numeric station_id causes ValueError; prefecture_id silently skipped."""
     from custom_components.fuelcompare_ie.const import (
@@ -1675,8 +1675,51 @@ async def test_async_setup_entry_prefecture_id_invalid_skipped(
 
         # prefecture_id kwarg should NOT be passed (conversion failed, pass silently)
         assert received["prefecture_id"] is None
+        # A provider that declares prefecture_id expects a number: warn.
+        assert "Could not parse prefecture_id" in caplog.text
     finally:
         PROVIDER_REGISTRY.pop(_FakeGrProviderBadId.PROVIDER_KEY, None)
+
+
+async def test_async_setup_entry_var_kwargs_provider_non_numeric_id_no_warning(
+    hass: HomeAssistant, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A **kwargs provider with a country-code station_id (be_mazout "BE") must
+    not log the prefecture_id warning at every startup."""
+    from custom_components.fuelcompare_ie.const import (
+        CONF_PROVIDER,
+        CONF_STATION_ID,
+        DOMAIN,
+    )
+    from custom_components.fuelcompare_ie.providers import PROVIDER_REGISTRY
+    from custom_components.fuelcompare_ie.providers.be_mazout import BeMazoutProvider
+
+    class _FakeMazout(BeMazoutProvider):
+        PROVIDER_KEY = "be_mazout_test_kwargs"
+
+        async def async_fetch(self, session, station_id):
+            return {}
+
+        async def async_list_stations(self, session, **kwargs):
+            return []
+
+    PROVIDER_REGISTRY[_FakeMazout.PROVIDER_KEY] = _FakeMazout
+    try:
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=f"{DOMAIN}_be_mazout_kwargs",
+            data={CONF_STATION_ID: "BE", CONF_PROVIDER: _FakeMazout.PROVIDER_KEY},
+            title="Belgium",
+        )
+        entry.add_to_hass(hass)
+        with patch(
+            "custom_components.fuelcompare_ie.coordinator.FuelCompareIECoordinator.async_config_entry_first_refresh",
+            new_callable=AsyncMock,
+        ):
+            assert await hass.config_entries.async_setup(entry.entry_id)
+        assert "Could not parse prefecture_id" not in caplog.text
+    finally:
+        PROVIDER_REGISTRY.pop(_FakeMazout.PROVIDER_KEY, None)
 
 
 # ---------------------------------------------------------------------------

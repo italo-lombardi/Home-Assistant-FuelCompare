@@ -309,11 +309,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         try:
             kwargs["prefecture_id"] = int(raw_station_id)
         except (ValueError, TypeError):
-            _LOGGER.warning(
-                "Could not parse prefecture_id from station_id %r for provider %r",
-                raw_station_id,
-                provider_key,
-            )
+            # Only a provider that declares prefecture_id (gr_fuelgov) expects
+            # a numeric station_id; for **kwargs providers (e.g. be_mazout's
+            # "BE") a non-numeric id is normal, so stay quiet.
+            if "prefecture_id" in sig.parameters:
+                _LOGGER.warning(
+                    "Could not parse prefecture_id from station_id %r for provider %r",
+                    raw_station_id,
+                    provider_key,
+                )
     # Use is-not-None check: empty string ("") is a deliberate key clear and
     # must still be passed through rather than silently skipped.
     if api_key is not None and getattr(provider_cls, "REQUIRES_API_KEY", False):
