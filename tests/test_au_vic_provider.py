@@ -137,6 +137,12 @@ def test_provider_requires_api_key() -> None:
     assert AuVicProvider.REQUIRES_API_KEY is True
 
 
+def test_provider_disabled_by_default() -> None:
+    """Shipped DISABLED (keyed + untested): hidden from the config flow until a
+    tester enables it with their own Service Victoria key (issue #79)."""
+    assert AuVicProvider.DISABLED is True
+
+
 def test_provider_api_key_registration_url() -> None:
     """AuVicProvider supplies a non-empty API_KEY_REGISTRATION_URL."""
     assert AuVicProvider.API_KEY_REGISTRATION_URL
