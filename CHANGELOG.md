@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - **New repairs/trigger strings translated into all 40 non-English locales** — `provider_stale`, `setup_failed`, and the `price_changed` trigger, native-speaker validated.
-- **Enabled Servo Saver VIC (`au_vic`) for testing** — now selectable, with DEBUG diagnostics for testers (API key never logged); verbose samples are temporary.
+- **Servo Saver VIC (`au_vic`) kept disabled** — still off (keyed, untested); retains DEBUG diagnostics for testers (API key never logged).
 
 ### Fixed
 - **Sweden (`se_bensinpriser`) returned priceless stations** — bensinpriser.nu dropped prices from the map feed; prices now read from each station's detail page.
