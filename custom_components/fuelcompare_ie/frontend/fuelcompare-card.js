@@ -43,6 +43,27 @@ const FUELS = {
 const FUEL_KEYS = Object.keys(FUELS);
 const DOMAIN = "fuelcompare_ie";
 
+const HISTORY_DAYS = 7;
+
+// Build an SVG polyline "x,y x,y …" for a sparkline from a series of numbers,
+// scaled to fit a w×h box (y inverted so higher price = higher on screen).
+// Pure + exported-ish for unit testing. Returns "" for < 2 points.
+function sparklinePoints(values, w, h, pad = 1) {
+  const nums = (values || []).filter((v) => typeof v === "number" && isFinite(v));
+  if (nums.length < 2) return "";
+  const min = Math.min(...nums);
+  const max = Math.max(...nums);
+  const span = max - min || 1; // flat series → a centred flat line
+  const stepX = (w - 2 * pad) / (nums.length - 1);
+  return nums
+    .map((v, i) => {
+      const x = pad + i * stepX;
+      const y = pad + (h - 2 * pad) * (1 - (v - min) / span);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+}
+
 // Station info sensors that can appear under the "more info" toggle, by the
 // tail of their entity_id (translation_key). kind drives how the value shows.
 const INFO_FIELDS = [
@@ -84,7 +105,12 @@ window.customCards.push({
 
 class FuelCompareCard extends LitElement {
   static get properties() {
-    return { hass: {}, _config: {}, _expanded: { state: true } };
+    return {
+      hass: {},
+      _config: {},
+      _expanded: { state: true },
+      _history: { state: true },
+    };
   }
 
   // Minimal valid config so the card picker renders immediately: auto-pick the
@@ -109,7 +135,12 @@ class FuelCompareCard extends LitElement {
     if (!config || typeof config !== "object") {
       throw new Error("Invalid configuration");
     }
-    this._config = { show_movement: true, show_status: true, ...config };
+    this._config = {
+      show_movement: true,
+      show_status: true,
+      show_history: true,
+      ...config,
+    };
   }
 
   getCardSize() {
@@ -241,6 +272,89 @@ class FuelCompareCard extends LitElement {
     return chips;
   }
 
+  // ── price history (sparkline) ───────────────────────────────────────────────
+
+  // Lit lifecycle: after a render, fetch history if the device changed. Guarded
+  // by a key so it does NOT refetch on every hass state tick (only when the set
+  // of price entities changes), and skipped entirely when show_history is off.
+  updated() {
+    if (this._config && this._config.show_history !== false) {
+      this._maybeFetchHistory();
+    }
+  }
+
+  async _maybeFetchHistory() {
+    if (!this.hass || !this._config || !this._config.device) return;
+    const priceEntities = FUEL_KEYS.map((k) => this._priceState(k))
+      .filter(Boolean)
+      .map((st) => st.entity_id);
+    const key = `${this._config.device}|${priceEntities.sort().join(",")}`;
+    if (!priceEntities.length || key === this._historyKey) return;
+    this._historyKey = key; // claim before await so concurrent renders don't re-enter
+
+    const end = new Date();
+    const start = new Date(end.getTime() - HISTORY_DAYS * 86400000);
+    try {
+      const stats = await this.hass.callWS({
+        type: "recorder/statistics_during_period",
+        start_time: start.toISOString(),
+        end_time: end.toISOString(),
+        statistic_ids: priceEntities,
+        period: "hour",
+        types: ["mean"],
+      });
+      const out = {};
+      for (const eid of priceEntities) {
+        const series = (stats && stats[eid]) || [];
+        out[eid] = series
+          .map((p) => (typeof p.mean === "number" ? p.mean : null))
+          .filter((v) => v !== null);
+      }
+      this._history = out;
+    } catch (err) {
+      // Recorder/statistics unavailable — leave history empty, no crash.
+      this._history = {};
+    }
+  }
+
+  _renderSparklines() {
+    if (this._config.show_history === false) return "";
+    const series = [];
+    for (const key of FUEL_KEYS) {
+      const st = this._priceState(key);
+      if (!st) continue;
+      const vals = (this._history && this._history[st.entity_id]) || [];
+      series.push({ key, label: FUELS[key].label, vals });
+    }
+    if (series.length === 0) return "";
+    const anyData = series.some((s) => s.vals.length >= 2);
+    return html`
+      <div class="spark-block">
+        <div class="spark-head">Price history (${HISTORY_DAYS}d)</div>
+        ${anyData
+          ? series.map((s) => this._sparkRow(s))
+          : html`<div class="spark-empty">No history yet — it builds as Home
+              Assistant records prices over time.</div>`}
+      </div>
+    `;
+  }
+
+  _sparkRow(s) {
+    const pts = sparklinePoints(s.vals, 120, 24);
+    if (!pts) return "";
+    const last = s.vals[s.vals.length - 1];
+    const first = s.vals[0];
+    const cls = last > first ? "up" : last < first ? "down" : "flat";
+    return html`
+      <div class="spark-row">
+        <span class="spark-label">${s.label}</span>
+        <svg class="spark ${cls}" viewBox="0 0 120 24" preserveAspectRatio="none">
+          <polyline points=${pts}></polyline>
+        </svg>
+      </div>
+    `;
+  }
+
   render() {
     if (!this.hass || !this._config) return html``;
     if (!this._config.device) {
@@ -310,7 +424,8 @@ class FuelCompareCard extends LitElement {
   _renderMoreInfo() {
     const rows = this._infoRows();
     const chips = this._facilityChips();
-    if (rows.length === 0 && chips.length === 0) return "";
+    const sparklines = this._renderSparklines();
+    if (rows.length === 0 && chips.length === 0 && sparklines === "") return "";
     return html`
       <div class="more">
         <button
@@ -342,6 +457,7 @@ class FuelCompareCard extends LitElement {
                     )}
                   </div>`
                 : ""}
+              ${sparklines}
             </div>`
           : ""}
       </div>
@@ -608,6 +724,48 @@ class FuelCompareCard extends LitElement {
       .chip ha-icon {
         --mdc-icon-size: 16px;
       }
+      .spark-block {
+        margin-top: 12px;
+      }
+      .spark-head {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--secondary-text-color);
+        margin-bottom: 6px;
+      }
+      .spark-empty {
+        font-size: 0.8rem;
+        color: var(--secondary-text-color);
+      }
+      .spark-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 4px 0;
+      }
+      .spark-label {
+        font-size: 0.75rem;
+        color: var(--secondary-text-color);
+        width: 92px;
+        flex: 0 0 auto;
+      }
+      svg.spark {
+        flex: 1 1 auto;
+        height: 24px;
+        width: 100%;
+      }
+      svg.spark polyline {
+        fill: none;
+        stroke-width: 1.5;
+        vector-effect: non-scaling-stroke;
+        stroke: var(--secondary-text-color);
+      }
+      svg.spark.up polyline {
+        stroke: #c62828;
+      }
+      svg.spark.down polyline {
+        stroke: #2e7d32;
+      }
     `;
   }
 }
@@ -654,6 +812,7 @@ class FuelCompareCardEditor extends LitElement {
     const toggles = [];
     if (this._hasPrices()) {
       toggles.push({ name: "show_movement", selector: { boolean: {} } });
+      toggles.push({ name: "show_history", selector: { boolean: {} } });
     }
     if (this._hasOpenState()) {
       toggles.push({ name: "show_status", selector: { boolean: {} } });
@@ -677,6 +836,7 @@ class FuelCompareCardEditor extends LitElement {
       device: "Station",
       title: "Title (optional)",
       show_movement: "Show price movement",
+      show_history: "Show price history",
       show_status: "Show open/closed",
     }[schema.name] || schema.name;
   }

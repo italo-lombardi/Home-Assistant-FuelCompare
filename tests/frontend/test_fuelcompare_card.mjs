@@ -9,7 +9,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cardSource, extractMethods } from "./_cardsrc.mjs";
+import { cardSource, extractMethods, extractFunction } from "./_cardsrc.mjs";
 
 const DOMAIN = "fuelcompare_ie";
 
@@ -531,4 +531,70 @@ test("editor shows movement (prices) but hides status when no is_open sensor", (
   const names = c._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
   assert.ok(names.includes("show_movement"));
   assert.ok(!names.includes("show_status"));
+});
+
+// ── price history sparkline ──────────────────────────────────────────────────
+
+test("sparklinePoints scales a series into a viewBox, inverts y (higher=up)", () => {
+  const fn = extractFunction("sparklinePoints");
+  // ascending series 1,2,3 across width 120 height 24, pad 1
+  const pts = fn([1, 2, 3], 120, 24).split(" ").map((p) => p.split(",").map(Number));
+  assert.equal(pts.length, 3);
+  // x spans pad..(w-pad)
+  assert.equal(pts[0][0], 1);
+  assert.equal(pts[2][0], 119);
+  // higher value → smaller y (top). min(1) is at bottom, max(3) at top.
+  assert.ok(pts[0][1] > pts[2][1], "ascending prices must trend upward (smaller y)");
+});
+
+test("sparklinePoints returns '' for <2 finite points", () => {
+  const fn = extractFunction("sparklinePoints");
+  assert.equal(fn([], 120, 24), "");
+  assert.equal(fn([5], 120, 24), "");
+  assert.equal(fn([NaN, Infinity], 120, 24), "");
+});
+
+test("sparklinePoints handles a flat series without NaN/divide-by-zero", () => {
+  const fn = extractFunction("sparklinePoints");
+  const pts = fn([2, 2, 2], 120, 24);
+  assert.ok(pts.length > 0);
+  assert.ok(!/NaN/.test(pts), "flat series must not produce NaN coordinates");
+});
+
+test("history fetch uses recorder statistics + guards against refetch/errors", () => {
+  // Source guards for the async ws path (can't run callWS under node).
+  assert.ok(
+    cardSource.includes('type: "recorder/statistics_during_period"'),
+    "history must come from recorder statistics",
+  );
+  assert.ok(
+    cardSource.includes("key === this._historyKey"),
+    "must skip refetch when the entity key is unchanged (no per-tick refetch)",
+  );
+  assert.ok(
+    /catch \(err\)[\s\S]*this\._history = \{\}/.test(cardSource),
+    "a failed statistics call must degrade to empty history, not crash",
+  );
+  assert.ok(
+    cardSource.includes("No history yet"),
+    "empty history must show a friendly message",
+  );
+});
+
+test("editor offers show_history only when the station has prices", () => {
+  const Stub = extractMethods([
+    "_selectedDeviceEntities",
+    "_hasOpenState",
+    "_hasPrices",
+    "_schema",
+  ]);
+  const withPrices = new Stub({ hass: makeHass() });
+  withPrices._config = { device: "dev1" };
+  let names = withPrices._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
+  assert.ok(names.includes("show_history"));
+
+  const bare = new Stub({ hass: { entities: {}, states: {} } });
+  bare._config = { device: "x" };
+  names = bare._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
+  assert.ok(!names.includes("show_history"));
 });
