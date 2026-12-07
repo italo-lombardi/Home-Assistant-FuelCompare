@@ -378,9 +378,14 @@ async def test_ff_async_list_stations_empty_on_network_error() -> None:
 
 async def test_config_flow_fuelfinder_county_to_picker(hass: HomeAssistant) -> None:
     """Full county_search config flow: country→provider→county→picker→name→entry."""
+    from custom_components.fuelcompare_ie.providers.ie_pumps import IePumpsProvider
+
     mock_stations = [("uuid-abc", "Circle K Donabate — Diesel €1.83")]
 
     with (
+        # ie_pumps ships DISABLED since 0.8.0; keep a second IE provider so the
+        # flow still shows the provider step this test walks through.
+        patch.object(IePumpsProvider, "DISABLED", False),
         patch(
             "custom_components.fuelcompare_ie.config_flow.async_get_clientsession",
         ),

@@ -414,6 +414,25 @@ def test_parse_station_returns_premium_unleaded_from_98_key() -> None:
     assert result["premium_unleaded"] == pytest.approx(1.540)
 
 
+def test_parse_station_premium_falls_back_to_100_when_98_absent() -> None:
+    """Live feed never prices '98'; Eurosuper 100 is the real premium grade."""
+    station = {
+        **_BASE_STATION,
+        "prices": {**_BASE_STATION["prices"], "98": None, "100": 1.725},
+    }
+    result = _parse_station(station, {_FRANCHISE_PK: _BRAND_NAME})
+    assert result["premium_unleaded"] == pytest.approx(1.725)
+
+
+def test_parse_station_premium_prefers_98_over_100() -> None:
+    station = {
+        **_BASE_STATION,
+        "prices": {**_BASE_STATION["prices"], "98": 1.540, "100": 1.725},
+    }
+    result = _parse_station(station, {_FRANCHISE_PK: _BRAND_NAME})
+    assert result["premium_unleaded"] == pytest.approx(1.540)
+
+
 def test_parse_station_returns_lpg_from_avtoplin_key() -> None:
     """_parse_station maps 'avtoplin-lpg' key to 'lpg'."""
     result = _parse_station(_BASE_STATION, {_FRANCHISE_PK: _BRAND_NAME})

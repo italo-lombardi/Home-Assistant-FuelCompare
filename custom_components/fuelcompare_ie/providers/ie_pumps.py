@@ -161,6 +161,10 @@ class IePumpsProvider(BaseProvider):
     COUNTRY = "IE"
     PROVIDER_KEY = "ie_pumps"
     LABEL = "pumps.ie"
+    # 0.8.0: pumps.ie stopped resolving (SERVFAIL on public DNS since
+    # 2026-12-07). Hidden from new setups; existing entries keep retrying and
+    # surface the setup_failed repair. Re-enable if the domain comes back.
+    DISABLED = True
     CONFIG_MODE = "station_id"
     STATION_LOOKUP_MODE = "location_search"
 
