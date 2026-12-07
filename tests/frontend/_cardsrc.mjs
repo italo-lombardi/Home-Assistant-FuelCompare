@@ -31,6 +31,31 @@ export function extractConst(name) {
   return eval(`(${m[1]})`);
 }
 
+// Extract a top-level `function NAME(...) { ... }` and eval it to a callable.
+// Brace-matched so nested {} in the body don't truncate. Same no-drift intent
+// as extractMethods: runs the REAL shipped function.
+export function extractFunction(name) {
+  const start = cardSource.indexOf(`function ${name}(`);
+  if (start < 0) throw new Error(`could not locate function ${name} in card source`);
+  const open = cardSource.indexOf("{", start);
+  let depth = 0;
+  let end = -1;
+  for (let i = open; i < cardSource.length; i++) {
+    const c = cardSource[i];
+    if (c === "{") depth++;
+    else if (c === "}") {
+      depth--;
+      if (depth === 0) {
+        end = i + 1;
+        break;
+      }
+    }
+  }
+  if (end < 0) throw new Error(`unbalanced braces extracting function ${name}`);
+  // eslint-disable-next-line no-eval
+  return eval(`(${cardSource.slice(start, end)})`);
+}
+
 // Extract class methods `_name(args) { ... }` by name and assemble a stub class
 // that runs the REAL method bodies (with working `this`). Brace-matched so nested
 // `{}` in the body don't truncate the capture.
