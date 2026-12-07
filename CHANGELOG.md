@@ -8,153 +8,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-12-07
 
 ### Added
-- **New provider: CRE (Mexico).** `mx_cre` adds Mexican per-station fuel prices
-  (regular → unleaded, premium → premium unleaded, diesel) from the official
-  Comisión Reguladora de Energía open-data feeds — keyless, ~13 000 stations
-  with coordinates, location-search with distance ranking.
-- **New provider: Opinet (South Korea).** `kr_opinet` adds South Korean
-  national-average fuel prices from Opinet, the official Korea National Oil
-  Corporation price portal (gasoline → unleaded, premium gasoline → premium
-  unleaded, diesel, kerosene, LPG), as a single national pseudo-station. It
-  ships **disabled** (it needs a free Opinet API key the project doesn't
-  bundle) — register a key, enable it, and help test it.
-- **New provider: mBenzin.cz (Czech Republic).** `cz_mbenzin` adds Czech
-  per-station fuel prices (unleaded, premium, diesel, diesel plus, LPG, CNG,
-  AdBlue), complementing the national price-cap `cz_ccs` provider with real
-  station-level data. It ships **disabled** (it needs a free mBenzin.cz access
-  key the project doesn't bundle) — request a key, enable it, and help test it.
-- **New provider: PompWijzer (Netherlands).** `nl_pompwijzer` adds Dutch
-  per-station fuel prices (Euro 95 → unleaded, Euro 98 → premium unleaded,
-  diesel) from the keyless PompWijzer read API, upgrading the Netherlands from
-  the national-average `nl_anwb` source (kept as a fallback) to live
-  station-level prices with distance ranking. Enabled by default.
-- **New provider: SAFPIS (South Australia).** `au_sa` adds South Australian
-  fuel prices from the SAFPIS API. It ships **disabled** (it needs a SAFPIS
-  subscriber token the project doesn't bundle) — enable it with your own token
-  and help test it. Supports unleaded, diesel, LPG, premium unleaded, premium
-  diesel, E10, E85.
-- **New provider: petrol.lu (Luxembourg).** `lu_petrol` surfaces Luxembourg's
-  official statutory maximum prices (Super 95 → unleaded, Super 98 → premium,
-  diesel, heating oil → kerosene) as a national pseudo-station, replacing the
-  broken carbu.com-based Luxembourg provider.
-- **Richer Italian station data.** `it_mase` now also exposes a station's
-  phone, website, and services/amenities from the official per-station detail
-  source (best-effort — never blocks price data).
-- **Fuel-price sensors now expose price movement.** Each price sensor gains
-  `price_previous`, `price_change`, and `price_direction` (up / down /
-  unchanged) attributes comparing the latest poll with the previous one, plus
-  a `price_is_stale` flag that turns on when the data source hasn't refreshed
-  within three poll intervals.
-- **New `fuelcompare_ie_price_changed` event.** The integration fires a
-  Home Assistant bus event whenever a tracked fuel price changes between polls
-  (payload: `station_id`, `station_name`, `fuel_type`, `old_price`,
-  `new_price`), so automations can react to price moves.
-- **Named automation trigger `fuelcompare_ie.price_changed`.** A
-  UI-discoverable trigger (pick it in the automation editor's Triggers tab, no
-  YAML needed) wrapping the price-changed event, optionally scoped to a single
-  configured station. The raw `platform: event` form keeps working. Needs Home
-  Assistant 2025.11 or newer (uses HA's trigger platform); the min-HA floor in
-  `hacs.json` was raised to match.
-- **Dashboard card (`custom:fuelcompare-card`).** An optional price board for
-  one configured station — a tile per fuel with the price, a colour-coded
-  movement arrow, a stale badge, brand, and an open/closed pill. Clickable
-  tiles open the more-info dialog; a collapsible More-info section shows
-  address/phone/website/hours/facilities and a statistics-backed price-history
-  sparkline when the station exposes them. Auto-registers as a Lovelace
-  resource; add it from the dashboard card picker.
-- **Downloadable diagnostics.** Config-entry and device diagnostics downloads
-  (three-dots menu → Download diagnostics) capture the coordinator snapshot for
-  bug reports, with the API key, latitude, and longitude redacted.
-- **Stale-provider repairs nudge.** After several consecutive failed updates a
-  repairs issue is raised pointing to the diagnostics download, so a quietly
-  stale data source becomes visible instead of silently serving old prices. It
-  clears automatically on the next successful update.
+- **New provider: CRE (Mexico)** — `mx_cre`, keyless official CRE open-data feeds, ~13 000 per-station prices with coordinates (regular/premium/diesel).
+- **New provider: Opinet (South Korea)** — `kr_opinet`, national-average prices; ships **disabled** (needs a free Opinet API key).
+- **New provider: mBenzin.cz (Czech Republic)** — `cz_mbenzin`, per-station prices complementing `cz_ccs`; ships **disabled** (needs a free access key).
+- **New provider: PompWijzer (Netherlands)** — `nl_pompwijzer`, keyless per-station prices; upgrades NL from the national-average `nl_anwb` fallback. Enabled by default.
+- **New provider: SAFPIS (South Australia)** — `au_sa`; ships **disabled** (needs a SAFPIS subscriber token).
+- **New provider: petrol.lu (Luxembourg)** — `lu_petrol`, official statutory max prices as a national pseudo-station, replacing the broken carbu.com source.
+- **Richer Italian station data** — `it_mase` now also exposes phone, website, and services/amenities (best-effort).
+- **Price-movement attributes** — each price sensor gains `price_previous`, `price_change`, `price_direction`, and a `price_is_stale` flag.
+- **New `fuelcompare_ie_price_changed` event** — fired when a tracked price changes (payload: station_id, station_name, fuel_type, old_price, new_price).
+- **Named automation trigger `fuelcompare_ie.price_changed`** — UI-discoverable, optionally station-scoped; needs HA 2025.11+ (raised the `hacs.json` floor).
+- **Dashboard card (`custom:fuelcompare-card`)** — per-station price board with movement arrows, stale badge, clickable tiles, collapsible details + price-history sparkline; auto-registers as a Lovelace resource.
+- **Downloadable diagnostics** — config-entry + device diagnostics with API key and coordinates redacted.
+- **Stale-provider repairs nudge** — raised after several consecutive failed updates, pointing to the diagnostics download; clears on the next success.
 
 ### Removed
-- **Removed the dead `ie_fuelcompare` provider.** fuelcompare.ie went offline
-  on 30 June 2026; the scraper has been unused (disabled) since v0.7.3. The
-  provider class and its `crypto` / `page_assets` scraping helpers are deleted.
-  Existing `ie_fuelcompare` config entries (and legacy entries predating the
-  multi-provider refactor) still load but stay inert and raise the existing
-  repairs issue guiding users to `ie_fuelfinder` / `ie_pumps` — no entry breaks
-  silently. An unknown provider key now fails cleanly instead of being silently
-  substituted for a default.
+- **Removed the dead `ie_fuelcompare` provider** — fuelcompare.ie offline since 30 June 2026; existing entries load inert with a repair pointing to `ie_fuelfinder`/`ie_pumps`, and an unknown provider key now fails cleanly.
 
 ### Changed
-- **New repairs/trigger strings translated into all 40 non-English locales.**
-  The `provider_stale` and `setup_failed` repairs issues and the
-  `price_changed` automation trigger are now localized (title, description, and
-  trigger fields) in every supported language, native-speaker validated.
-- **Enabled the Servo Saver VIC (Australia) provider for testing.** `au_vic`
-  was shipped disabled (untested, no live credentials); it is now selectable in
-  the config flow. Added DEBUG-level diagnostics (dataset size, station-index
-  counts, station-not-found detail, plus temporary response-body / first-entry
-  samples) so a tester who enables debug logging produces logs we can debug the
-  live Service Victoria API from. The consumer-id (API key) is never logged.
-  The verbose response-body samples are temporary and will be removed once the
-  provider is confirmed working against the live API. Testers with a Service
-  Victoria API key are welcome — enable the provider and report results.
+- **New repairs/trigger strings translated into all 40 non-English locales** — `provider_stale`, `setup_failed`, and the `price_changed` trigger, native-speaker validated.
+- **Enabled Servo Saver VIC (`au_vic`) for testing** — now selectable, with DEBUG diagnostics for testers (API key never logged); verbose samples are temporary.
 
 ### Fixed
-- **Sweden (`se_bensinpriser`) returned priceless stations.** bensinpriser.nu
-  stopped publishing prices in its `/karta/data` map feed (the price fields are
-  now always null). The provider now reads the live prices from each station's
-  detail page instead — the map feed is still used for station discovery and
-  metadata, so only one extra request per configured station per poll.
-- **Diagnostics no longer mislabels metadata as fuels.** The downloadable
-  diagnostics `fuels_with_value` map now lists only real fuel-price keys, not
-  station metadata (name, brand, address, coordinates, timestamp) that happened
-  to be in the provider's capabilities — so a bug report shows a clean
-  which-fuels-have-prices picture.
-- **Broken-from-boot entries now surface a repair.** A station whose data
-  source fails during setup (unreachable upstream, unknown provider key) gets a
-  fresh coordinator on every retry, so the stale nudge — which counts
-  consecutive *poll* failures — never fired for an entry that never loaded.
-  Setup failures are now counted across retries and raise a `setup_failed`
-  repairs issue once they cross the same threshold, pointing to the diagnostics
-  download. It clears automatically once the entry loads.
-- **FuelFinder.ie (`ie_fuelfinder`) returned HTTP 403.** The site's Vercel
-  bot-detection gate on the station-list endpoint now rejects non-browser
-  User-Agents, so the provider started failing with 403. It now sends the
-  browser User-Agent the site's own front-end uses (confirmed to restore live
-  data); only this provider is affected.
-- **Sweden (`se_bensinpriser`) returned no stations.** The bensinpriser.nu
-  `/karta/data` endpoint now wraps its data in an object (`{"stations": […]}`)
-  instead of a bare array; the provider rejected the new shape and silently
-  returned nothing. It now accepts both shapes. Live-verified: 74 stations
-  within 10 km of Stockholm.
-- **All 35 existing translations backfilled** with seven fields that were added
-  to `en.json` after the original translations were written and never
-  propagated: `show_on_map` (×2), `provider_label`, `country_code`,
-  `station_page_url`, `station_id`, and `device_tracker.station_tracker`.
-- **`fuelcompare_ie_deprecation` description updated to past tense** in all 35
-  legacy locales — the text previously said the site "plans to close" (future)
-  rather than "was shut down on 30 June 2026" (fact).
-- **`abort.no_stations_found` / `abort.no_stations_found_location`** now carry
-  the "Cancel and try…" instruction that distinguishes them from the error
-  variants, across all 35 legacy locales.
-- **Language-specific fixes:** de formal/informal register inconsistency (`du`
-  → `Sie`); fr `device_tracker` false-friend "Location" → "Emplacement";
-  fr `working_hours` → "Horaires d'ouverture"; da typo
-  "brændstofpriskoilde"; da/bs/ca/gl wrong county term in abort message;
-  el sensor latitude/longitude abbreviations expanded; es/et/pt spurious
-  "Fuel Compare" removed from station step title; et typo "maakondakondasid";
-  eu Basque `has_disabled_access` grammar; fi step capitalisation; ga
-  sentence-case fixes; is Icelandic verb-as-noun labels; lb "Ubidder" →
-  "Ubidden", truncated "Statiounsnum" fixed; lv capitalisation; nl
-  `has_electric_charging` natural phrasing, `working_hours` disambiguated
-  from `opening_hours`; nn "vellukkast" → "vellykka"; pt register
-  inconsistency; ro `opening_hours` disambiguated; ru LPG/premium fuel codes
-  restored to English; sr Latin-script sentence in Cyrillic file and word-order
-  error fixed; tr `opening_hours` → "Açılış Saatleri" (distinct from
-  `working_hours`); uk deprecation description was missing the
-  "delete and re-add" instruction.
+- **Sweden (`se_bensinpriser`) returned priceless stations** — bensinpriser.nu dropped prices from the map feed; prices now read from each station's detail page.
+- **Diagnostics mislabelled metadata as fuels** — `fuels_with_value` now lists only real fuel-price keys.
+- **Broken-from-boot entries now surface a repair** — setup failures are counted across retries and raise `setup_failed` once past the threshold.
+- **FuelFinder.ie (`ie_fuelfinder`) returned HTTP 403** — Vercel bot gate now rejects non-browser UAs; the provider sends the site's own browser UA.
+- **Sweden (`se_bensinpriser`) returned no stations** — now accepts the new `{"stations": […]}` feed shape as well as the bare array.
+- **Backfilled 35 translations** with seven fields added to `en.json` after the originals were written (`show_on_map`, `provider_label`, `country_code`, `station_page_url`, `station_id`, `device_tracker.station_tracker`).
+- **`fuelcompare_ie_deprecation` description** updated to past tense across all 35 legacy locales.
+- **`abort.no_stations_found` / `_location`** now carry the "Cancel and try…" instruction across all 35 legacy locales.
+- **Language-specific translation fixes** — register, false-friend, typo, and terminology corrections across de/fr/da/bs/ca/gl/el/es/et/pt/eu/fi/ga/is/lb/lv/nl/nn/ro/ru/sr/tr/uk.
 
 ### Internal
-- Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`,
-  `lu_carbu`, `fi_tankille`) now **skip** while the provider is disabled
-  instead of failing on the broken upstream, and run again automatically if a
-  provider is re-enabled.
+- Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`, `lu_carbu`, `fi_tankille`) now skip while disabled instead of failing, and resume if re-enabled.
 
 ## [0.7.4] - 2026-11-14
 
