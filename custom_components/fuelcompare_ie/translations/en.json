@@ -97,6 +97,10 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS certificate verification disabled",
       "description": "The pumps.ie provider for **{entry_title}** has TLS certificate verification disabled because the site's certificate is expired. Data is still encrypted in transit, but the server identity is not verified."
+    },
+    "provider_stale": {
+      "title": "{provider} has not updated recently",
+      "description": "The **{provider}** data source for **{entry_title}** has failed several consecutive updates, so its prices may be stale. This is often a temporary upstream outage. If it persists, please open a GitHub issue for this integration and attach your diagnostics (the entry's three-dots menu → Download diagnostics) so it can be fixed. The nudge clears automatically on the next successful update."
     }
   },
   "entity": {

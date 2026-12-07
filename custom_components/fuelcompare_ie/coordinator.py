@@ -11,9 +11,14 @@ from aiohttp import ClientError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.issue_registry import (
+    IssueSeverity,
+    async_create_issue,
+    async_delete_issue,
+)
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import EVENT_PRICE_CHANGED, STALE_FETCH_INTERVAL_MULTIPLIER
+from .const import DOMAIN, EVENT_PRICE_CHANGED, STALE_FETCH_INTERVAL_MULTIPLIER
 from .providers.base import (
     FUEL_PRICE_KEYS,
     BaseProvider,
@@ -47,6 +52,12 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
         self.station_id = station_id
         self._provider = provider
         self.last_successful_fetch: datetime | None = None
+        # Consecutive failed polls, for the "provider stale" repairs nudge. A
+        # repairs issue is raised once this crosses STALE_FETCH_INTERVAL_
+        # MULTIPLIER and cleared on the next success, so a transient blip stays
+        # quiet but a provider that is persistently broken in the field prompts
+        # the user to report it.
+        self._fail_streak = 0
         # Previous poll's StationData, kept so price sensors can expose a
         # delta/direction and so we only fire price-changed events on a real
         # change. None until the second successful poll.
@@ -83,11 +94,20 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
         await super().async_shutdown()
 
     async def _async_update_data(self) -> StationData:
+        """Fetch once; track the consecutive-failure streak for the stale nudge."""
+        try:
+            return await self._do_update()
+        except UpdateFailed:
+            self._note_failure()
+            raise
+
+    async def _do_update(self) -> StationData:
         try:
             session = async_get_clientsession(self.hass)
             _LOGGER.debug("Starting data update for station %s", self.station_id)
             data = await self._provider.async_fetch(session, self.station_id)
             self.last_successful_fetch = dt_util.utcnow()
+            self._note_success()
             # self.data still holds the prior poll's result here (the base class
             # assigns the return value afterwards). Fire a price-changed event
             # per fuel whose value actually moved, then remember it for the
@@ -126,6 +146,37 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
             raise UpdateFailed(f"Unexpected error: {type(err).__name__}") from err
 
     # ---- Price-change events & staleness ----------------------------------------
+
+    def _issue_id(self) -> str:
+        entry_id = self.config_entry.entry_id if self.config_entry else self.station_id
+        return f"provider_stale_{entry_id}"
+
+    def _note_success(self) -> None:
+        """A good poll: reset the streak and clear any stale-provider nudge."""
+        if self._fail_streak:
+            self._fail_streak = 0
+        async_delete_issue(self.hass, DOMAIN, self._issue_id())
+
+    def _note_failure(self) -> None:
+        """A failed poll: once the streak crosses the threshold, raise a repairs
+        issue inviting the user to report the persistently-broken provider."""
+        self._fail_streak += 1
+        if self._fail_streak < STALE_FETCH_INTERVAL_MULTIPLIER:
+            return
+        async_create_issue(
+            self.hass,
+            DOMAIN,
+            self._issue_id(),
+            is_fixable=False,
+            severity=IssueSeverity.WARNING,
+            translation_key="provider_stale",
+            translation_placeholders={
+                "provider": self.provider_label,
+                "entry_title": (
+                    self.config_entry.title if self.config_entry else self.station_id
+                ),
+            },
+        )
 
     def _fire_price_changes(self, previous: StationData, current: StationData) -> None:
         """Fire one bus event per fuel whose price changed between polls.

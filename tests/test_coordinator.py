@@ -614,3 +614,73 @@ async def test_is_stale_false_when_no_interval(hass: HomeAssistant) -> None:
     coordinator.update_interval = None
     coordinator.last_successful_fetch = dt_util.utcnow() - datetime.timedelta(days=30)
     assert coordinator.is_stale is False
+
+
+# ── stale-provider repairs nudge ─────────────────────────────────────────────
+
+
+def _failing_coordinator(hass):
+    """Coordinator whose provider always raises → every poll fails."""
+    provider = MagicMock()
+    provider.PROVIDER_KEY = "test_provider"
+    provider.LABEL = "Test Provider"
+    provider.POLL_INTERVAL_SECONDS = 300
+    provider.async_fetch = AsyncMock(side_effect=ProviderError("upstream down"))
+    entry = MagicMock()
+    entry.entry_id = "entry1"
+    entry.title = "Test Station"
+    return FuelCompareIECoordinator(hass, provider, "s1", config_entry=entry)
+
+
+async def _poll_fail(coordinator):
+    with (
+        patch(
+            "custom_components.fuelcompare_ie.coordinator.async_get_clientsession",
+            return_value=MagicMock(),
+        ),
+        pytest.raises(UpdateFailed),
+    ):
+        await coordinator._async_update_data()
+
+
+async def test_stale_nudge_raised_after_threshold_failures(hass: HomeAssistant) -> None:
+    """A repairs issue is raised only once the failure streak reaches the
+    STALE_FETCH_INTERVAL_MULTIPLIER threshold (3), not before."""
+    coordinator = _failing_coordinator(hass)
+    with (
+        patch(
+            "custom_components.fuelcompare_ie.coordinator.async_create_issue"
+        ) as create,
+        patch("custom_components.fuelcompare_ie.coordinator.async_delete_issue"),
+    ):
+        await _poll_fail(coordinator)  # 1
+        await _poll_fail(coordinator)  # 2
+        assert create.call_count == 0  # below threshold → no nudge
+        await _poll_fail(coordinator)  # 3 → threshold
+        assert create.call_count == 1
+        assert create.call_args.args[2] == "provider_stale_entry1"
+        ph = create.call_args.kwargs["translation_placeholders"]
+        assert ph["provider"] == "Test Provider"
+        assert ph["entry_title"] == "Test Station"
+
+
+async def test_stale_nudge_cleared_on_recovery(hass: HomeAssistant) -> None:
+    """A successful poll resets the streak and deletes the nudge."""
+    coordinator = _failing_coordinator(hass)
+    with (
+        patch("custom_components.fuelcompare_ie.coordinator.async_create_issue"),
+        patch(
+            "custom_components.fuelcompare_ie.coordinator.async_delete_issue"
+        ) as delete,
+    ):
+        await _poll_fail(coordinator)
+        await _poll_fail(coordinator)
+        await _poll_fail(coordinator)  # issue raised, streak=3
+        coordinator._provider.async_fetch = AsyncMock(return_value={"unleaded": 1.5})
+        with patch(
+            "custom_components.fuelcompare_ie.coordinator.async_get_clientsession",
+            return_value=MagicMock(),
+        ):
+            await coordinator._async_update_data()
+        assert coordinator._fail_streak == 0
+        assert any(c.args[2] == "provider_stale_entry1" for c in delete.call_args_list)

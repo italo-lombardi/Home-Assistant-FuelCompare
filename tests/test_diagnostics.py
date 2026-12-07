@@ -131,3 +131,12 @@ async def test_device_diagnostics_adds_device_block() -> None:
     # still carries the entry + coordinator + redaction
     assert diag["coordinator"]["provider_key"] == "ie_fuelfinder"
     assert "SECRET-TOKEN" not in str(diag)
+
+
+async def test_api_key_scrubbed_from_last_exception_text() -> None:
+    """Belt-and-braces: if a provider ever leaked the key into its error text,
+    diagnostics scrubs the configured key out of last_exception."""
+    c = _coordinator(last_exception=RuntimeError("HTTP 500 for ...?code=SECRET-TOKEN"))
+    diag = await async_get_config_entry_diagnostics(_hass(c), _entry())
+    assert "SECRET-TOKEN" not in str(diag)
+    assert "***" in diag["coordinator"]["last_exception"]
