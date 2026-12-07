@@ -23,6 +23,16 @@ globalThis.FUELS = {
   diesel: { icon: "mdi:gas-station-outline", label: "Diesel" },
 };
 globalThis.FUEL_KEYS = Object.keys(globalThis.FUELS);
+globalThis.INFO_FIELDS = [
+  { suffix: "address", label: "Address", kind: "text" },
+  { suffix: "phone", label: "Phone", kind: "tel" },
+  { suffix: "website", label: "Website", kind: "url" },
+  { suffix: "price_confidence", label: "Price confidence", kind: "text" },
+];
+globalThis.FACILITIES = [
+  { suffix: "has_shop", label: "Shop", icon: "mdi:shopping" },
+  { suffix: "has_toilet", label: "Toilet", icon: "mdi:toilet" },
+];
 
 // hass stub. Price sensors carry a `fuel_type` state attribute (the reliable
 // frontend key — unique_id is NOT exposed in the frontend registry).
@@ -51,6 +61,36 @@ function makeHass() {
       },
       "binary_sensor.shell_is_open": {
         entity_id: "binary_sensor.shell_is_open",
+        device_id: "dev1",
+        platform: DOMAIN,
+      },
+      "sensor.shell_address": {
+        entity_id: "sensor.shell_address",
+        device_id: "dev1",
+        platform: DOMAIN,
+      },
+      "sensor.shell_phone": {
+        entity_id: "sensor.shell_phone",
+        device_id: "dev1",
+        platform: DOMAIN,
+      },
+      "sensor.shell_website": {
+        entity_id: "sensor.shell_website",
+        device_id: "dev1",
+        platform: DOMAIN,
+      },
+      "sensor.shell_price_confidence": {
+        entity_id: "sensor.shell_price_confidence",
+        device_id: "dev1",
+        platform: DOMAIN,
+      },
+      "binary_sensor.shell_has_shop": {
+        entity_id: "binary_sensor.shell_has_shop",
+        device_id: "dev1",
+        platform: DOMAIN,
+      },
+      "binary_sensor.shell_has_toilet": {
+        entity_id: "binary_sensor.shell_has_toilet",
         device_id: "dev1",
         platform: DOMAIN,
       },
@@ -87,6 +127,29 @@ function makeHass() {
         state: "on",
         attributes: {},
       },
+      "sensor.shell_address": {
+        entity_id: "sensor.shell_address",
+        state: "1 King St, Dublin",
+        attributes: {},
+      },
+      "sensor.shell_phone": {
+        entity_id: "sensor.shell_phone",
+        state: "+353 1 234 5678",
+        attributes: {},
+      },
+      "sensor.shell_website": {
+        entity_id: "sensor.shell_website",
+        state: "https://shell.ie/station",
+        attributes: {},
+      },
+      // present but empty → must NOT produce a row
+      "sensor.shell_price_confidence": {
+        entity_id: "sensor.shell_price_confidence",
+        state: "unknown",
+        attributes: {},
+      },
+      "binary_sensor.shell_has_shop": { state: "on", attributes: {} },
+      "binary_sensor.shell_has_toilet": { state: "off", attributes: {} },
     },
     devices: {
       dev1: { name: "Shell Main St", name_by_user: null },
@@ -309,5 +372,76 @@ test("price tiles carry the entity_id (so clicks open the right entity)", () => 
   assert.ok(
     cardSource.includes("@click=${() => this._moreInfo(t.entity_id)}"),
     "tile must wire @click to _moreInfo",
+  );
+});
+
+// ── more-info section: _safeUrl / _infoRows / _facilityChips / toggle ────────
+
+test("_safeUrl allows only http(s), rejects javascript:/data:/other (XSS guard)", () => {
+  const Stub = extractMethods(["_safeUrl"]);
+  const c = new Stub({});
+  assert.equal(c._safeUrl("https://x.ie"), "https://x.ie");
+  assert.equal(c._safeUrl("http://x.ie"), "http://x.ie");
+  assert.equal(c._safeUrl("  https://x.ie  "), "https://x.ie");
+  assert.equal(c._safeUrl("javascript:alert(1)"), null);
+  assert.equal(c._safeUrl("data:text/html,x"), null);
+  assert.equal(c._safeUrl("ftp://x"), null);
+  assert.equal(c._safeUrl("/relative"), null);
+  assert.equal(c._safeUrl(123), null);
+  assert.equal(c._safeUrl(null), null);
+});
+
+test("_infoRows returns only present, non-empty info fields (real entity ids)", () => {
+  const Stub = extractMethods([
+    "_deviceEntities",
+    "_byIdSuffix",
+    "_hasValue",
+    "_infoRows",
+  ]);
+  const c = new Stub({ hass: makeHass() });
+  c._config = { device: "dev1" };
+  const rows = c._infoRows();
+  const byLabel = Object.fromEntries(rows.map((r) => [r.label, r]));
+  assert.ok(byLabel.Address && byLabel.Address.value === "1 King St, Dublin");
+  assert.ok(byLabel.Phone && byLabel.Phone.kind === "tel");
+  assert.ok(byLabel.Website && byLabel.Website.kind === "url");
+  // price_confidence is "unknown" → gated out, no blank row
+  assert.ok(!("Price confidence" in byLabel));
+  assert.ok(rows.every((r) => typeof r.entity_id === "string" && r.entity_id));
+});
+
+test("_facilityChips returns only facilities that are present AND on", () => {
+  const Stub = extractMethods(["_deviceEntities", "_byIdSuffix", "_facilityChips"]);
+  const c = new Stub({ hass: makeHass() });
+  c._config = { device: "dev1" };
+  const chips = c._facilityChips().map((ch) => ch.label);
+  assert.deepEqual(chips, ["Shop"]); // has_shop on; has_toilet off → excluded
+});
+
+test("_toggleExpanded flips the expanded flag", () => {
+  const Stub = extractMethods(["_toggleExpanded"]);
+  const c = new Stub({});
+  c._expanded = false;
+  c._toggleExpanded();
+  assert.equal(c._expanded, true);
+  c._toggleExpanded();
+  assert.equal(c._expanded, false);
+});
+
+test("website link is gated through _safeUrl in source (no raw href)", () => {
+  assert.ok(
+    cardSource.includes("const url = this._safeUrl(r.value)"),
+    "url value must pass through _safeUrl before becoming a link",
+  );
+  assert.ok(
+    !/href=\$\{r\.value\}/.test(cardSource),
+    "must not bind an anchor href directly to the raw provider value",
+  );
+});
+
+test("more-info toggle reflects _expanded (default collapsed)", () => {
+  assert.ok(
+    cardSource.includes('aria-expanded=${this._expanded ? "true" : "false"}'),
+    "toggle must reflect _expanded via aria-expanded",
   );
 });

@@ -182,6 +182,12 @@ a "stale" badge when the source hasn't refreshed recently, the station brand,
 and an open/closed pill. Pick the station in the visual editor — the device
 selector is filtered to Fuel Compare stations.
 
+Each price tile is clickable — it opens Home Assistant's more-info dialog for
+that fuel sensor. When the station exposes extra details (address, phone,
+website, opening hours, facilities, price confidence, …), a collapsible **More
+info** section appears below the tiles (collapsed by default) with a tidy table
+and facility chips — only the fields the station actually provides.
+
 ---
 
 ## Behaviour during fetch failures
