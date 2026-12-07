@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ssl
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -9,6 +10,7 @@ from aiohttp import ClientError
 
 from custom_components.fuelcompare_ie.providers.base import ProviderError
 from custom_components.fuelcompare_ie.providers.ro_monitorulpreturilor import (
+    _SSL_CONTEXT,
     RoMonitorulPreturilorProvider,
     _parse_float,
     _parse_items,
@@ -180,6 +182,11 @@ async def test_async_fetch_merges_fuels_across_gets() -> None:
     assert data["premium_unleaded"] is None
     assert data["source_station_id"] == "041B11"
     assert session.get.call_count == 5  # one GET per fuel
+    # Every request must carry the context that pins the missing Sectigo
+    # intermediate, with verification still required.
+    for call in session.get.call_args_list:
+        assert call.kwargs["ssl"] is _SSL_CONTEXT
+    assert _SSL_CONTEXT.verify_mode == ssl.CERT_REQUIRED
 
 
 async def test_async_fetch_missing_uat_prefix() -> None:

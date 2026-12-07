@@ -44,9 +44,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`fuelcompare_ie_deprecation` description** updated to past tense across all 35 legacy locales.
 - **`abort.no_stations_found` / `_location`** now carry the "Cancel and try…" instruction across all 35 legacy locales.
 - **Language-specific translation fixes** — register, false-friend, typo, and terminology corrections across de/fr/da/bs/ca/gl/el/es/et/pt/eu/fi/ga/is/lb/lv/nl/nn/ro/ru/sr/tr/uk.
+- **Romania (`ro_monitorulpreturilor`) failed TLS verification in Home Assistant** — the site serves the wrong Sectigo intermediate; the provider now pins the missing one (verification stays on).
+- **Sweden (`se_bensinpriser`) blanked prices silently on a blocked detail page** — a failed detail request (e.g. Cloudflare 403) now raises, so the last prices are kept and the fetch problem is reported.
+- **Sweden (`se_bensinpriser`) station picker now lists nearest stations first** — was alphabetical, which buried nearby stations behind stale ones of the same brand.
 
 ### Internal
 - Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`, `lu_carbu`, `fi_tankille`) now skip while disabled instead of failing, and resume if re-enabled.
+- Live smoke tests for every active provider now fetch a station and assert a real price, not just a station list.
 
 ## [0.7.4] - 2026-11-14
 

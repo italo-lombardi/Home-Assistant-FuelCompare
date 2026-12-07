@@ -370,7 +370,7 @@ class SEBensinpriserProvider(BaseProvider):
         data = _parse_station(station)
 
         # Prices live only on the detail page now. Fetch it and merge; a
-        # failure or a priceless page leaves the metadata intact (prices None).
+        # priceless page leaves prices None, a failed request raises.
         link = station.get("link")
         if link:
             prices = await self._fetch_detail_prices(session, str(link))
@@ -392,9 +392,11 @@ class SEBensinpriserProvider(BaseProvider):
     ) -> dict[str, float]:
         """Fetch one station detail page and return its parsed prices.
 
-        Best-effort: any network/parse failure logs and returns {} so the
-        station still loads with metadata (prices stay None) rather than
-        failing the whole update.
+        A reachable page with no fresh crowd-sourced price parses to {} (prices
+        stay None, which is the truth). A failed request (network error, HTTP
+        error such as a Cloudflare 403 challenge) raises ProviderError so the
+        coordinator keeps the last good prices and surfaces the failure,
+        instead of silently blanking every price sensor.
 
         ``link`` originates from the untrusted /karta/data feed, so the
         resolved URL is pinned to the bensinpriser.nu host before any request —
@@ -416,8 +418,9 @@ class SEBensinpriserProvider(BaseProvider):
                 response.raise_for_status()
                 html = await response.text()
         except Exception as err:
-            _LOGGER.debug("Bensinpriser.nu detail fetch failed for %s: %s", url, err)
-            return {}
+            raise ProviderError(
+                f"Bensinpriser.nu detail page fetch failed for {url}: {err}"
+            ) from err
         return _parse_detail_prices(html)
 
     async def async_fetch_station_name(
@@ -456,7 +459,7 @@ class SEBensinpriserProvider(BaseProvider):
         """Return (station_id, display_label) pairs for the config flow station picker.
 
         Downloads the full /karta/data dataset, filters by haversine distance,
-        and returns stations within radius_km sorted alphabetically by label.
+        and returns stations within radius_km sorted nearest-first.
 
         Args:
             session:   aiohttp ClientSession.
@@ -466,7 +469,8 @@ class SEBensinpriserProvider(BaseProvider):
 
         Returns:
             List of (str(id), "Company, Address (#id[:8])")
-            tuples sorted alphabetically by label.  Empty list on any failure.
+            tuples sorted by distance (label breaks ties).  Empty list on any
+            failure.
         """
         lat: float | None = (
             kwargs["lat"] if kwargs.get("lat") is not None else self._latitude
@@ -495,7 +499,7 @@ class SEBensinpriserProvider(BaseProvider):
             )
             return []
 
-        result: list[tuple[str, str]] = []
+        result: list[tuple[float, str, str]] = []
         for station in stations:
             s_lat_raw = station.get("lat")
             s_lng_raw = station.get("lng")
@@ -528,10 +532,12 @@ class SEBensinpriserProvider(BaseProvider):
             else:
                 label = f"{name_part} (#{uid[:8]})"
 
-            result.append((uid, label))
+            result.append((dist, uid, label))
 
-        result.sort(key=lambda x: x[1])
-        return result
+        # Nearest first: crowd-sourced prices go stale per brand, so an
+        # alphabetical sort buried fresh nearby stations behind stale ones.
+        result.sort(key=lambda x: (x[0], x[2]))
+        return [(uid, label) for _dist, uid, label in result]
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
