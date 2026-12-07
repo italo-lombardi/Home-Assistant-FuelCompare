@@ -650,3 +650,41 @@ async def test_successful_setup_clears_setup_failure_streak() -> None:
         assert await async_setup_entry(hass, entry) is True
         assert entry.entry_id not in counts  # streak forgotten
         assert f"setup_failed_{entry.entry_id}" in deleted  # repair cleared
+
+
+async def test_async_remove_entry_clears_orphan_setup_repair() -> None:
+    """Removing a broken-from-boot entry clears its setup_failed streak + repair.
+
+    HA does not dispatch async_unload_entry for a never-loaded (SETUP_RETRY)
+    entry, so without async_remove_entry the repair would orphan. This drives
+    the removal path directly: a counter + issue exist, removal clears both.
+    """
+    from custom_components.fuelcompare_ie import (
+        _SETUP_FAIL_COUNTS_KEY,
+        async_remove_entry,
+    )
+
+    entry = _make_entry(provider_key="ie_pumps", station_id="123")
+    hass = _setup_fail_hass()
+    hass.data["fuelcompare_ie"] = {_SETUP_FAIL_COUNTS_KEY: {entry.entry_id: 3}}
+
+    deleted: list = []
+    with patch(
+        "custom_components.fuelcompare_ie.async_delete_issue",
+        side_effect=lambda _h, _d, issue_id: deleted.append(issue_id),
+    ):
+        await async_remove_entry(hass, entry)
+
+    assert entry.entry_id not in hass.data["fuelcompare_ie"][_SETUP_FAIL_COUNTS_KEY]
+    assert f"setup_failed_{entry.entry_id}" in deleted
+
+
+async def test_async_remove_entry_no_domain_bucket_is_safe() -> None:
+    """Removal before any setup (no domain bucket) must not raise."""
+    from custom_components.fuelcompare_ie import async_remove_entry
+
+    entry = _make_entry(provider_key="ie_pumps", station_id="123")
+    hass = _setup_fail_hass()  # hass.data = {} (no DOMAIN key)
+
+    # Must be a no-op, not a KeyError.
+    await async_remove_entry(hass, entry)

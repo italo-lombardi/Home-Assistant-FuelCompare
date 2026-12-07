@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-varmenteen tarkistus poistettu käytöstä",
       "description": "pumps.ie-palveluntarjoajan TLS-varmenteen tarkistus on poistettu käytöstä kohteelle **{entry_title}**, koska sivuston varmenne on vanhentunut. Tiedot ovat edelleen salattuja siirron aikana, mutta palvelimen henkilöllisyyttä ei varmenneta."
+    },
+    "provider_stale": {
+      "title": "{provider} ei ole päivittynyt hiljattain",
+      "description": "Tietolähde **{provider}** kohteelle **{entry_title}** on epäonnistunut useissa peräkkäisissä päivityksissä, joten sen hinnat voivat olla vanhentuneita. Tämä johtuu usein tilapäisestä palvelukatkoksesta tietolähteen päässä. Jos ongelma jatkuu, avaa tästä integraatiosta GitHub-ongelma ja liitä mukaan diagnostiikkatiedot (merkinnän kolmen pisteen valikko → Lataa diagnostiikkatiedot), jotta se voidaan korjata. Huomautus poistuu automaattisesti seuraavan onnistuneen päivityksen yhteydessä."
+    },
+    "setup_failed": {
+      "title": "Kohdetta {provider} ei voitu määrittää",
+      "description": "Tietolähde **{provider}** kohteelle **{entry_title}** on epäonnistunut latautumisessa useita kertoja peräkkäin, joten tällä asemalla ei ole lainkaan tietoja. Tämä johtuu usein tilapäisestä palvelukatkoksesta tietolähteen päässä käynnistyksen aikana ja poistuu automaattisesti, kun lataus onnistuu. Jos ongelma jatkuu, avaa tästä integraatiosta GitHub-ongelma ja sisällytä virheilmoitus kohdasta Asetukset → Järjestelmä → Lokit (hae termillä Fuel Compare), jotta se voidaan korjata."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API-avain",
           "radius_km": "Hakusäde (km)",
           "show_on_map": "Näytä asema kartalla"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Polttoaineen hinta muuttui",
+      "description": "Seurattu polttoaineen hinta muuttui kahden päivityksen välillä.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Asema",
+          "description": "Rajaa tämä liipaisin yhteen määritettyyn asemaan. Jätä tyhjäksi, jotta se laukeaa minkä tahansa aseman kohdalla."
         }
       }
     }

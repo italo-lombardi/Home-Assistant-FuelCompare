@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Verifica del certificato TLS di pumps.ie disabilitata",
       "description": "Il provider pumps.ie per **{entry_title}** ha la verifica del certificato TLS disabilitata perché il certificato del sito è scaduto. I dati sono comunque cifrati durante la trasmissione, ma l'identità del server non è verificata."
+    },
+    "provider_stale": {
+      "title": "{provider} non si aggiorna da tempo",
+      "description": "La sorgente dati **{provider}** per **{entry_title}** non è riuscita ad aggiornarsi diverse volte di seguito, quindi i suoi prezzi potrebbero non essere aggiornati. Di solito si tratta di un'interruzione temporanea del servizio a monte. Se il problema persiste, apri una issue su GitHub per questa integrazione e allega la tua diagnostica (menu a tre puntini della voce → Scarica diagnostica) in modo che possa essere risolto. L'avviso scompare automaticamente al successivo aggiornamento riuscito."
+    },
+    "setup_failed": {
+      "title": "Impossibile configurare {provider}",
+      "description": "La sorgente dati **{provider}** per **{entry_title}** non è riuscita a caricarsi diverse volte di seguito, quindi questa stazione non ha alcun dato. Di solito si tratta di un'interruzione temporanea del servizio a monte all'avvio e si risolve automaticamente una volta caricata. Se il problema persiste, apri una issue su GitHub per questa integrazione e includi l'errore da Impostazioni → Sistema → Log (cerca Fuel Compare) in modo che possa essere risolto."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Chiave API",
           "radius_km": "Raggio di ricerca (km)",
           "show_on_map": "Mostra la stazione sulla mappa"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Prezzo del carburante cambiato",
+      "description": "Un prezzo del carburante monitorato è cambiato tra due aggiornamenti.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stazione",
+          "description": "Limita questo trigger a una singola stazione configurata. Lascia vuoto per attivarlo per qualsiasi stazione."
         }
       }
     }

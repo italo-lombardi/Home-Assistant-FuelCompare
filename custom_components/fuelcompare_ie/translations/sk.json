@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Overenie TLS certifikátu pumps.ie je vypnuté",
       "description": "Poskytovateľ pumps.ie pre **{entry_title}** má vypnuté overenie TLS certifikátu, pretože platnosť certifikátu stránky vypršala. Dáta sú počas prenosu stále šifrované, ale identita servera nie je overená."
+    },
+    "provider_stale": {
+      "title": "{provider} sa nedávno neaktualizoval",
+      "description": "Zdroj dát **{provider}** pre **{entry_title}** zlyhal pri niekoľkých po sebe nasledujúcich aktualizáciách, takže jeho ceny môžu byť neaktuálne. Často ide o dočasný výpadok na strane zdroja. Ak problém pretrváva, vytvorte prosím hlásenie problému na GitHube pre túto integráciu a priložte svoju diagnostiku (ponuka s tromi bodkami pri zázname → Stiahnuť diagnostiku), aby bolo možné problém opraviť. Upozornenie sa automaticky zruší pri nasledujúcej úspešnej aktualizácii."
+    },
+    "setup_failed": {
+      "title": "{provider} sa nepodarilo nastaviť",
+      "description": "Zdroj dát **{provider}** pre **{entry_title}** sa niekoľkokrát po sebe nepodarilo načítať, takže táto stanica nemá vôbec žiadne dáta. Často ide o dočasný výpadok na strane zdroja pri spustení a po načítaní sa automaticky zruší. Ak problém pretrváva, vytvorte prosím hlásenie problému na GitHube pre túto integráciu a priložte chybu z ponuky Nastavenia → Systém → Záznamy (vyhľadajte Fuel Compare), aby bolo možné problém opraviť."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API kľúč",
           "radius_km": "Polomer vyhľadávania (km)",
           "show_on_map": "Zobraziť stanicu na mape"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Zmena ceny paliva",
+      "description": "Sledovaná cena paliva sa zmenila medzi dvoma aktualizáciami.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stanica",
+          "description": "Obmedzte tento spúšťač na jednu nakonfigurovanú stanicu. Ponechajte prázdne, ak sa má aktivovať pre ktorúkoľvek stanicu."
         }
       }
     }

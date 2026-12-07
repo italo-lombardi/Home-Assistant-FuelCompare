@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-certificaatverificatie uitgeschakeld",
       "description": "De pumps.ie-provider voor **{entry_title}** heeft TLS-certificaatverificatie uitgeschakeld omdat het certificaat van de site verlopen is. De gegevens zijn nog steeds versleuteld tijdens verzending, maar de identiteit van de server wordt niet geverifieerd."
+    },
+    "provider_stale": {
+      "title": "{provider} is niet recent bijgewerkt",
+      "description": "De gegevensbron **{provider}** voor **{entry_title}** heeft meerdere opeenvolgende updates gemist, waardoor de prijzen mogelijk verouderd zijn. Dit is vaak een tijdelijke storing aan de bronzijde. Als het probleem aanhoudt, open dan een GitHub-issue voor deze integratie en voeg uw diagnostische gegevens toe (het menu met drie puntjes van het item → Diagnostische gegevens downloaden), zodat het kan worden opgelost. De melding verdwijnt automatisch bij de volgende geslaagde update."
+    },
+    "setup_failed": {
+      "title": "{provider} kon niet worden ingesteld",
+      "description": "De gegevensbron **{provider}** voor **{entry_title}** is meerdere keren achter elkaar niet geladen, waardoor dit station helemaal geen gegevens heeft. Dit is vaak een tijdelijke storing aan de bronzijde bij het opstarten en verdwijnt automatisch zodra het laadt. Als het probleem aanhoudt, open dan een GitHub-issue voor deze integratie en voeg de foutmelding uit Instellingen → Systeem → Logboeken toe (zoek op Fuel Compare), zodat het kan worden opgelost."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API-sleutel",
           "radius_km": "Zoekradius (km)",
           "show_on_map": "Toon station op kaart"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Brandstofprijs gewijzigd",
+      "description": "Een gevolgde brandstofprijs is tussen twee updates gewijzigd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Station",
+          "description": "Beperk deze trigger tot één geconfigureerd station. Laat leeg om voor elk station te activeren."
         }
       }
     }

@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-sertifikatverifisering deaktivert",
       "description": "pumps.ie-leverandøren for **{entry_title}** har TLS-sertifikatverifisering deaktivert fordi nettstedets sertifikat er utløpt. Data er fortsatt kryptert under overføring, men serverens identitet blir ikke verifisert."
+    },
+    "provider_stale": {
+      "title": "{provider} har ikke oppdatert nylig",
+      "description": "Datakilden **{provider}** for **{entry_title}** har mislyktes med flere oppdateringer på rad, så prisene kan være utdaterte. Dette skyldes ofte et midlertidig avbrudd hos kilden. Hvis det vedvarer, vennligst opprett en GitHub-sak for denne integrasjonen og legg ved diagnostikken din (oppføringens tre-prikkers-meny → Last ned diagnostikk) slik at det kan rettes. Varselet fjernes automatisk ved neste vellykkede oppdatering."
+    },
+    "setup_failed": {
+      "title": "{provider} kunne ikke settes opp",
+      "description": "Datakilden **{provider}** for **{entry_title}** har mislyktes med å laste flere ganger på rad, så denne stasjonen har ingen data i det hele tatt. Dette skyldes ofte et midlertidig avbrudd hos kilden ved oppstart og fjernes automatisk når den lastes. Hvis det vedvarer, vennligst opprett en GitHub-sak for denne integrasjonen og ta med feilen fra Innstillinger → System → Logger (søk etter Fuel Compare) slik at det kan rettes."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API-nøkkel",
           "radius_km": "Søkeradius (km)",
           "show_on_map": "Vis stasjon på kart"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Drivstoffpris endret",
+      "description": "En sporet drivstoffpris endret seg mellom to oppdateringer.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stasjon",
+          "description": "Begrens denne utløseren til én enkelt konfigurert stasjon. La stå tom for å utløse for alle stasjoner."
         }
       }
     }

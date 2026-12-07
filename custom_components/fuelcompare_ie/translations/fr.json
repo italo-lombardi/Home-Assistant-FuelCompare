@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Vérification du certificat TLS de pumps.ie désactivée",
       "description": "Le fournisseur pumps.ie pour **{entry_title}** a la vérification du certificat TLS désactivée car le certificat du site a expiré. Les données restent chiffrées en transit, mais l'identité du serveur n'est pas vérifiée."
+    },
+    "provider_stale": {
+      "title": "{provider} n'a pas été mis à jour récemment",
+      "description": "La source de données **{provider}** pour **{entry_title}** a échoué lors de plusieurs mises à jour consécutives, de sorte que ses prix peuvent être périmés. Il s'agit souvent d'une panne temporaire en amont. Si le problème persiste, veuillez ouvrir un ticket GitHub pour cette intégration et y joindre vos diagnostics (menu à trois points de l'entrée → Télécharger les diagnostics) afin que le problème puisse être corrigé. Ce rappel disparaît automatiquement à la prochaine mise à jour réussie."
+    },
+    "setup_failed": {
+      "title": "{provider} n'a pas pu être configuré",
+      "description": "La source de données **{provider}** pour **{entry_title}** n'a pas réussi à se charger plusieurs fois de suite, de sorte que cette station n'a aucune donnée. Il s'agit souvent d'une panne temporaire en amont au démarrage, qui disparaît automatiquement une fois le chargement effectué. Si le problème persiste, veuillez ouvrir un ticket GitHub pour cette intégration et inclure l'erreur depuis Paramètres → Système → Journaux (recherchez Fuel Compare) afin que le problème puisse être corrigé."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Clé API",
           "radius_km": "Rayon de recherche (km)",
           "show_on_map": "Afficher la station sur la carte"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Prix du carburant modifié",
+      "description": "Un prix de carburant suivi a changé entre deux mises à jour.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Station",
+          "description": "Limitez ce déclencheur à une seule station configurée. Laissez vide pour qu'il se déclenche pour n'importe quelle station."
         }
       }
     }

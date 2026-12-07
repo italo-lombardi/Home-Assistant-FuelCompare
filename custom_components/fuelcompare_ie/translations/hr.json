@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Provjera TLS certifikata za pumps.ie onemogućena",
       "description": "Davatelj pumps.ie za **{entry_title}** ima onemogućenu provjeru TLS certifikata jer certifikat stranice je istekao. Podaci su i dalje šifrirani u prijenosu, ali identitet poslužitelja nije provjeren."
+    },
+    "provider_stale": {
+      "description": "Izvor podataka **{provider}** za **{entry_title}** nije uspio u nekoliko uzastopnih ažuriranja, pa su njegove cijene možda zastarjele. To je često privremeni ispad na strani izvora. Ako se nastavi, otvorite GitHub prijavu za ovu integraciju i priložite svoju dijagnostiku (izbornik s tri točke kod unosa → Preuzmi dijagnostiku) kako bi se problem mogao ispraviti. Ova se obavijest automatski uklanja pri sljedećem uspješnom ažuriranju.",
+      "title": "{provider} nije nedavno ažuriran"
+    },
+    "setup_failed": {
+      "description": "Izvor podataka **{provider}** za **{entry_title}** nije se uspio učitati nekoliko puta zaredom, pa ova postaja uopće nema podataka. To je često privremeni ispad na strani izvora pri pokretanju i automatski se uklanja nakon što se učita. Ako se nastavi, otvorite GitHub prijavu za ovu integraciju i priložite pogrešku iz Postavke → Sustav → Zapisnici (potražite Fuel Compare) kako bi se problem mogao ispraviti.",
+      "title": "{provider} nije moguće postaviti"
     }
   },
   "entity": {
@@ -243,6 +251,18 @@
           "show_on_map": "Prikaži postaju na karti"
         }
       }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "description": "Praćena cijena goriva promijenila se između dvaju ažuriranja.",
+      "fields": {
+        "config_entry_id": {
+          "description": "Ogranicite ovaj okidač na jednu konfiguriranu postaju. Ostavite prazno da se aktivira za bilo koju postaju.",
+          "name": "Postaja"
+        }
+      },
+      "name": "Cijena goriva promijenjena"
     }
   }
 }

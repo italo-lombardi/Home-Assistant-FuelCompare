@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-certifikatverifiering inaktiverad",
       "description": "Leverantören pumps.ie för **{entry_title}** har TLS-certifikatverifiering inaktiverad eftersom webbplatsens certifikat har gått ut. Data är fortfarande krypterad under överföring, men serverns identitet verifieras inte."
+    },
+    "provider_stale": {
+      "title": "{provider} har inte uppdaterats nyligen",
+      "description": "Datakällan **{provider}** för **{entry_title}** har misslyckats med flera uppdateringar i rad, så priserna kan vara inaktuella. Detta beror ofta på ett tillfälligt avbrott hos källan. Om problemet kvarstår, öppna gärna ett GitHub-ärende för denna integration och bifoga din diagnostik (postens trepricksmeny → Ladda ner diagnostik) så att det kan åtgärdas. Avisen försvinner automatiskt vid nästa lyckade uppdatering."
+    },
+    "setup_failed": {
+      "title": "{provider} kunde inte konfigureras",
+      "description": "Datakällan **{provider}** för **{entry_title}** har misslyckats med att läsas in flera gånger i rad, så den här stationen har ingen data alls. Detta beror ofta på ett tillfälligt avbrott hos källan vid start och försvinner automatiskt när den läses in. Om problemet kvarstår, öppna gärna ett GitHub-ärende för denna integration och inkludera felet från Inställningar → System → Loggar (sök efter Fuel Compare) så att det kan åtgärdas."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API-nyckel",
           "radius_km": "Sökradie (km)",
           "show_on_map": "Visa station på karta"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Bränslepris ändrat",
+      "description": "Ett bevakat bränslepris ändrades mellan två uppdateringar.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Station",
+          "description": "Begränsa denna utlösare till en enda konfigurerad station. Lämna tomt för att utlösas för valfri station."
         }
       }
     }

@@ -421,3 +421,17 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             hass.data[DOMAIN].pop(_CARD_INSTALLED_KEY, None)
 
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Clean up when a config entry is removed.
+
+    HA's async_unload_entry is NOT dispatched for an entry that never reached
+    LOADED (e.g. one stuck in SETUP_RETRY — broken from boot): the core cancels
+    the retry and returns early. So a user who removes such a station would
+    leave its setup_failed repair orphaned (pointing at a station that no longer
+    exists) until the next restart. async_remove_entry runs on removal
+    regardless of load state, so clear the setup-failure streak + repair here.
+    """
+    if DOMAIN in hass.data:
+        _clear_setup_failure(hass, entry)

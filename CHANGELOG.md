@@ -77,6 +77,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   substituted for a default.
 
 ### Changed
+- **New repairs/trigger strings translated into all 40 non-English locales.**
+  The `provider_stale` and `setup_failed` repairs issues and the
+  `price_changed` automation trigger are now localized (title, description, and
+  trigger fields) in every supported language, native-speaker validated.
 - **Enabled the Servo Saver VIC (Australia) provider for testing.** `au_vic`
   was shipped disabled (untested, no live credentials); it is now selectable in
   the config flow. Added DEBUG-level diagnostics (dataset size, station-index
@@ -88,6 +92,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Victoria API key are welcome — enable the provider and report results.
 
 ### Fixed
+- **Diagnostics no longer mislabels metadata as fuels.** The downloadable
+  diagnostics `fuels_with_value` map now lists only real fuel-price keys, not
+  station metadata (name, brand, address, coordinates, timestamp) that happened
+  to be in the provider's capabilities — so a bug report shows a clean
+  which-fuels-have-prices picture.
 - **Broken-from-boot entries now surface a repair.** A station whose data
   source fails during setup (unreachable upstream, unknown provider key) gets a
   fresh coordinator on every retry, so the stale nudge — which counts

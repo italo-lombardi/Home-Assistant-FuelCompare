@@ -92,6 +92,8 @@ async def test_coordinator_snapshot_reports_health_and_fuel_shape() -> None:
     # unleaded has a value, diesel is None → shape reflects that
     assert c["fuels_with_value"]["unleaded"] is True
     assert c["fuels_with_value"]["diesel"] is False
+    # Non-fuel capability keys (e.g. "name") are NOT reported as fuels.
+    assert "name" not in c["fuels_with_value"]
 
 
 async def test_coordinator_snapshot_surfaces_last_exception() -> None:

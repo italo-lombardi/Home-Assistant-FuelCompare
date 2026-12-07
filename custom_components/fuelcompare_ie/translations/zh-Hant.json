@@ -97,6 +97,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS 憑證驗證已停用",
       "description": "**{entry_title}** 的 pumps.ie 供應商已停用 TLS 憑證驗證，原因是該網站的憑證已過期。資料在傳輸過程中仍經過加密，但無法驗證伺服器身份。"
+    },
+    "provider_stale": {
+      "title": "{provider} 近期未更新",
+      "description": "**{entry_title}** 的 **{provider}** 資料來源已連續多次更新失敗，因此價格可能已過時。這通常是上游服務暫時中斷所致。若情況持續，請為此整合在 GitHub 上建立 issue，並附上您的診斷資訊（在該項目的三點選單 → 下載診斷資訊）以便修正。下次更新成功後，此提示將自動清除。"
+    },
+    "setup_failed": {
+      "title": "無法設定 {provider}",
+      "description": "**{entry_title}** 的 **{provider}** 資料來源已連續多次載入失敗，因此此加油站完全沒有資料。這通常是啟動時上游服務暫時中斷所致，一旦載入成功便會自動清除。若情況持續，請為此整合在 GitHub 上建立 issue，並附上「設定 → 系統 → 日誌」中的錯誤訊息（搜尋 Fuel Compare）以便修正。"
     }
   },
   "entity": {
@@ -242,6 +250,18 @@
     "device_tracker": {
       "station_tracker": {
         "name": "位置"
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "燃油價格變動",
+      "description": "受追蹤的燃油價格在兩次更新之間發生變動。",
+      "fields": {
+        "config_entry_id": {
+          "name": "加油站",
+          "description": "將此觸發器限定於單一已設定的加油站。留空則任何加油站都會觸發。"
+        }
       }
     }
   }

@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Preverjanje TLS certifikata pumps.ie onemogočeno",
       "description": "Ponudnik pumps.ie za **{entry_title}** ima onemogočeno preverjanje TLS certifikata, ker je certifikat spletnega mesta potekel. Podatki so med prenosom še vedno šifrirani, vendar identiteta strežnika ni preverjena."
+    },
+    "provider_stale": {
+      "title": "{provider} že nekaj časa ne posodablja podatkov",
+      "description": "Vir podatkov **{provider}** za **{entry_title}** je zapored večkrat spodletel pri posodobitvi, zato so njegove cene morda zastarele. Pogosto gre za začasno motnjo na strani vira. Če težava ne izgine, odprite prijavo napake (GitHub issue) za to integracijo in priložite diagnostiko (meni s tremi pikami pri vnosu → Prenesi diagnostiko), da jo je mogoče odpraviti. Opozorilo samodejno izgine ob naslednji uspešni posodobitvi."
+    },
+    "setup_failed": {
+      "title": "Vira {provider} ni bilo mogoče nastaviti",
+      "description": "Vir podatkov **{provider}** za **{entry_title}** se zapored večkrat ni naložil, zato ta postaja sploh nima podatkov. Pogosto gre za začasno motnjo na strani vira ob zagonu, ki samodejno izgine, ko se vir naloži. Če težava ne izgine, odprite prijavo napake (GitHub issue) za to integracijo in priložite napako iz Nastavitve → Sistem → Dnevniki (poiščite Fuel Compare), da jo je mogoče odpraviti."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API ključ",
           "radius_km": "Iskalni polmer (km)",
           "show_on_map": "Prikaži postajo na zemljevidu"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Sprememba cene goriva",
+      "description": "Spremljana cena goriva se je med dvema posodobitvama spremenila.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Postaja",
+          "description": "Omejite ta sprožilec na eno samo nastavljeno postajo. Pustite prazno, da se sproži za katero koli postajo."
         }
       }
     }

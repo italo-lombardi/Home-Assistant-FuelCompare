@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS tanúsítvány-ellenőrzés letiltva",
       "description": "A **{entry_title}** pumps.ie szolgáltatójánál a TLS tanúsítvány-ellenőrzés le van tiltva, mert a webhely tanúsítványa lejárt. Az adatok továbbra is titkosítva kerülnek átvitelre, azonban a szerver személyazonossága nincs ellenőrizve."
+    },
+    "provider_stale": {
+      "title": "A(z) {provider} nem frissült mostanában",
+      "description": "A(z) **{entry_title}** állomáshoz tartozó **{provider}** adatforrás több egymást követő frissítést sem tudott végrehajtani, ezért az árak elavultak lehetnek. Ez gyakran átmeneti forrásoldali kimaradás. Ha a probléma továbbra is fennáll, nyisson egy GitHub-hibajegyet ehhez az integrációhoz, és csatolja a diagnosztikát (a bejegyzés három pontból álló menüje → Diagnosztika letöltése), hogy javítható legyen. A figyelmeztetés a következő sikeres frissítéskor automatikusan megszűnik."
+    },
+    "setup_failed": {
+      "title": "A(z) {provider} beállítása nem sikerült",
+      "description": "A(z) **{entry_title}** állomáshoz tartozó **{provider}** adatforrás több egymást követő alkalommal sem töltődött be, ezért ennek az állomásnak egyáltalán nincsenek adatai. Ez gyakran átmeneti forrásoldali kimaradás indításkor, és a betöltés után automatikusan megszűnik. Ha a probléma továbbra is fennáll, nyisson egy GitHub-hibajegyet ehhez az integrációhoz, és adja meg a hibát a Beállítások → Rendszer → Naplók menüből (keressen rá a Fuel Compare kifejezésre), hogy javítható legyen."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API-kulcs",
           "radius_km": "Keresési sugár (km)",
           "show_on_map": "Állomás megjelenítése a térképen"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Üzemanyagár megváltozott",
+      "description": "Egy követett üzemanyagár megváltozott két frissítés között.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Állomás",
+          "description": "Korlátozza ezt az eseményindítót egyetlen beállított állomásra. Hagyja üresen, hogy bármely állomásnál aktiválódjon."
         }
       }
     }

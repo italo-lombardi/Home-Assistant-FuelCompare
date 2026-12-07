@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Weryfikacja certyfikatu TLS pumps.ie wyłączona",
       "description": "Dostawca pumps.ie dla **{entry_title}** ma wyłączoną weryfikację certyfikatu TLS, ponieważ certyfikat strony wygasł. Dane są nadal szyfrowane podczas transmisji, ale tożsamość serwera nie jest weryfikowana."
+    },
+    "provider_stale": {
+      "title": "Źródło {provider} nie aktualizowało się od dłuższego czasu",
+      "description": "Źródło danych **{provider}** dla stacji **{entry_title}** nie wykonało kilku kolejnych aktualizacji, więc jego ceny mogą być nieaktualne. Zwykle jest to tymczasowa awaria po stronie dostawcy. Jeśli problem będzie się powtarzał, zgłoś go w serwisie GitHub dla tej integracji i dołącz diagnostykę (menu z trzema kropkami przy wpisie → Pobierz diagnostykę), aby można było go naprawić. To powiadomienie zniknie automatycznie po następnej udanej aktualizacji."
+    },
+    "setup_failed": {
+      "title": "Nie udało się skonfigurować źródła {provider}",
+      "description": "Źródło danych **{provider}** dla stacji **{entry_title}** kilka razy z rzędu nie zostało wczytane, więc ta stacja nie ma żadnych danych. Zwykle jest to tymczasowa awaria po stronie dostawcy podczas uruchamiania i ustępuje automatycznie po jej wczytaniu. Jeśli problem będzie się powtarzał, zgłoś go w serwisie GitHub dla tej integracji i dołącz błąd z Ustawienia → System → Dzienniki (wyszukaj „Fuel Compare”), aby można było go naprawić."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Klucz API",
           "radius_km": "Promień wyszukiwania (km)",
           "show_on_map": "Pokaż stację na mapie"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Zmiana ceny paliwa",
+      "description": "Śledzona cena paliwa zmieniła się między dwiema aktualizacjami.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stacja",
+          "description": "Ogranicz ten wyzwalacz do jednej skonfigurowanej stacji. Pozostaw puste, aby reagował na dowolną stację."
         }
       }
     }

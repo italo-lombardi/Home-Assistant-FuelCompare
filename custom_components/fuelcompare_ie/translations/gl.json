@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Verificación do certificado TLS de pumps.ie desactivada",
       "description": "O provedor pumps.ie para **{entry_title}** ten a verificación do certificado TLS desactivada porque o certificado do sitio caducou. Os datos seguen cifrados en tránsito, pero non se verifica a identidade do servidor."
+    },
+    "provider_stale": {
+      "title": "{provider} non se actualizou recentemente",
+      "description": "A fonte de datos **{provider}** para **{entry_title}** fallou en varias actualizacións consecutivas, polo que os seus prezos poden estar desactualizados. Isto adoita ser unha interrupción temporal no servizo de orixe. Se persiste, abra unha incidencia en GitHub para esta integración e achegue os seus diagnósticos (no menú de tres puntos da entrada → Descargar diagnósticos) para que se poida corrixir. O aviso elimínase automaticamente na seguinte actualización exitosa."
+    },
+    "setup_failed": {
+      "title": "Non se puido configurar {provider}",
+      "description": "A fonte de datos **{provider}** para **{entry_title}** fallou ao cargar varias veces seguidas, polo que esta estación non ten ningún dato. Isto adoita ser unha interrupción temporal no servizo de orixe durante o arranque e elimínase automaticamente unha vez que cargue. Se persiste, abra unha incidencia en GitHub para esta integración e inclúa o erro de Configuración → Sistema → Rexistros (busque Fuel Compare) para que se poida corrixir."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Clave API",
           "radius_km": "Radio de busca (km)",
           "show_on_map": "Mostrar a estación no mapa"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "O prezo do combustible cambiou",
+      "description": "Un prezo de combustible monitorizado cambiou entre dúas actualizacións.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Estación",
+          "description": "Limita este disparador a unha única estación configurada. Déixeo en branco para que se active con calquera estación."
         }
       }
     }

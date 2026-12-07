@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-Zertifikatsüberprüfung deaktiviert",
       "description": "Der pumps.ie-Anbieter für **{entry_title}** hat die TLS-Zertifikatsüberprüfung deaktiviert, da das Zertifikat der Website abgelaufen ist. Die Daten werden weiterhin verschlüsselt übertragen, die Serveridentität wird jedoch nicht überprüft."
+    },
+    "provider_stale": {
+      "title": "{provider} wurde kürzlich nicht aktualisiert",
+      "description": "Die Datenquelle **{provider}** für **{entry_title}** ist bei mehreren aufeinanderfolgenden Aktualisierungen fehlgeschlagen, daher sind die Preise möglicherweise veraltet. Häufig handelt es sich um eine vorübergehende Störung bei der Datenquelle. Falls das Problem weiterhin besteht, öffnen Sie bitte ein GitHub-Issue für diese Integration und hängen Sie Ihre Diagnosedaten an (Drei-Punkte-Menü des Eintrags → Diagnose herunterladen), damit es behoben werden kann. Der Hinweis verschwindet automatisch bei der nächsten erfolgreichen Aktualisierung."
+    },
+    "setup_failed": {
+      "title": "{provider} konnte nicht eingerichtet werden",
+      "description": "Die Datenquelle **{provider}** für **{entry_title}** konnte mehrmals hintereinander nicht geladen werden, daher liegen für diese Tankstelle überhaupt keine Daten vor. Häufig handelt es sich um eine vorübergehende Störung bei der Datenquelle während des Starts, die sich nach dem erfolgreichen Laden automatisch behebt. Falls das Problem weiterhin besteht, öffnen Sie bitte ein GitHub-Issue für diese Integration und fügen Sie die Fehlermeldung aus Einstellungen → System → Protokolle (suchen Sie nach Fuel Compare) bei, damit es behoben werden kann."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API-Schlüssel",
           "radius_km": "Suchradius (km)",
           "show_on_map": "Station auf der Karte anzeigen"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Kraftstoffpreis geändert",
+      "description": "Ein überwachter Kraftstoffpreis hat sich zwischen zwei Aktualisierungen geändert.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Tankstelle",
+          "description": "Beschränkt diesen Auslöser auf eine einzelne konfigurierte Tankstelle. Leer lassen, um bei jeder Tankstelle auszulösen."
         }
       }
     }

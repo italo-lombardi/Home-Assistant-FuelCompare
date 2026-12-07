@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS sertifikato patikrinimas išjungtas",
       "description": "pumps.ie teikėjas, skirtas **{entry_title}**, turi išjungtą TLS sertifikato patikrinimą, nes svetainės sertifikatas pasibaigė. Duomenys perduodami užšifruoti, tačiau serverio tapatybė nėra tikrinama."
+    },
+    "provider_stale": {
+      "title": "{provider} seniai neatsinaujino",
+      "description": "**{provider}** duomenų šaltiniui, skirtam **{entry_title}**, nepavyko kelis kartus iš eilės atsinaujinti, todėl jo kainos gali būti pasenusios. Dažnai tai yra laikinas šaltinio sutrikimas. Jei problema išlieka, prašome sukurti pranešimą apie problemą šiai integracijai ir pridėti savo diagnostiką (įrašo trijų taškų meniu → Atsisiųsti diagnostiką), kad ją būtų galima pataisyti. Priminimas automatiškai pašalinamas po kito sėkmingo atsinaujinimo."
+    },
+    "setup_failed": {
+      "title": "{provider} nebuvo įkeltas",
+      "description": "**{provider}** duomenų šaltinis, skirtas **{entry_title}**, kelis kartus iš eilės nebuvo įkeltas, todėl ši stotis visiškai neturi duomenų. Dažnai tai yra laikinas šaltinio sutrikimas paleidimo metu, kuris automatiškai pranyksta, kai šaltinis įsikelia. Jei problema išlieka, prašome sukurti pranešimą apie problemą šiai integracijai ir įtraukti klaidą iš Nustatymai → Sistema → Žurnalai (ieškokite Fuel Compare), kad ją būtų galima pataisyti."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API raktas",
           "radius_km": "Paieškos spindulys (km)",
           "show_on_map": "Rodyti stotį žemėlapyje"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Degalų kaina pasikeitė",
+      "description": "Stebima degalų kaina pasikeitė tarp dviejų atnaujinimų.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stotis",
+          "description": "Apribokite šį paleidiklį viena sukonfigūruota stotimi. Palikite tuščią, kad suveiktų bet kuriai stočiai."
         }
       }
     }

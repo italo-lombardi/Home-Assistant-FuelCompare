@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Verificació del certificat TLS de pumps.ie desactivada",
       "description": "El proveïdor pumps.ie per a **{entry_title}** té la verificació del certificat TLS desactivada perquè el certificat del lloc ha caducat. Les dades continuen xifrades durant el trànsit, però la identitat del servidor no es verifica."
+    },
+    "provider_stale": {
+      "title": "{provider} no s'ha actualitzat recentment",
+      "description": "La font de dades **{provider}** per a **{entry_title}** ha fallat diverses actualitzacions consecutives, de manera que els seus preus poden estar obsolets. Sovint es tracta d'una interrupció temporal del servei d'origen. Si persisteix, obriu una incidència a GitHub per a aquesta integració i adjunteu-hi els diagnòstics (menú de tres punts de l'entrada → Baixa els diagnòstics) perquè es pugui corregir. L'avís desapareix automàticament en la propera actualització correcta."
+    },
+    "setup_failed": {
+      "title": "No s'ha pogut configurar {provider}",
+      "description": "La font de dades **{provider}** per a **{entry_title}** no s'ha pogut carregar diverses vegades seguides, de manera que aquesta estació no té cap dada. Sovint es tracta d'una interrupció temporal del servei d'origen durant l'arrencada i es resol automàticament un cop es carrega. Si persisteix, obriu una incidència a GitHub per a aquesta integració i incloeu-hi l'error de Configuració → Sistema → Registres (cerqueu Fuel Compare) perquè es pugui corregir."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "Clau d'API",
           "radius_km": "Radi de cerca (km)",
           "show_on_map": "Mostra l'estació al mapa"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "El preu del combustible ha canviat",
+      "description": "Un preu de combustible supervisat ha canviat entre dues actualitzacions.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Estació",
+          "description": "Limita aquest activador a una única estació configurada. Deixeu-ho en blanc perquè s'activi per a qualsevol estació."
         }
       }
     }

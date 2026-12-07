@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "Ověření TLS certifikátu pumps.ie je zakázáno",
       "description": "Poskytovatel pumps.ie pro **{entry_title}** má zakázáno ověřování TLS certifikátu, protože certifikát webu vypršel. Data jsou při přenosu stále šifrována, ale identita serveru není ověřena."
+    },
+    "provider_stale": {
+      "title": "{provider} nebyl v poslední době aktualizován",
+      "description": "Zdroj dat **{provider}** pro **{entry_title}** selhal při několika po sobě jdoucích aktualizacích, takže jeho ceny mohou být zastaralé. Často jde o dočasný výpadek na straně zdroje. Pokud problém přetrvává, založte prosím na GitHubu issue pro tuto integraci a přiložte své diagnostické údaje (nabídka se třemi tečkami u záznamu → Stáhnout diagnostiku), aby bylo možné problém opravit. Upozornění zmizí automaticky po první úspěšné aktualizaci."
+    },
+    "setup_failed": {
+      "title": "{provider} se nepodařilo nastavit",
+      "description": "Zdroj dat **{provider}** pro **{entry_title}** se několikrát za sebou nepodařilo načíst, takže tato stanice nemá vůbec žádná data. Často jde o dočasný výpadek na straně zdroje při spouštění, který po úspěšném načtení sám zmizí. Pokud problém přetrvává, založte prosím na GitHubu issue pro tuto integraci a přiložte chybu z Nastavení → Systém → Protokoly (hledejte Fuel Compare), aby bylo možné problém opravit."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API klíč",
           "radius_km": "Poloměr hledání (km)",
           "show_on_map": "Zobrazit stanici na mapě"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Cena paliva se změnila",
+      "description": "Sledovaná cena paliva se mezi dvěma aktualizacemi změnila.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stanice",
+          "description": "Omezit tento spouštěč na jednu nakonfigurovanou stanici. Ponechte prázdné, aby se spustil pro libovolnou stanici."
         }
       }
     }

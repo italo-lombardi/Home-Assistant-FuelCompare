@@ -85,6 +85,14 @@
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS sertifikāta verifikācija atspējota",
       "description": "pumps.ie pakalpojumu sniedzējs **{entry_title}** ierakstam ir atspējota TLS sertifikāta verifikācija, jo vietnes sertifikāts ir beidzis derēt. Dati tranzītā joprojām ir šifrēti, taču servera identitāte netiek pārbaudīta."
+    },
+    "provider_stale": {
+      "title": "{provider} nav nesen atjaunināts",
+      "description": "Datu avots **{provider}** ierakstam **{entry_title}** vairākas reizes pēc kārtas nav spējis atjaunināties, tāpēc tā cenas var būt novecojušas. Tas bieži ir īslaicīgs avota pārtraukums. Ja problēma saglabājas, lūdzu, atveriet GitHub problēmu šai integrācijai un pievienojiet savu diagnostiku (ieraksta trīs punktu izvēlne → Lejupielādēt diagnostiku), lai to varētu novērst. Šis paziņojums automātiski pazūd pēc nākamās veiksmīgās atjaunināšanas."
+    },
+    "setup_failed": {
+      "title": "Neizdevās iestatīt {provider}",
+      "description": "Datu avots **{provider}** ierakstam **{entry_title}** vairākas reizes pēc kārtas nav spējis ielādēties, tāpēc šai stacijai nav nekādu datu. Tas bieži ir īslaicīgs avota pārtraukums palaišanas laikā un automātiski izzūd, tiklīdz tas ielādējas. Ja problēma saglabājas, lūdzu, atveriet GitHub problēmu šai integrācijai un iekļaujiet kļūdu no Iestatījumi → Sistēma → Žurnāli (meklējiet Fuel Compare), lai to varētu novērst."
     }
   },
   "entity": {
@@ -241,6 +249,18 @@
           "api_key": "API atslēga",
           "radius_km": "Meklēšanas rādiuss (km)",
           "show_on_map": "Rādīt staciju kartē"
+        }
+      }
+    }
+  },
+  "triggers": {
+    "price_changed": {
+      "name": "Degvielas cena mainījās",
+      "description": "Izsekotā degvielas cena mainījās starp diviem atjauninājumiem.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Stacija",
+          "description": "Ierobežot šo aktivizētāju līdz vienai konfigurētai stacijai. Atstājiet tukšu, lai tas tiktu aktivizēts jebkurai stacijai."
         }
       }
     }
