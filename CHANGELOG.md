@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Iceland (`is_fuel`) showed loyalty-card discounts as "Premium" grades** — the feed has no premium fuel; those sensors are removed (existing Premium sensors for Gasvaktin go unavailable).
 - **Slovenia (`si_goriva`) showed €0.001/L at some stations** — the upstream "no price" placeholder now reads as no price.
 - **Netherlands (`nl_anwb`) "last updated" read "in EUR"** — now shows the bulletin date.
+- **Croatia (`hr_mzoe`) showed stale kuna-scale prices (e.g. €10.49/L) at ~30 stations** — values above €3/L are now treated as no price.
+- **Croatia (`hr_mzoe`) county was always empty and the county picker listed every station** — county now resolved from the station's settlement.
 
 ### Internal
 - Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`, `lu_carbu`, `fi_tankille`) now skip while disabled instead of failing, and resume if re-enabled.

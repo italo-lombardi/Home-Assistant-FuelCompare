@@ -29,7 +29,7 @@ _RAW: dict[str, Any] = {
             "lat": 16.15,
             "long": 45.79,
             "obveznik_id": 1,
-            "zupanija_id": 1,
+            "mjesto": "ZAGREB",
             "cjenici": [
                 {"gorivo_id": 10, "cijena": "1.540"},
                 {"gorivo_id": 20, "cijena": "1.720"},
@@ -42,12 +42,19 @@ _RAW: dict[str, Any] = {
             "lat": None,
             "long": None,
             "obveznik_id": 2,
-            "zupanija_id": 1,
+            "mjesto": "Zagreb",
             "cjenici": [],
         },
     ],
     "obvezniks": [{"id": 1, "naziv": "INA"}, {"id": 2, "naziv": "Petrol"}],
-    "zupanijas": [{"id": 1, "naziv": "Grad Zagreb"}],
+    # Live shape: stations carry only a place name ("mjesto"); the county is
+    # reached via naseljes -> opcina_grads -> zupanijas.
+    "zupanijas": [
+        {"id": 1, "naziv": "Grad Zagreb"},
+        {"id": 2, "naziv": "Splitsko-dalmatinska"},
+    ],
+    "opcina_grads": [{"id": 100, "zupanija_id": 1}, {"id": 200, "zupanija_id": 2}],
+    "naseljes": [{"id": 1000, "opcina_grad_id": 100, "ime": "Zagreb"}],
     "vrsta_gorivas": [{"id": 5, "tip_goriva_id": 1}, {"id": 6, "tip_goriva_id": 2}],
     "gorivos": [{"id": 10, "vrsta_goriva_id": 5}, {"id": 20, "vrsta_goriva_id": 6}],
 }
@@ -172,7 +179,7 @@ async def test_async_list_stations_filters_by_county() -> None:
 async def test_async_list_stations_county_no_match_returns_empty() -> None:
     provider = _make_provider()
     session = _make_session()
-    results = await provider.async_list_stations(session, county="split")
+    results = await provider.async_list_stations(session, county="splitsko-dalmatinska")
     assert results == []
 
 
@@ -420,3 +427,84 @@ async def test_fetch_raw_bad_gzip_raises_provider_error() -> None:
     provider = _make_provider()
     with pytest.raises(ProviderError, match="decompress"):
         await provider._fetch_raw(session)
+
+
+# ---------------------------------------------------------------------------
+# Kuna-scale ceiling and county resolution (live feed shape)
+# ---------------------------------------------------------------------------
+
+
+def test_extract_prices_drops_kuna_scale_and_garbage_values() -> None:
+    """Stale kuna-scale values (e.g. 10.49) and garbage (536) are not prices."""
+    vrsta_tip = {5: 1}
+    gorivo_vrsta = {10: 5}
+    for raw_value in ("10.49", "536", "3.01"):
+        station = {"cjenici": [{"gorivo_id": 10, "cijena": raw_value}]}
+        assert _extract_prices(station, vrsta_tip, gorivo_vrsta) == {}
+    station = {"cjenici": [{"gorivo_id": 10, "cijena": "3.0"}]}
+    assert _extract_prices(station, vrsta_tip, gorivo_vrsta) == {"unleaded": 3.0}
+
+
+def test_extract_prices_kuna_value_does_not_beat_real_price() -> None:
+    """A kuna-scale row must not survive next to a real EUR price."""
+    vrsta_tip = {5: 1}
+    gorivo_vrsta = {10: 5, 11: 5}
+    station = {
+        "cjenici": [
+            {"gorivo_id": 10, "cijena": "1.52"},
+            {"gorivo_id": 11, "cijena": "11.37"},
+        ]
+    }
+    assert _extract_prices(station, vrsta_tip, gorivo_vrsta) == {"unleaded": 1.52}
+
+
+def test_parse_station_resolves_county_via_settlement_chain() -> None:
+    result = _parse_station(_RAW["postajas"][0], _RAW)
+    assert result["county"] == "Grad Zagreb"
+
+
+def test_parse_station_ambiguous_place_name_has_no_county() -> None:
+    raw = {
+        **_RAW,
+        "naseljes": [
+            {"id": 1, "opcina_grad_id": 100, "ime": "Zagreb"},
+            {"id": 2, "opcina_grad_id": 200, "ime": "Zagreb"},  # other county
+        ],
+    }
+    assert _parse_station(_RAW["postajas"][0], raw)["county"] is None
+
+
+def test_parse_station_unknown_place_or_bad_chain_has_no_county() -> None:
+    raw = {
+        **_RAW,
+        "naseljes": [
+            {"id": 1, "opcina_grad_id": 999, "ime": "Zagreb"},  # no municipality
+            {"id": 2, "opcina_grad_id": 100, "ime": ""},  # no name
+        ],
+    }
+    assert _parse_station(_RAW["postajas"][0], raw)["county"] is None
+    station = {**_RAW["postajas"][0], "mjesto": None}
+    assert _parse_station(station, _RAW)["county"] is None
+
+
+@pytest.mark.asyncio
+async def test_async_list_stations_county_filter_uses_resolved_county() -> None:
+    """A Split filter excludes Zagreb stations; an unresolved station is kept."""
+    raw = {
+        **_RAW,
+        "postajas": [
+            *_RAW["postajas"],
+            {
+                "id": 7,
+                "naziv": "Nowhere",
+                "obveznik_id": 1,
+                "mjesto": "X",
+                "cjenici": [],
+            },
+        ],
+    }
+    provider = _make_provider()
+    results = await provider.async_list_stations(
+        _make_session(raw), county="splitsko-dalmatinska"
+    )
+    assert [sid for sid, _ in results] == ["7"]
