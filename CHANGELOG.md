@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-12-07
 
 ### Added
+- **New provider: CRE (Mexico).** `mx_cre` adds Mexican per-station fuel prices
+  (regular → unleaded, premium → premium unleaded, diesel) from the official
+  Comisión Reguladora de Energía open-data feeds — keyless, ~13 000 stations
+  with coordinates, location-search with distance ranking.
 - **New provider: Opinet (South Korea).** `kr_opinet` adds South Korean
   national-average fuel prices from Opinet, the official Korea National Oil
   Corporation price portal (gasoline → unleaded, premium gasoline → premium
