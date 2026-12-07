@@ -1208,3 +1208,32 @@ async def test_async_fetch_station_without_link_skips_detail() -> None:
     data = await provider.async_fetch(session, "777")
     assert data["unleaded"] is None  # no detail page → no prices
     assert session.get.call_count == 1  # list only, detail skipped
+
+
+async def test_async_fetch_rejects_foreign_detail_link_ssrf() -> None:
+    """An absolute/foreign link in the untrusted feed is NOT fetched (SSRF
+    guard): no detail GET to the foreign host, prices stay None, metadata ok."""
+    evil = {
+        **_BASE_STATION,
+        "id": 666,
+        "link": "http://169.254.169.254/latest/meta-data",
+    }
+    list_resp = _make_mock_response(200, json_data=[evil])
+    # Provide a detail response too; the guard must prevent it ever being used.
+    session = _make_session(list_resp, _make_detail_response())
+    provider = _make_provider(station_id="666")
+    data = await provider.async_fetch(session, "666")
+    assert data["unleaded"] is None  # refused → no prices
+    assert data["brand"] == "St1"  # metadata still loads
+    assert session.get.call_count == 1  # only /karta/data; foreign host never hit
+
+
+async def test_async_fetch_rejects_other_host_absolute_link() -> None:
+    """A plausible-looking but wrong-host absolute link is also refused."""
+    evil = {**_BASE_STATION, "id": 665, "link": "https://evil.example/station/x"}
+    list_resp = _make_mock_response(200, json_data=[evil])
+    session = _make_session(list_resp, _make_detail_response())
+    provider = _make_provider(station_id="665")
+    data = await provider.async_fetch(session, "665")
+    assert data["unleaded"] is None
+    assert session.get.call_count == 1

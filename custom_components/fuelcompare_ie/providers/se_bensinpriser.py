@@ -94,6 +94,7 @@ from __future__ import annotations
 import logging
 import re
 from typing import Any, ClassVar
+from urllib.parse import urlparse
 
 from aiohttp import ClientSession, ClientTimeout
 
@@ -105,6 +106,10 @@ _LOGGER = logging.getLogger(__name__)
 
 _DATA_URL = "https://bensinpriser.nu/karta/data"
 _STATION_BASE_URL = "https://bensinpriser.nu"
+# The only host we will fetch a detail page from. ``link`` comes from the
+# third-party crowd-sourced feed, so an absolute/foreign URL there must not be
+# fetched verbatim (SSRF) — same guard precedent as mt_fuel / me_fuel.
+_EXPECTED_HOST = "bensinpriser.nu"
 
 _HEADERS: dict[str, str] = {
     "User-Agent": UA_HEADER,
@@ -197,7 +202,8 @@ def _parse_price(raw: Any) -> float | None:
     Prices are already in SEK/litre — no cents conversion applied.
 
     Args:
-        raw: Raw price value from the API (float, int, None, or string).
+        raw: Raw price value (float, int, None, or a string such as a
+            comma-normalised figure scraped from the detail page).
 
     Returns:
         Rounded float price in SEK/litre, or None if invalid/unavailable.
@@ -389,8 +395,20 @@ class SEBensinpriserProvider(BaseProvider):
         Best-effort: any network/parse failure logs and returns {} so the
         station still loads with metadata (prices stay None) rather than
         failing the whole update.
+
+        ``link`` originates from the untrusted /karta/data feed, so the
+        resolved URL is pinned to the bensinpriser.nu host before any request —
+        an absolute/foreign link is refused (SSRF guard), not fetched.
         """
         url = link if link.startswith("http") else f"{_STATION_BASE_URL}{link}"
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or parsed.netloc != _EXPECTED_HOST:
+            _LOGGER.warning(
+                "Bensinpriser.nu: refusing detail fetch to unexpected host %r "
+                "(SSRF guard); station loads without prices",
+                parsed.netloc,
+            )
+            return {}
         try:
             async with session.get(
                 url, headers=_HTML_HEADERS, timeout=_TIMEOUT
