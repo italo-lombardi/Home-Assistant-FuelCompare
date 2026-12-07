@@ -23,6 +23,7 @@ from __future__ import annotations
 import pytest
 
 from custom_components.fuelcompare_ie.providers.ad_govern import AdGovernProvider
+from custom_components.fuelcompare_ie.providers.al_fuel import AlFuelProvider
 from custom_components.fuelcompare_ie.providers.at_econtrol import AtEcontrolProvider
 from custom_components.fuelcompare_ie.providers.au_fuelwatch import AuFuelwatchProvider
 from custom_components.fuelcompare_ie.providers.au_nsw import AuNswProvider
@@ -34,11 +35,15 @@ from custom_components.fuelcompare_ie.providers.be_carbu import BeCarbuProvider
 from custom_components.fuelcompare_ie.providers.be_mazout import BeMazoutProvider
 from custom_components.fuelcompare_ie.providers.ca_qc import CaQcProvider
 from custom_components.fuelcompare_ie.providers.ch_tcs import ChTcsProvider
+from custom_components.fuelcompare_ie.providers.cz_ccs import CzCcsProvider
 from custom_components.fuelcompare_ie.providers.cz_mbenzin import CzMbenzinProvider
 from custom_components.fuelcompare_ie.providers.de_tankerkoenig import (
     DeTankerkoenigProvider,
 )
 from custom_components.fuelcompare_ie.providers.es_minetur import EsMineturProvider
+from custom_components.fuelcompare_ie.providers.eu_oil_bulletin import (
+    EuOilBulletinProvider,
+)
 from custom_components.fuelcompare_ie.providers.fi_tankille import FiTankilleProvider
 from custom_components.fuelcompare_ie.providers.fr_carburants import (
     FrCarburantsProvider,
@@ -47,19 +52,30 @@ from custom_components.fuelcompare_ie.providers.gb_fuelfinder import (
     GbFuelfinderProvider,
 )
 from custom_components.fuelcompare_ie.providers.gr_fuelgov import GrFuelgovProvider
+from custom_components.fuelcompare_ie.providers.hr_mzoe import HRMzoeProvider
+from custom_components.fuelcompare_ie.providers.ie_fuelfinder import (
+    IEFuelFinderProvider,
+)
 from custom_components.fuelcompare_ie.providers.is_fuel import IsFuelProvider
 from custom_components.fuelcompare_ie.providers.it_mase import ItMaseProvider
 from custom_components.fuelcompare_ie.providers.kr_opinet import KrOpinetProvider
 from custom_components.fuelcompare_ie.providers.lt_saurida import LtSauridaProvider
 from custom_components.fuelcompare_ie.providers.lu_carbu import LuCarbuProvider
 from custom_components.fuelcompare_ie.providers.lu_petrol import LuPetrolProvider
+from custom_components.fuelcompare_ie.providers.md_fuel import MdFuelProvider
 from custom_components.fuelcompare_ie.providers.me_fuel import MeFuelProvider
+from custom_components.fuelcompare_ie.providers.mt_fuel import MtFuelProvider
 from custom_components.fuelcompare_ie.providers.mx_cre import MxCreProvider
+from custom_components.fuelcompare_ie.providers.nl_anwb import NlAnwbProvider
 from custom_components.fuelcompare_ie.providers.nl_pompwijzer import (
     NlPompwijzerProvider,
 )
 from custom_components.fuelcompare_ie.providers.no_drivstoff import (
     NoDrivstoffProvider,
+)
+from custom_components.fuelcompare_ie.providers.pl_benzyna import PlBenzynaProvider
+from custom_components.fuelcompare_ie.providers.ro_monitorulpreturilor import (
+    RoMonitorulPreturilorProvider,
 )
 from custom_components.fuelcompare_ie.providers.se_bensinpriser import (
     SEBensinpriserProvider,
@@ -541,3 +557,161 @@ async def test_si_goriva_ljubljana(session) -> None:
         session, lat=46.0569, lng=14.5058, radius_km=5.0
     )
     assert stations, "SI goriva: no Ljubljana stations"
+
+
+# ── national / global_list providers (single national record per country) ──────
+#
+# These have STATION_LOOKUP_MODE='global_list': no per-station spatial search.
+# The smoke fetches the fixed national station_id directly and asserts at least
+# one fuel price came through. The _PRICE_KEYS set is a superset — a provider
+# need only populate one of them.
+_PRICE_KEYS = ("unleaded", "premium_unleaded", "diesel", "lpg", "kerosene", "cng")
+
+
+# ── AL: cargopedia/tolls.eu — national average ──────────────────────────────
+async def test_al_fuel_national(session) -> None:
+    prov = AlFuelProvider()
+    data = await prov.async_fetch(session, "AL")
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"AL fuel: no national prices ({data})"
+    )
+
+
+# ── CZ: CCS government-capped maximum — national ────────────────────────────
+async def test_cz_ccs_national(session) -> None:
+    prov = CzCcsProvider()
+    data = await prov.async_fetch(session, "CZ")
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"CZ CCS: no national prices ({data})"
+    )
+
+
+# ── MD: national average ────────────────────────────────────────────────────
+async def test_md_fuel_national(session) -> None:
+    prov = MdFuelProvider()
+    data = await prov.async_fetch(session, "MD")
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"MD fuel: no national prices ({data})"
+    )
+
+
+# ── MT: government-set national prices ──────────────────────────────────────
+async def test_mt_fuel_national(session) -> None:
+    prov = MtFuelProvider()
+    data = await prov.async_fetch(session, "MT")
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"MT fuel: no national prices ({data})"
+    )
+
+
+# ── PL: benzyna.pl national average ─────────────────────────────────────────
+async def test_pl_benzyna_national(session) -> None:
+    prov = PlBenzynaProvider()
+    data = await prov.async_fetch(session, "PL")
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"PL benzyna: no national prices ({data})"
+    )
+
+
+# ── EU: EC Weekly Oil Bulletin — EU-27 average (XLSX download) ──────────────
+async def test_eu_oil_bulletin_eu27(session) -> None:
+    # The EC bulletin is a weekly XLSX download; the host occasionally 5xxs or
+    # times out. Skip (don't fail) on an upstream outage; the fixture-based unit
+    # test is the green gate for parse regressions.
+    from custom_components.fuelcompare_ie.providers.base import ProviderError
+
+    prov = EuOilBulletinProvider()
+    try:
+        # The EC bulletin's EU-wide aggregate row is keyed "EURO" (not "EU27").
+        data = await prov.async_fetch(session, "EURO")
+    except ProviderError as err:
+        msg = str(err).lower()
+        if "http 5" in msg or "could not reach" in msg or "timed out" in msg:
+            pytest.skip(f"EC Oil Bulletin unreachable (upstream outage): {err}")
+        raise
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"EU Oil Bulletin: no EU-27 prices ({data})"
+    )
+
+
+# ── NL: ANWB (EC Oil Bulletin NL row) — national average (XLSX download) ────
+async def test_nl_anwb_national(session) -> None:
+    # Shares the EC bulletin XLSX source with eu_oil_bulletin; same outage guard.
+    from custom_components.fuelcompare_ie.providers.base import ProviderError
+
+    prov = NlAnwbProvider()
+    try:
+        data = await prov.async_fetch(session, "NL")
+    except ProviderError as err:
+        msg = str(err).lower()
+        if "http 5" in msg or "could not reach" in msg or "timed out" in msg:
+            pytest.skip(f"EC Oil Bulletin unreachable (upstream outage): {err}")
+        raise
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"NL ANWB: no national prices ({data})"
+    )
+
+
+# ── county_search providers ─────────────────────────────────────────────────
+
+
+# ── HR: MINGOR — national dump (county='croatia' = all stations) ────────────
+async def test_hr_mzoe_national(session) -> None:
+    prov = HRMzoeProvider("", county="croatia")
+    stations = await prov.async_list_stations(session, county="croatia")
+    assert stations, "HR MINGOR: no stations in national dump"
+    sid = stations[0][0]
+    data = await prov.async_fetch(session, sid)
+    assert any(data.get(k) is not None for k in _PRICE_KEYS), (
+        f"HR MINGOR: no prices for station {sid} ({data})"
+    )
+
+
+# ── IE: FuelFinder — Dublin (county-scoped) ─────────────────────────────────
+async def test_ie_fuelfinder_dublin(session) -> None:
+    prov = IEFuelFinderProvider("", county="dublin")
+    stations = await prov.async_list_stations(session, county="dublin")
+    assert stations, "IE FuelFinder: no Dublin stations"
+    # The first station in the list may legitimately carry no price yet, so
+    # walk the first few until one returns a fuel price (proves the fetch +
+    # price path works end-to-end). Only fail if none of them do.
+    priced = False
+    for sid, _label in stations[:5]:
+        data = await prov.async_fetch(session, sid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "IE FuelFinder: no priced station among first 5 Dublin results"
+
+
+# ── RO: Monitorul Prețurilor — Bucharest (locality-scoped) ──────────────────
+async def test_ro_monitorulpreturilor_bucharest(session) -> None:
+    # monitorulpreturilor.info serves an incomplete TLS chain (missing the
+    # Sectigo intermediate). Browsers/curl fetch it via AIA; Python's ssl does
+    # not, so a dev box using the certifi bundle fails to verify. This is a
+    # local trust-store limitation, not an upstream regression — skip on that
+    # specific cert error, fail on everything else.
+    import aiohttp
+
+    prov = RoMonitorulPreturilorProvider("", county="Bucuresti")
+    try:
+        stations = await prov.async_list_stations(session, county="Bucuresti")
+    except aiohttp.ClientConnectorCertificateError as err:
+        pytest.skip(f"RO: local TLS trust-store cannot verify incomplete chain: {err}")
+    # async_list_stations swallows errors and returns [] — if the TLS failure
+    # was swallowed rather than raised, probe the host directly to classify it.
+    if not stations:
+        try:
+            await prov._resolve_uats(session, "Bucuresti")
+        except aiohttp.ClientConnectorCertificateError as err:
+            pytest.skip(
+                f"RO: local TLS trust-store cannot verify incomplete chain: {err}"
+            )
+    assert stations, "RO Monitorul Prețurilor: no Bucharest stations"
+    priced = False
+    for uid, _label in stations[:5]:
+        data = await prov.async_fetch(session, uid)
+        if any(data.get(k) is not None for k in _PRICE_KEYS):
+            priced = True
+            break
+    assert priced, "RO Monitorul Prețurilor: no priced station among first 5 results"
