@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Sem Chumbo (Com Serviço)"
+      },
+      "diesel_servito": {
+        "name": "Gasóleo (Com Serviço)"
+      },
       "unleaded": {
         "name": "Sem Chumbo"
       },

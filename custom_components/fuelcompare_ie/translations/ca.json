@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Sense plom premium"
       },
+      "unleaded_servito": {
+        "name": "Sense plom (servei complet)"
+      },
+      "diesel_servito": {
+        "name": "Dièsel (servei complet)"
+      },
       "unleaded": {
         "name": "Sense plom"
       },

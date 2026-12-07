@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Benzyna bezołowiowa (z obsługą)"
+      },
+      "diesel_servito": {
+        "name": "Olej napędowy (z obsługą)"
+      },
       "unleaded": {
         "name": "Benzyna bezołowiowa"
       },

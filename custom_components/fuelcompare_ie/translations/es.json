@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Sin plomo (Servito)"
+      },
+      "diesel_servito": {
+        "name": "Diésel (Servito)"
+      },
       "unleaded": {
         "name": "Sin plomo"
       },

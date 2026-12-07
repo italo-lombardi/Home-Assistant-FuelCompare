@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Gan Luaidhe (Servito)"
+      },
+      "diesel_servito": {
+        "name": "Díosal (Servito)"
+      },
       "unleaded": {
         "name": "Gan Luaidhe"
       },

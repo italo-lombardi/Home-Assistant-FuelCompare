@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Bezsvina (ar apkalpošanu)"
+      },
+      "diesel_servito": {
+        "name": "Dīzeļdegviela (ar apkalpošanu)"
+      },
       "unleaded": {
         "name": "Bezsvina"
       },

@@ -46,6 +46,8 @@ _PRICE_SENSOR_REGISTRY: dict[str, tuple[str, str]] = {
     "e85": ("e85", "mdi:leaf"),
     "premium_unleaded": ("premium_unleaded", "mdi:gas-station"),
     "premium_diesel": ("premium_diesel", "mdi:gas-station-outline"),
+    "unleaded_servito": ("unleaded_servito", "mdi:gas-station"),
+    "diesel_servito": ("diesel_servito", "mdi:gas-station-outline"),
     "adblue": ("adblue", "mdi:water"),
 }
 

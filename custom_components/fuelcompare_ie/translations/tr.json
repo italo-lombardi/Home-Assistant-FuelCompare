@@ -139,6 +139,12 @@
       "premium_unleaded": {
         "name": "Premium Kurşunsuz"
       },
+      "unleaded_servito": {
+        "name": "Kurşunsuz (Servisli)"
+      },
+      "diesel_servito": {
+        "name": "Dizel (Servisli)"
+      },
       "unleaded": {
         "name": "Kurşunsuz"
       },

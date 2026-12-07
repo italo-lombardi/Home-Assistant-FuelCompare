@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Ólommentes (kiszolgálással)"
+      },
+      "diesel_servito": {
+        "name": "Dízel (kiszolgálással)"
+      },
       "unleaded": {
         "name": "Ólommentes"
       },

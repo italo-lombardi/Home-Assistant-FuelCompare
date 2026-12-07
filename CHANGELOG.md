@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **New provider: SAFPIS (South Australia)** — `au_sa`; ships **disabled** (needs a SAFPIS subscriber token).
 - **New provider: petrol.lu (Luxembourg)** — `lu_petrol`, official statutory max prices as a national pseudo-station, replacing the broken carbu.com source.
 - **Richer Italian station data** — `it_mase` now also exposes phone, website, and services/amenities (best-effort).
+- **Italian attended-pump (servito) prices** — `it_mase` now also exposes `unleaded_servito` and `diesel_servito`: the staffed-pump price (often ~10–30 c/L dearer than self-service), read from the MIMIT feed's `isSelf=0` rows. The base `unleaded`/`diesel` keep the cheapest (self) price. ~40% of Italian stations report servito for these fuels.
 - **Price-movement attributes** — each price sensor gains `price_previous`, `price_change`, `price_direction`, and a `price_is_stale` flag.
 - **New `fuelcompare_ie_price_changed` event** — fired when a tracked price changes (payload: station_id, station_name, fuel_type, old_price, new_price).
 - **Named automation trigger `fuelcompare_ie.price_changed`** — UI-discoverable, optionally station-scoped; needs HA 2025.11+ (raised the `hacs.json` floor).

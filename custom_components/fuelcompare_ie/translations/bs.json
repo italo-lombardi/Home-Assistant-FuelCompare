@@ -139,6 +139,12 @@
       "premium_unleaded": {
         "name": "Premium Bezolovni"
       },
+      "unleaded_servito": {
+        "name": "Bezolovni (Servito)"
+      },
+      "diesel_servito": {
+        "name": "Dizel (Servito)"
+      },
       "unleaded": {
         "name": "Bezolovni"
       },

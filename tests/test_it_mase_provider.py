@@ -250,6 +250,46 @@ def test_parse_price_csv_diesel_collects_both_variants() -> None:
     assert 1.699 in diesel_prices
 
 
+def test_parse_price_csv_buckets_servito_attended_only() -> None:
+    """Attended (isSelf=0) unleaded/diesel also land in *_servito buckets;
+    self-service rows (isSelf=1) do not."""
+    text = _skip_banner(_PRICE_CSV)
+    prices, _ = _parse_price_csv(text)
+    # 3464: Benzina 1.899|0 (servito), 1.829|1 (self) → servito bucket = [1.899]
+    assert prices["3464"]["unleaded_servito"] == [1.899]
+    assert prices["3464"]["diesel_servito"] == [1.789]
+
+
+def test_build_station_emits_servito_prices() -> None:
+    """_build_station_data surfaces the attended-pump prices under servito keys,
+    while the base keys keep the cheapest (self) price."""
+    text = _skip_banner(_PRICE_CSV)
+    prices, timestamps = _parse_price_csv(text)
+    data = _build_station_data(
+        "3464",
+        {"nome": "ENI", "bandiera": "ENI"},
+        prices["3464"],
+        timestamps.get("3464"),
+    )
+    assert data["unleaded"] == 1.829  # cheapest (self)
+    assert data["unleaded_servito"] == 1.899  # attended
+    assert data["diesel"] == 1.699
+    assert data["diesel_servito"] == 1.789
+
+
+def test_build_station_servito_none_without_attended_row() -> None:
+    """A station with only a self-service row has no servito price."""
+    csv = _skip_banner(
+        "Estrazione del 2026-06-13\n"
+        "idImpianto|descCarburante|prezzo|isSelf|dtComu\n"
+        "500|Benzina|1.800|1|13/06/2026 08:00:00\n"
+    )
+    prices, timestamps = _parse_price_csv(csv)
+    data = _build_station_data("500", {}, prices["500"], timestamps.get("500"))
+    assert data["unleaded"] == 1.800
+    assert data["unleaded_servito"] is None
+
+
 def test_parse_price_csv_lpg_collected() -> None:
     """_parse_price_csv maps 'GPL' to 'lpg'."""
     text = _skip_banner(_PRICE_CSV)

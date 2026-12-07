@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium blýlaust"
       },
+      "unleaded_servito": {
+        "name": "Blýlaust (þjónusta)"
+      },
+      "diesel_servito": {
+        "name": "Dísel (þjónusta)"
+      },
       "unleaded": {
         "name": "Blýlaust"
       },

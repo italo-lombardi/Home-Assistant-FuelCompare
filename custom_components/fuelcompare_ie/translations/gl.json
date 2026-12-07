@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Sen chumbo premium"
       },
+      "unleaded_servito": {
+        "name": "Sen chumbo (servizo completo)"
+      },
+      "diesel_servito": {
+        "name": "Diésel (servizo completo)"
+      },
       "unleaded": {
         "name": "Sen chumbo"
       },

@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Di-blwm Premiwm"
       },
+      "unleaded_servito": {
+        "name": "Di-blwm (â gwasanaeth)"
+      },
+      "diesel_servito": {
+        "name": "Diesel (â gwasanaeth)"
+      },
       "unleaded": {
         "name": "Di-blwm"
       },

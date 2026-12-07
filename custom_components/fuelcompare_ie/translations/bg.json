@@ -127,6 +127,12 @@
       "premium_unleaded": {
         "name": "Premium Unleaded"
       },
+      "unleaded_servito": {
+        "name": "Безоловен (с обслужване)"
+      },
+      "diesel_servito": {
+        "name": "Дизел (с обслужване)"
+      },
       "unleaded": {
         "name": "Безоловен"
       },
