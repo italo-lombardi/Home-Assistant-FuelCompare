@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "A fuelcompare.ie leállt",
-      "description": "A fuelcompare.ie weboldal **2026. június 30-án** leállt és többé nem érhető el. Az Ön állomása **{entry_title}** nem kap több árfrissítést. Törölje ezt a bejegyzést, és adjon hozzá egy újat egy másik ír üzemanyagár-forrás, például a **FuelFinder IE** vagy az **IE Pumps** használatával."
+      "description": "A fuelcompare.ie weboldal **2026. június 30-án** leállt és többé nem érhető el. Az Ön állomása **{entry_title}** nem kap több árfrissítést. Törölje ezt a bejegyzést, és adjon hozzá egy újat egy másik ír üzemanyagár-forrás használatával."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS tanúsítvány-ellenőrzés letiltva",

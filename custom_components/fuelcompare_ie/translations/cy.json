@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "Mae fuelcompare.ie wedi cau",
-      "description": "Caeodd gwefan fuelcompare.ie ar **30 Mehefin 2026** ac nid yw bellach yn hygyrch. Ni fydd eich gorsaf **{entry_title}** yn derbyn rhagor o ddiweddariadau prisiau. Dylech ddileu'r cofnod hwn a ychwanegu un newydd gan ddefnyddio ffynhonnell prisiau tanwydd Gwyddelig arall, megis **FuelFinder IE** neu **IE Pumps**."
+      "description": "Caeodd gwefan fuelcompare.ie ar **30 Mehefin 2026** ac nid yw bellach yn hygyrch. Ni fydd eich gorsaf **{entry_title}** yn derbyn rhagor o ddiweddariadau prisiau. Dylech ddileu'r cofnod hwn a ychwanegu un newydd gan ddefnyddio ffynhonnell prisiau tanwydd Gwyddelig arall."
     },
     "ie_pumps_tls_disabled": {
       "title": "Dilysu tystysgrif TLS pumps.ie wedi'i analluogi",

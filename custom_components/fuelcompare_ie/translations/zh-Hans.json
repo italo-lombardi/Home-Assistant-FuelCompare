@@ -92,7 +92,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie 已关闭",
-      "description": "fuelcompare.ie 网站已于 **2026 年 6 月 30 日** 关闭，无法再访问。您的加油站 **{entry_title}** 将不再收到价格更新。请删除此条目，并使用其他爱尔兰油价数据来源（如 **FuelFinder IE** 或 **IE Pumps**）添加新条目。"
+      "description": "fuelcompare.ie 网站已于 **2026 年 6 月 30 日** 关闭，无法再访问。您的加油站 **{entry_title}** 将不再收到价格更新。请删除此条目，并使用其他爱尔兰油价数据来源添加新条目。"
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS 证书验证已禁用",

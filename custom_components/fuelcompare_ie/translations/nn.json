@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie er lagt ned",
-      "description": "Nettstaden fuelcompare.ie vart lagt ned **30. juni 2026** og er ikkje lenger tilgjengeleg. Stasjonen din **{entry_title}** vil ikkje motta fleire prisoppdateringar. Slett denne oppføringa og legg til ei ny med ei anna irsk drivstoffpriskjelde, til dømes **FuelFinder IE** eller **IE Pumps**."
+      "description": "Nettstaden fuelcompare.ie vart lagt ned **30. juni 2026** og er ikkje lenger tilgjengeleg. Stasjonen din **{entry_title}** vil ikkje motta fleire prisoppdateringar. Slett denne oppføringa og legg til ei ny med ei anna irsk drivstoffpriskjelde."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-sertifikatverifisering deaktivert",

@@ -92,7 +92,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie がサービスを終了しました",
-      "description": "fuelcompare.ie のウェブサイトは **2026年6月30日** にサービスを終了し、現在アクセスできません。スタンド **{entry_title}** は今後価格の更新を受け取れません。このエントリを削除し、**FuelFinder IE** や **IE Pumps** などの別のアイルランドの燃料価格ソースを使用して新しいエントリを追加してください。"
+      "description": "fuelcompare.ie のウェブサイトは **2026年6月30日** にサービスを終了し、現在アクセスできません。スタンド **{entry_title}** は今後価格の更新を受け取れません。このエントリを削除し、別のアイルランドの燃料価格ソースを使用して新しいエントリを追加してください。"
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie のTLS証明書検証が無効",

@@ -92,7 +92,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie 已停止服務",
-      "description": "fuelcompare.ie 網站已於 **2026 年 6 月 30 日** 停止服務，目前無法連線。您的加油站 **{entry_title}** 將不再收到油價更新。請刪除此項目，並使用其他愛爾蘭油價來源（例如 **FuelFinder IE** 或 **IE Pumps**）新增一個項目。"
+      "description": "fuelcompare.ie 網站已於 **2026 年 6 月 30 日** 停止服務，目前無法連線。您的加油站 **{entry_title}** 將不再收到油價更新。請刪除此項目，並使用其他愛爾蘭油價來源新增一個項目。"
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS 憑證驗證已停用",

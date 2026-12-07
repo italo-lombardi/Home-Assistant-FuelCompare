@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie on suletud",
-      "description": "Veebisait fuelcompare.ie suleti **30. juunil 2026** ja see ei ole enam kättesaadav. Teie jaam **{entry_title}** ei saa enam hinnavärskendusi. Kustutage see kirje ja lisage uus, kasutades mõnda muud Iiri kütusehindade allikat, näiteks **FuelFinder IE** või **IE Pumps**."
+      "description": "Veebisait fuelcompare.ie suleti **30. juunil 2026** ja see ei ole enam kättesaadav. Teie jaam **{entry_title}** ei saa enam hinnavärskendusi. Kustutage see kirje ja lisage uus, kasutades mõnda muud Iiri kütusehindade allikat."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS sertifikaadi kontrollimine on keelatud",

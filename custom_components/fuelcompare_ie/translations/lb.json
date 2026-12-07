@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie huet zougemaach",
-      "description": "D'Websäit fuelcompare.ie huet den **30. Juni 2026** zougemaach a ass net méi erreechbar. Är Statioun **{entry_title}** wäert keng weidere Präisupdates méi kréien. Läscht dësen Andrag a setzt en neien un mat enger anerer ireescher Benzinpräisquell, wéi **FuelFinder IE** oder **IE Pumps**."
+      "description": "D'Websäit fuelcompare.ie huet den **30. Juni 2026** zougemaach a ass net méi erreechbar. Är Statioun **{entry_title}** wäert keng weidere Präisupdates méi kréien. Läscht dësen Andrag a setzt en neien un mat enger anerer ireescher Benzinpräisquell."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-Zertifikaatsprüfung deaktivéiert",

@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie er lukket ned",
-      "description": "Hjemmesiden fuelcompare.ie blev lukket ned den **30. juni 2026** og kan ikke længere nås. Din station **{entry_title}** vil ikke modtage yderligere prisopdateringer. Slet venligst denne post og tilføj en ny ved hjælp af en anden irsk brændstofpriskilde, f.eks. **FuelFinder IE** eller **IE Pumps**."
+      "description": "Hjemmesiden fuelcompare.ie blev lukket ned den **30. juni 2026** og kan ikke længere nås. Din station **{entry_title}** vil ikke modtage yderligere prisopdateringer. Slet venligst denne post og tilføj en ny ved hjælp af en anden irsk brændstofpriskilde."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-certifikatbekræftelse deaktiveret",

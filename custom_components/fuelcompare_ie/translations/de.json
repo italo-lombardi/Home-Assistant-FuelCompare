@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "fuelcompare.ie wurde eingestellt",
-      "description": "Die Website fuelcompare.ie wurde am **30. Juni 2026** abgeschaltet und ist nicht mehr erreichbar. Ihre Tankstelle **{entry_title}** erhält keine weiteren Preisaktualisierungen. Bitte löschen Sie diesen Eintrag und fügen Sie einen neuen mit einer anderen irischen Kraftstoffpreisquelle hinzu, z. B. **FuelFinder IE** oder **IE Pumps**."
+      "description": "Die Website fuelcompare.ie wurde am **30. Juni 2026** abgeschaltet und ist nicht mehr erreichbar. Ihre Tankstelle **{entry_title}** erhält keine weiteren Preisaktualisierungen. Bitte löschen Sie diesen Eintrag und fügen Sie einen neuen mit einer anderen irischen Kraftstoffpreisquelle hinzu."
     },
     "ie_pumps_tls_disabled": {
       "title": "pumps.ie TLS-Zertifikatsüberprüfung deaktiviert",

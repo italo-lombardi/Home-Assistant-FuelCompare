@@ -80,7 +80,7 @@
   "issues": {
     "fuelcompare_ie_deprecation": {
       "title": "Tá fuelcompare.ie ag dúnadh",
-      "description": "Dúnadh suíomh fuelcompare.ie ar **30 Meitheamh 2026** agus níl sé inrochtana a thuilleadh. Ní bhfaighidh do stáisiún **{entry_title}** nuashonruithe praghsanna feasta. Scriosadh an iontráil seo agus cuir ceann nua leis ag baint úsáide as foinse eile praghas breosla Éireannach, amhail **FuelFinder IE** nó **IE Pumps**."
+      "description": "Dúnadh suíomh fuelcompare.ie ar **30 Meitheamh 2026** agus níl sé inrochtana a thuilleadh. Ní bhfaighidh do stáisiún **{entry_title}** nuashonruithe praghsanna feasta. Scrios an iontráil seo agus cuir ceann nua leis ag baint úsáide as foinse eile praghas breosla Éireannach."
     },
     "ie_pumps_tls_disabled": {
       "title": "Fíordheimhniú deimhnithe TLS pumps.ie díchumasaithe",
