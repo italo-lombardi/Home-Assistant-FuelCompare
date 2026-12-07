@@ -140,6 +140,15 @@ class AuVicProvider(BaseProvider):
     CONFIG_MODE = "station_id"
     STATION_LOOKUP_MODE = "location_search"
 
+    # Keyed + untested against the live Service Victoria API. Shipped DISABLED
+    # (hidden from the config flow) so a stable release does not expose an
+    # unconfirmed provider to everyone. A tester with a Service Victoria API key
+    # can still enable it (keyed-disabled pattern) — the DEBUG diagnostics below
+    # are deliberately kept so their run produces logs we can debug from; both
+    # the enabled default and the verbose logging flip back once a tester
+    # confirms the provider works (issue #79).
+    DISABLED: ClassVar[bool] = True
+
     # Data is delayed ~24h from retailer submission; poll once daily.
     POLL_INTERVAL_SECONDS = 86400
     CURRENCY: ClassVar[str] = "A$"
