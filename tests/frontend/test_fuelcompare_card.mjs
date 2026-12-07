@@ -445,3 +445,90 @@ test("more-info toggle reflects _expanded (default collapsed)", () => {
     "toggle must reflect _expanded via aria-expanded",
   );
 });
+
+// ── timestamp rows: relative time + both source & fetch ──────────────────────
+
+test("timestamp info kind renders via ha-relative-time with an absolute title", () => {
+  assert.ok(
+    cardSource.includes('r.kind === "timestamp"'),
+    "a timestamp render branch must exist",
+  );
+  assert.ok(
+    cardSource.includes("<ha-relative-time"),
+    "timestamp must render as ha-relative-time (live relative)",
+  );
+  assert.ok(
+    /title=\$\{d\.toLocaleString\(\)\}/.test(cardSource),
+    "timestamp must carry the absolute time as a hover title",
+  );
+  // invalid datetime falls back to plain text, not a broken element
+  assert.ok(
+    cardSource.includes("if (Number.isNaN(d.getTime())) return html`${r.value}`"),
+    "invalid timestamp must fall back to plain text",
+  );
+});
+
+test("more-info exposes BOTH the source price time and HA's last-fetched time", () => {
+  assert.ok(
+    cardSource.includes('suffix: "price_last_updated"') &&
+      cardSource.includes("Price updated (source)"),
+    "source price time row (relabelled) must be present",
+  );
+  assert.ok(
+    cardSource.includes('suffix: "last_successful_fetch"') &&
+      cardSource.includes('label: "Last fetched"'),
+    "HA last-fetched row must be present",
+  );
+});
+
+// ── editor: toggles appear only when the station has that data ───────────────
+
+test("editor _schema hides show_status / show_movement when data is absent", () => {
+  const Stub = extractMethods([
+    "_selectedDeviceEntities",
+    "_hasOpenState",
+    "_hasPrices",
+    "_schema",
+  ]);
+
+  // Station with prices + an is_open sensor → both toggles present.
+  const full = new Stub({ hass: makeHass() });
+  full._config = { device: "dev1" };
+  let names = full._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
+  assert.ok(names.includes("show_movement"), "movement toggle should show with prices");
+  assert.ok(names.includes("show_status"), "status toggle should show with is_open");
+
+  // Station with NO entities → neither toggle, no empty grid.
+  const bare = new Stub({ hass: { entities: {}, states: {} } });
+  bare._config = { device: "devX" };
+  const bareSchema = bare._schema();
+  names = bareSchema.flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
+  assert.ok(!names.includes("show_movement"));
+  assert.ok(!names.includes("show_status"));
+  assert.ok(!bareSchema.some((s) => s.type === "grid"), "no empty toggle grid when nothing applies");
+  // device + title always offered
+  assert.ok(names.includes("device") && names.includes("title"));
+});
+
+test("editor shows movement (prices) but hides status when no is_open sensor", () => {
+  const Stub = extractMethods([
+    "_selectedDeviceEntities",
+    "_hasOpenState",
+    "_hasPrices",
+    "_schema",
+  ]);
+  // hass with a price sensor but no is_open binary_sensor
+  const hass = {
+    entities: {
+      "sensor.x_unleaded": { entity_id: "sensor.x_unleaded", device_id: "d", platform: DOMAIN },
+    },
+    states: {
+      "sensor.x_unleaded": { state: "1.7", attributes: { fuel_type: "unleaded" } },
+    },
+  };
+  const c = new Stub({ hass });
+  c._config = { device: "d" };
+  const names = c._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
+  assert.ok(names.includes("show_movement"));
+  assert.ok(!names.includes("show_status"));
+});

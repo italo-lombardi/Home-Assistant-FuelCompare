@@ -54,7 +54,8 @@ const INFO_FIELDS = [
   { suffix: "opening_hours", label: "Opening hours", kind: "text" },
   { suffix: "working_hours", label: "Working hours", kind: "text" },
   { suffix: "price_confidence", label: "Price confidence", kind: "text" },
-  { suffix: "price_last_updated", label: "Price updated", kind: "timestamp" },
+  { suffix: "price_last_updated", label: "Price updated (source)", kind: "timestamp" },
+  { suffix: "last_successful_fetch", label: "Last fetched", kind: "timestamp" },
 ];
 
 // Facility binary_sensors shown as chips when present + "on".
@@ -364,6 +365,18 @@ class FuelCompareCard extends LitElement {
         ? html`<a href=${`tel:${r.value.replace(/\s+/g, "")}`}>${r.value}</a>`
         : html`${r.value}`;
     }
+    if (r.kind === "timestamp") {
+      // The TIMESTAMP sensors carry an ISO datetime. Render a live relative
+      // time ("2 hours ago"), with the full absolute timestamp on hover —
+      // ha-relative-time is HA's own element, used by the built-in cards.
+      const d = new Date(r.value);
+      if (Number.isNaN(d.getTime())) return html`${r.value}`;
+      return html`<ha-relative-time
+        .hass=${this.hass}
+        .datetime=${d}
+        title=${d.toLocaleString()}
+      ></ha-relative-time>`;
+    }
     return html`${r.value}`;
   }
 
@@ -610,23 +623,53 @@ class FuelCompareCardEditor extends LitElement {
     this._config = config;
   }
 
+  // Entities of the currently-selected device on our platform (for deciding
+  // which toggles are relevant).
+  _selectedDeviceEntities() {
+    const dev = this._config && this._config.device;
+    if (!dev || !this.hass) return [];
+    return Object.values(this.hass.entities || {}).filter(
+      (e) => e.device_id === dev && e.platform === DOMAIN
+    );
+  }
+
+  _hasOpenState() {
+    return this._selectedDeviceEntities().some(
+      (e) => e.entity_id.startsWith("binary_sensor.") && /_is_open$/.test(e.entity_id)
+    );
+  }
+
+  _hasPrices() {
+    // Movement is a property of the price sensors; show the toggle whenever the
+    // station has any price entity (the movement attrs themselves only populate
+    // after the second poll, so a stricter gate would flicker).
+    return this._selectedDeviceEntities().some((e) => {
+      const st = this.hass.states[e.entity_id];
+      return st && st.attributes && typeof st.attributes.fuel_type === "string";
+    });
+  }
+
   _schema() {
-    return [
+    // Only offer a toggle when the selected station actually has that data.
+    const toggles = [];
+    if (this._hasPrices()) {
+      toggles.push({ name: "show_movement", selector: { boolean: {} } });
+    }
+    if (this._hasOpenState()) {
+      toggles.push({ name: "show_status", selector: { boolean: {} } });
+    }
+    const schema = [
       {
         name: "device",
         required: true,
         selector: { device: { integration: DOMAIN } },
       },
       { name: "title", selector: { text: {} } },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "show_movement", selector: { boolean: {} } },
-          { name: "show_status", selector: { boolean: {} } },
-        ],
-      },
     ];
+    if (toggles.length) {
+      schema.push({ type: "grid", name: "", schema: toggles });
+    }
+    return schema;
   }
 
   _label(schema) {
