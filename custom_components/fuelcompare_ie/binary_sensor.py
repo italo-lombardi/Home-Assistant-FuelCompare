@@ -255,7 +255,7 @@ async def async_setup_entry(
                 )
             )
 
-    scope_entity_ids(entities, entry, station_id)
+    scope_entity_ids(entities, entry, station_id, coordinator.provider_label)
     async_add_entities(entities)
 
 
