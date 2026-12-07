@@ -52,6 +52,10 @@ from .base import BaseProvider, ProviderError, StationData
 
 _LOGGER = logging.getLogger(__name__)
 
+# XML safety: xml.etree.ElementTree is protected against the billion-laughs
+# entity-expansion attack since Python 3.8 and does not resolve external
+# entities (no XXE). The CRE feeds are a trusted government HTTPS source.
+
 _PLACES_URL = "https://publicacionexterna.azurewebsites.net/publicaciones/places"
 _PRICES_URL = "https://publicacionexterna.azurewebsites.net/publicaciones/prices"
 
