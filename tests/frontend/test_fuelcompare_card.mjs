@@ -428,6 +428,22 @@ test("_toggleExpanded flips the expanded flag", () => {
   assert.equal(c._expanded, false);
 });
 
+test("setConfig: details_expanded defaults off (collapsed)", () => {
+  const Stub = extractMethods(["setConfig"]);
+  const c = new Stub({});
+  c.setConfig({ device: "dev1" });
+  assert.equal(c._config.details_expanded, false);
+  assert.equal(c._expanded, false, "More-info starts collapsed by default");
+});
+
+test("setConfig: details_expanded on seeds expanded state", () => {
+  const Stub = extractMethods(["setConfig"]);
+  const c = new Stub({});
+  c.setConfig({ device: "dev1", details_expanded: true });
+  assert.equal(c._config.details_expanded, true);
+  assert.equal(c._expanded, true, "More-info starts expanded when configured");
+});
+
 test("website link is gated through _safeUrl in source (no raw href)", () => {
   assert.ok(
     cardSource.includes("const url = this._safeUrl(r.value)"),
@@ -498,14 +514,15 @@ test("editor _schema hides show_status / show_movement when data is absent", () 
   assert.ok(names.includes("show_movement"), "movement toggle should show with prices");
   assert.ok(names.includes("show_status"), "status toggle should show with is_open");
 
-  // Station with NO entities → neither toggle, no empty grid.
+  // Station with NO entities → data-dependent toggles hidden, but
+  // details_expanded (a display preference, not data-dependent) still offered.
   const bare = new Stub({ hass: { entities: {}, states: {} } });
   bare._config = { device: "devX" };
   const bareSchema = bare._schema();
   names = bareSchema.flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
   assert.ok(!names.includes("show_movement"));
   assert.ok(!names.includes("show_status"));
-  assert.ok(!bareSchema.some((s) => s.type === "grid"), "no empty toggle grid when nothing applies");
+  assert.ok(names.includes("details_expanded"), "details_expanded always offered");
   // device + title always offered
   assert.ok(names.includes("device") && names.includes("title"));
 });

@@ -18,7 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Price-movement attributes** — each price sensor gains `price_previous`, `price_change`, `price_direction`, and a `price_is_stale` flag.
 - **New `fuelcompare_ie_price_changed` event** — fired when a tracked price changes (payload: station_id, station_name, fuel_type, old_price, new_price).
 - **Named automation trigger `fuelcompare_ie.price_changed`** — UI-discoverable, optionally station-scoped; needs HA 2025.11+ (raised the `hacs.json` floor).
-- **Dashboard card (`custom:fuelcompare-card`)** — per-station price board with movement arrows, stale badge, clickable tiles, collapsible details + price-history sparkline; auto-registers as a Lovelace resource.
+- **Dashboard card (`custom:fuelcompare-card`)** — per-station price board with movement arrows, stale badge, clickable tiles, collapsible details + price-history sparkline; auto-registers as a Lovelace resource. A `details_expanded` toggle (default off) opens the More-info section by default.
 - **Downloadable diagnostics** — config-entry + device diagnostics with API key and coordinates redacted.
 - **Stale-provider repairs nudge** — raised after several consecutive failed updates, pointing to the diagnostics download; clears on the next success.
 
@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Servo Saver VIC (`au_vic`) kept disabled** — still off (keyed, untested); retains DEBUG diagnostics for testers (API key never logged).
 
 ### Fixed
+- **Price movement now survives a restart** — the price sensor restores its last recorded value on startup, so the card's movement arrow shows on the first post-restart poll instead of staying blank for ~2 polls.
 - **Sweden (`se_bensinpriser`) returned priceless stations** — bensinpriser.nu dropped prices from the map feed; prices now read from each station's detail page.
 - **Diagnostics mislabelled metadata as fuels** — `fuels_with_value` now lists only real fuel-price keys.
 - **Broken-from-boot entries now surface a repair** — setup failures are counted across retries and raise `setup_failed` once past the threshold.

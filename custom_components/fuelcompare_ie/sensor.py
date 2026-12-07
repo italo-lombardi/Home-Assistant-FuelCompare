@@ -18,6 +18,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_STATION_PAGE_URL, DAYS, DOMAIN
@@ -219,11 +220,16 @@ async def async_setup_entry(
 # ── Fuel price sensors ────────────────────────────────────────────────────────
 
 
-class FuelPriceSensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEntity):
+class FuelPriceSensor(
+    CoordinatorEntity[FuelCompareIECoordinator], RestoreEntity, SensorEntity
+):
     """Representation of a Fuel Compare fuel price sensor."""
 
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_has_entity_name = True
+    # Movement baseline restored from HA state at startup (class default so the
+    # attribute always exists even if a test constructs without __init__).
+    _restored_price: float | None = None
 
     def __init__(
         self,
@@ -236,6 +242,10 @@ class FuelPriceSensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEntity)
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
+        # Last price restored from HA state at startup, used as the movement
+        # baseline until the coordinator has its own in-memory previous_data
+        # (which resets on every restart/reload). None when unavailable/stale.
+        self._restored_price: float | None = None
         self._attr_native_unit_of_measurement = coordinator.provider_currency
         self._station_id = station_id
         self._fuel_type = fuel_type
@@ -245,6 +255,35 @@ class FuelPriceSensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEntity)
         self._attr_device_info = _device_info(
             station_id, station_name, coordinator.provider_label
         )
+
+    async def async_added_to_hass(self) -> None:
+        """Restore the last recorded price as a movement baseline.
+
+        The coordinator's in-memory ``previous_data`` is None after every
+        restart/reload, so price-movement would otherwise stay blank until a
+        second live poll. The recorder keeps the last state across restarts —
+        restore it here so movement shows on the first post-restart poll.
+        """
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is None:
+            return
+        # Guard 1: a non-numeric restored state ("unknown"/"unavailable"/"")
+        # must not become a bogus previous price.
+        try:
+            price = round(float(last.state), 3)
+        except (ValueError, TypeError):
+            return
+        if price <= 0:
+            return
+        # Guard 2: skip a stale baseline from a long downtime — a week-old price
+        # is not a meaningful "previous poll" to show movement against.
+        last_changed = getattr(last, "last_changed", None)
+        if last_changed is not None:
+            age = dt_util.utcnow() - last_changed
+            if age.total_seconds() > 7 * 24 * 3600:
+                return
+        self._restored_price = price
 
     @property
     def native_value(self) -> float | None:
@@ -281,9 +320,11 @@ class FuelPriceSensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEntity)
                 if parsed is not None:
                     attrs["price_last_updated"] = parsed.isoformat()
 
-        # Price movement vs the previous poll + a staleness flag. previous_data
-        # is None until the second successful poll, so these appear once a
-        # comparison exists.
+        # Price movement vs the previous poll + a staleness flag. The
+        # coordinator's previous_data is None until the second poll of this HA
+        # run (and after every restart/reload). When it is absent, fall back to
+        # the price restored from HA state at startup so movement shows on the
+        # first post-restart poll instead of being blank for ~2 polls.
         current = (
             self.coordinator.data.get(self._fuel_type)
             if self.coordinator.data
@@ -294,6 +335,10 @@ class FuelPriceSensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEntity)
             if self.coordinator.previous_data
             else None
         )
+        if not isinstance(previous, (int, float)):
+            # Guard 3: only use the restored baseline while there is no live
+            # previous_data — never override a real previous poll.
+            previous = self._restored_price
         if isinstance(current, (int, float)) and isinstance(previous, (int, float)):
             delta = round(current - previous, 4)
             attrs["price_previous"] = previous

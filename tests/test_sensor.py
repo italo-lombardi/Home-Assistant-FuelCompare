@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -1175,13 +1175,37 @@ def test_price_direction_unchanged() -> None:
 
 
 def test_price_delta_absent_without_previous() -> None:
-    """No previous_data → no delta attrs, but staleness flag still present."""
+    """No previous_data and no restored baseline → no delta attrs."""
     sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
     object.__setattr__(sensor.coordinator, "previous_data", None)
     object.__setattr__(sensor.coordinator, "is_stale", False)
     attrs = sensor.extra_state_attributes
     assert "price_change" not in attrs
     assert attrs["price_is_stale"] is False
+
+
+def test_price_delta_uses_restored_price_when_no_previous() -> None:
+    """After a restart previous_data is None; the restored baseline drives
+    movement so the arrow shows on the first post-restart poll."""
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    object.__setattr__(sensor.coordinator, "previous_data", None)
+    object.__setattr__(sensor.coordinator, "is_stale", False)
+    sensor._restored_price = 1.80
+    attrs = sensor.extra_state_attributes
+    assert attrs["price_previous"] == 1.80
+    assert attrs["price_change"] == pytest.approx(0.05)
+    assert attrs["price_direction"] == "up"
+
+
+def test_restored_price_not_used_when_previous_data_exists() -> None:
+    """A live previous_data wins over the restored baseline (guard 3)."""
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    object.__setattr__(sensor.coordinator, "previous_data", {"unleaded": 1.90})
+    object.__setattr__(sensor.coordinator, "is_stale", False)
+    sensor._restored_price = 1.00  # must be ignored
+    attrs = sensor.extra_state_attributes
+    assert attrs["price_previous"] == 1.90
+    assert attrs["price_direction"] == "down"
 
 
 def test_price_delta_absent_when_current_none() -> None:
@@ -1195,3 +1219,73 @@ def test_price_delta_absent_when_current_none() -> None:
 def test_price_is_stale_true() -> None:
     attrs = _fuel_sensor_with_prev(1.85, 1.80, is_stale=True).extra_state_attributes
     assert attrs["price_is_stale"] is True
+
+
+# ── RestoreEntity movement baseline (survives restart) ───────────────────────
+
+
+def _fake_last_state(state: str, age_seconds: float = 0.0):
+    """A stand-in for HA's restored State with .state + .last_changed."""
+    import homeassistant.util.dt as dt_util
+
+    s = MagicMock()
+    s.state = state
+    s.last_changed = dt_util.utcnow() - timedelta(seconds=age_seconds)
+    return s
+
+
+async def _run_restore(sensor, last_state) -> None:
+    """Drive async_added_to_hass with super() no-op'd + a mocked last state."""
+    from unittest.mock import AsyncMock
+
+    with (
+        patch(
+            "custom_components.fuelcompare_ie.sensor.CoordinatorEntity.async_added_to_hass",
+            new=AsyncMock(),
+        ),
+        patch.object(
+            type(sensor), "async_get_last_state", new=AsyncMock(return_value=last_state)
+        ),
+    ):
+        await sensor.async_added_to_hass()
+
+
+async def test_restore_sets_baseline_from_numeric_state() -> None:
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    await _run_restore(sensor, _fake_last_state("1.80"))
+    assert sensor._restored_price == 1.80
+
+
+async def test_restore_ignores_unknown_state() -> None:
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    await _run_restore(sensor, _fake_last_state("unknown"))
+    assert sensor._restored_price is None
+
+
+async def test_restore_ignores_none_last_state() -> None:
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    await _run_restore(sensor, None)
+    assert sensor._restored_price is None
+
+
+async def test_restore_ignores_stale_baseline() -> None:
+    """A price older than a week is not a meaningful movement baseline."""
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    await _run_restore(sensor, _fake_last_state("1.80", age_seconds=8 * 24 * 3600))
+    assert sensor._restored_price is None
+
+
+async def test_restore_ignores_nonpositive_state() -> None:
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    await _run_restore(sensor, _fake_last_state("0"))
+    assert sensor._restored_price is None
+
+
+async def test_restore_accepts_state_with_no_last_changed() -> None:
+    """A restored state lacking last_changed still sets the baseline (the age
+    guard is skipped when there is no timestamp to check)."""
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    last = _fake_last_state("1.80")
+    last.last_changed = None
+    await _run_restore(sensor, last)
+    assert sensor._restored_price == 1.80
