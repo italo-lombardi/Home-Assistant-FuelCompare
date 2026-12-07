@@ -11,6 +11,7 @@ from aiohttp import ClientSession
 from custom_components.fuelcompare_ie.providers.base import ProviderError
 from custom_components.fuelcompare_ie.providers.nl_anwb import (
     NlAnwbProvider,
+    _bulletin_date,
     _extract_price,
     _parse_bulletin,
 )
@@ -26,13 +27,13 @@ def _make_xlsx_bytes(
     nl_lpg: float | None = 900.0,
     nl_heating: float | None = 1200.0,
     include_nl: bool = True,
-    bulletin_date: str = "2026-06-08",
+    bulletin_date: object = 46356,
 ) -> bytes:
     """Build a minimal EC Oil Bulletin XLSX in memory.
 
-    Row layout mirrors the real workbook:
-      Row 0: date row  (col 1 = bulletin_date string)
-      Row 1: units header
+    Row layout mirrors the REAL workbook (verified against the live file):
+      Row 0: column headers (A1 = the text "in EUR")
+      Row 1: units row (A2 = bulletin date as an Excel serial, 46356 = 2026-11-30)
       Row 2: Germany  (a filler country)
       Row 3: Netherlands (when include_nl=True)
     """
@@ -44,20 +45,20 @@ def _make_xlsx_bytes(
     wb = openpyxl.Workbook()
     ws = wb.active
 
-    # Row 1 — date row (date in col A)
-    ws.append([bulletin_date, "", "", "", "", "", ""])
-    # Row 2 — units
+    # Row 1 — column headers
     ws.append(
         [
-            "Country",
-            "Euro/1000L",
-            "Euro/1000L",
-            "Euro/1000L",
+            "in EUR",
+            "Euro-super 95 (I)",
+            "Gas oil automobile (I)",
+            "Heating gas oil (II)",
             "change",
-            "Euro/1000L",
-            "Euro/1000L",
+            "Fuel oil",
+            "LPG motor fuel",
         ]
     )
+    # Row 2 — units row carrying the bulletin date in column A
+    ws.append([bulletin_date, "1000 l", "1000 l", "1000 l", "", "t", "1000 l"])
     # Row 3 — Germany (filler)
     ws.append(["Germany", 1900.0, 1750.0, 1100.0, 5.0, 800.0, 850.0])
     # Row 4 — Netherlands (optional)
@@ -377,24 +378,74 @@ async def test_parse_bulletin_sets_source_station_id_to_nl() -> None:
 
 @pytest.mark.asyncio
 async def test_parse_bulletin_sets_lastupdated() -> None:
-    """_parse_bulletin populates lastupdated from the date row."""
-    raw = _make_xlsx_bytes(bulletin_date="2026-06-08")
+    """lastupdated is the bulletin date from the Excel serial in A2 (46356)."""
+    raw = _make_xlsx_bytes()
     data = await _parse_bulletin(raw)
-    assert data.get("lastupdated") == "2026-06-08"
+    assert data.get("lastupdated") == "2026-11-30"
+
+
+@pytest.mark.asyncio
+async def test_parse_bulletin_lastupdated_is_never_the_in_eur_header() -> None:
+    """Regression: A1 is the text 'in EUR'; it must never leak into lastupdated.
+
+    The live bulletin has the header row first and the date serial on the units
+    row, so reading row 1 col A used to publish the literal string 'in EUR'.
+    """
+    data = await _parse_bulletin(_make_xlsx_bytes())
+    assert data["lastupdated"] != "in EUR"
+    assert data["lastupdated"] == "2026-11-30"
 
 
 @pytest.mark.asyncio
 async def test_parse_bulletin_none_date_cell_leaves_lastupdated_unset() -> None:
-    """A None date cell in row 0 skips the date-parse block (branch 348->355).
-
-    ``date_val`` is None, so the ``if date_val is not None`` guard is False and
-    bulletin_date is never set; lastupdated stays None while prices still parse.
-    """
+    """A None date cell leaves lastupdated None while prices still parse."""
     raw = _make_xlsx_bytes(bulletin_date=None)
     data = await _parse_bulletin(raw)
     assert data.get("lastupdated") is None
     # Prices from later rows are still parsed correctly.
     assert data.get("unleaded") is not None
+
+
+@pytest.mark.asyncio
+async def test_parse_bulletin_date_in_header_row_is_still_found() -> None:
+    """Older layout: the date sat in A1 (row 1), headers below. Both rows are
+    scanned, so a date in row 1 is still picked up."""
+    try:
+        import openpyxl
+    except ImportError:
+        pytest.skip("openpyxl not installed")
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append([46356, "", "", "", "", "", ""])
+    ws.append(["in EUR", "1000 l", "1000 l", "1000 l", "", "t", "1000 l"])
+    ws.append(["Netherlands", 2255.94, 2150.59, 900.0, 0.0, None, 800.0])
+    buf = io.BytesIO()
+    wb.save(buf)
+    data = await _parse_bulletin(buf.getvalue())
+    assert data["lastupdated"] == "2026-11-30"
+
+
+def test_bulletin_date_excel_serial() -> None:
+    """Excel serial 46356 is 2026-11-30."""
+    assert _bulletin_date(46356) == "2026-11-30"
+    assert _bulletin_date(46356.0) == "2026-11-30"
+
+
+def test_bulletin_date_datetime_cell() -> None:
+    """A cell openpyxl returns as datetime (date number-format) is converted."""
+    from datetime import datetime as _dt
+
+    assert _bulletin_date(_dt(2026, 6, 9, 0, 0, 0)) == "2026-06-09"
+
+
+def test_bulletin_date_non_dates_return_none() -> None:
+    """Header text, None, NaN and absurd numbers are not dates."""
+    assert _bulletin_date("in EUR") is None
+    assert _bulletin_date("2026-06-08") is None
+    assert _bulletin_date(None) is None
+    assert _bulletin_date(float("nan")) is None  # ValueError path
+    assert _bulletin_date(1e12) is None  # OverflowError path
 
 
 @pytest.mark.asyncio
@@ -604,10 +655,8 @@ async def test_parse_bulletin_skips_row_with_none_country_cell() -> None:
 
     wb = openpyxl.Workbook()
     ws = wb.active
-    ws.append(["2026-06-08", "", "", "", "", ""])
-    ws.append(
-        ["Country", "Euro/1000L", "Euro/1000L", "Euro/1000L", "change", "Euro/1000L"]
-    )
+    ws.append(["in EUR", "Euro-super", "Diesel", "Heating", "change", "LPG"])
+    ws.append([46356, "1000 l", "1000 l", "1000 l", "", "1000 l"])
     ws.append([None, 1900.0, 1750.0, 850.0, 5.0, 1100.0])
     ws.append(["Netherlands", 2255.94, 2150.59, 900.0, 0.0, 1200.0])
     buf = io.BytesIO()
@@ -659,19 +708,21 @@ async def test_parse_bulletin_extracts_date_from_datetime_instance() -> None:
     wb = openpyxl.Workbook()
     ws = wb.active
 
-    # Row 1: date column A contains a real datetime object (not a string)
-    ws.append([_dt(2026, 6, 9, 0, 0, 0), "", "", "", "", "", ""])
-    # Row 2: units header
+    # Row 1: column headers
     ws.append(
         [
-            "Country",
-            "Euro/1000L",
-            "Euro/1000L",
-            "Euro/1000L",
+            "in EUR",
+            "Euro-super 95 (I)",
+            "Gas oil automobile (I)",
+            "Heating gas oil (II)",
             "change",
-            "Euro/1000L",
-            "Euro/1000L",
+            "Fuel oil",
+            "LPG motor fuel",
         ]
+    )
+    # Row 2: units row, with column A holding a real datetime (date-formatted cell)
+    ws.append(
+        [_dt(2026, 6, 9, 0, 0, 0), "1000 l", "1000 l", "1000 l", "", "t", "1000 l"]
     )
     # Row 3: Netherlands data row (col 0=NL, then price columns)
     ws.append(["Netherlands", 2255.94, 2150.59, 900.0, 0.0, 1200.0, 800.0])

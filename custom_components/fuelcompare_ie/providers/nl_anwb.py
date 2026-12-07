@@ -16,8 +16,9 @@ authentication is required.
 Workbook layout
 ---------------
 The single sheet has:
-  Row 1 — date serial (Excel date of the bulletin week)
-  Row 2 — units header (e.g. "Euro/1000 litres")
+  Row 1 — column headers (A1 is the text "in EUR", then the fuel names)
+  Row 2 — units row: A2 holds the bulletin date as an Excel serial number
+          (e.g. 46356 = 2026-11-30); B2.. hold "1000 l" / "t" unit labels
   Rows 3-29 — one row per EU member state
 
 Columns (0-based):
@@ -54,6 +55,7 @@ import asyncio
 import functools
 import io
 import logging
+from datetime import datetime
 from typing import Any, ClassVar
 
 from aiohttp import ClientResponseError, ClientSession, ClientTimeout
@@ -90,7 +92,8 @@ _NL_ROW_LABEL = "Netherlands"
 _STATION_ID = "NL"
 
 # Price column indices (0-based) in the bulletin sheet.
-# Row 0 = dates, Row 1 = units, Row 2+ = country rows.
+# Row 0 = column headers, Row 1 = units row (bulletin date in col A),
+# Row 2+ = country rows.
 # Column layout:
 #   0  Country name
 #   1  Euro-super 95 (E10 / benzine) EUR/1000 L with taxes
@@ -342,19 +345,12 @@ async def _parse_bulletin(raw: bytes) -> StationData:
         bulletin_date: str | None = None
 
         for row_idx, row in enumerate(ws.iter_rows(values_only=True)):
-            if row_idx == 0:
-                # Row 1: date is in column A (index 0), not column B (index 1)
-                date_val = row[0] if len(row) > 0 else None
-                if date_val is not None:
-                    from datetime import datetime as _datetime
-
-                    if isinstance(date_val, _datetime):
-                        bulletin_date = date_val.date().isoformat()
-                    else:
-                        bulletin_date = str(date_val)
-                continue
-            if row_idx == 1:
-                # Row 2: units header — skip
+            if row_idx < 2:
+                # Rows 1-2 are the column headers and the units row; the
+                # bulletin date sits in column A of one of them (row 2 in the
+                # live workbook).  Text cells such as the "in EUR" header are
+                # not dates and are ignored by _bulletin_date.
+                bulletin_date = bulletin_date or _bulletin_date(row[0] if row else None)
                 continue
 
             # Data rows start at row index 2 (row 3 in the spreadsheet)
@@ -400,6 +396,26 @@ async def _parse_bulletin(raw: bytes) -> StationData:
         "source_station_id": _STATION_ID,
     }
     return data
+
+
+def _bulletin_date(cell: Any) -> str | None:
+    """Return the ISO date (YYYY-MM-DD) held by a bulletin date cell, or None.
+
+    The EC workbook stores the bulletin date as an Excel serial number (e.g.
+    46356 = 2026-11-30), which openpyxl returns as a plain number; a cell that
+    carries a date number-format comes back as a datetime.  Text cells (the
+    "in EUR" header) and anything unconvertible are not dates -> None.
+    """
+    if isinstance(cell, datetime):
+        return cell.date().isoformat()
+    if isinstance(cell, (int, float)):
+        from openpyxl.utils.datetime import from_excel
+
+        try:
+            return from_excel(cell).date().isoformat()
+        except (ValueError, OverflowError):
+            return None
+    return None
 
 
 def _extract_price(row: tuple, col_idx: int) -> float | None:
