@@ -12,11 +12,11 @@
 [![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=italo-lombardi&repository=Home-Assistant-FuelCompare&category=integration)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuelcompare_ie)
 
-> ⚠️ **Early multi-country release — testers welcome.** 27 providers are verified in Home Assistant against live upstream data (✅ Tested), 4 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 13 are currently disabled because their upstream is broken (6) or requires an API key the project lacks (7: Fuel Prices QLD, Tankerkoenig, Drivstoffpriser, **SAFPIS SA**, **Opinet (South Korea)**, **mBenzin.cz**, **Servo Saver VIC**) (⚠️ Disabled). The former fuelcompare.ie provider was removed after its site shut down on 30 June 2026 — switch affected entries to FuelFinder.ie. **If you hold a subscriber token / API key for any key-gated provider, please enable it and [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) with your results — these need testers.** See the [status legend](#supported-data-sources) below. Please install, try it out, and open an issue for any bug, missing data point, or improvement idea.
+> ⚠️ **Early multi-country release — testers welcome.** 26 providers are verified in Home Assistant against live upstream data (✅ Tested), 4 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 14 are currently disabled because their upstream is broken (7) or requires an API key the project lacks (7: Fuel Prices QLD, Tankerkoenig, Drivstoffpriser, **SAFPIS SA**, **Opinet (South Korea)**, **mBenzin.cz**, **Servo Saver VIC**) (⚠️ Disabled). The former fuelcompare.ie provider was removed after its site shut down on 30 June 2026 — switch affected entries to FuelFinder.ie. **If you hold a subscriber token / API key for any key-gated provider, please enable it and [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) with your results — these need testers.** See the [status legend](#supported-data-sources) below. Please install, try it out, and open an issue for any bug, missing data point, or improvement idea.
 
 > **Disclaimer:** This is an independent, unofficial custom integration. It is not affiliated with, endorsed by, or connected to any of the data providers it accesses. All provider names, websites, and trademarks are the property of their respective owners. This project reads publicly available data for personal, non-commercial use only.
 
-> 🇮🇪 **fuelcompare.ie users — the upstream site was shut down on 30 June 2026 and is no longer reachable.** The `ie_fuelcompare` provider is now disabled and existing entries will surface an error-severity repairs issue in Home Assistant. Please delete affected entries and re-add them using **FuelFinder.ie** or **pumps.ie** instead.
+> 🇮🇪 **fuelcompare.ie users — the upstream site was shut down on 30 June 2026 and is no longer reachable.** The `ie_fuelcompare` provider is now disabled and existing entries will surface an error-severity repairs issue in Home Assistant. Please delete affected entries and re-add them using **FuelFinder.ie** instead.
 
 ---
 
@@ -57,8 +57,8 @@ Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinat
 | Greek Ministry of Energy | 🇬🇷 Greece | Unleaded, Diesel, Premium, LPG | Location + picker | — | ✅ Tested |
 | Gasvaktin (Iceland) | 🇮🇸 Iceland | Unleaded, Diesel | Location + picker | — | ✅ Tested |
 | FuelFinder.ie | 🇮🇪 Ireland | Diesel, Petrol, Kerosene, CNG | County picker → station | — | ✅ Tested |
-| fuelcompare.ie | 🇮🇪 Ireland | Unleaded, Diesel | Numeric station ID | — | ⚠️ Disabled (site shut down on 30 June 2026 — use FuelFinder.ie or pumps.ie) |
-| pumps.ie | 🇮🇪 Ireland | Unleaded, Diesel, Petrol | Location + picker | — | ✅ Tested |
+| fuelcompare.ie | 🇮🇪 Ireland | Unleaded, Diesel | Numeric station ID | — | ⚠️ Disabled (site shut down on 30 June 2026 — use FuelFinder.ie) |
+| pumps.ie | 🇮🇪 Ireland | Unleaded, Diesel, Petrol | Location + picker | — | ⚠️ Disabled (domain stopped resolving, December 2026) |
 | MIMIT/MASE (Italy) | 🇮🇹 Italy | Unleaded, Diesel, LPG, CNG | Location + picker | — | ✅ Tested |
 | Saurida (Lithuania) | 🇱🇹 Lithuania | Unleaded, Diesel, Premium, LPG | Location + picker | — | ✅ Tested |
 | carbu.com Luxembourg | 🇱🇺 Luxembourg | Unleaded, Diesel, LPG, CNG | Location + picker | — | ⚠️ Disabled (upstream unavailable — use petrol.lu) |

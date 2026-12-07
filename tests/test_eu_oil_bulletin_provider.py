@@ -180,10 +180,10 @@ def test_capabilities_include_coordinator_sentinels() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_constructor_defaults_to_eu27() -> None:
-    """Constructor defaults station_id to 'EU27' when not supplied."""
+def test_constructor_defaults_to_euro() -> None:
+    """Constructor defaults station_id to 'EURO' (the row the feed publishes)."""
     provider = EuOilBulletinProvider()
-    assert provider._station_id == "EU27"
+    assert provider._station_id == "EURO"
 
 
 def test_constructor_uppercases_station_id() -> None:
@@ -563,6 +563,20 @@ async def test_async_fetch_eu27_aggregate() -> None:
 
     assert data["source_station_id"] == "EU27"
     assert data["diesel"] == pytest.approx(1.67, abs=0.0001)
+
+
+@_skip_if_no_openpyxl
+async def test_async_fetch_eu27_falls_back_to_euro_when_absent() -> None:
+    """Current bulletins have no EU row: EU27 (old default) reads the Euro Area."""
+    wb_bytes = _make_bulletin_workbook(
+        [("Euro area", 1830.0, 1680.0, 930.0, 830.0, 730.0, 630.0)]
+    )
+    session = _make_session(_make_mock_response(200, body=wb_bytes))
+
+    data = await _make_provider("EU27").async_fetch(session, "EU27")
+
+    assert data["source_station_id"] == "EURO"
+    assert data["diesel"] == pytest.approx(1.68, abs=0.0001)
 
 
 @_skip_if_no_openpyxl

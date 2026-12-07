@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.0] - 2026-12-07
 
+> 🧪 **Testers wanted — key-gated providers.** Seven providers ship **disabled** because they need an API key or subscriber token the project doesn't have: **Fuel Prices QLD**, **Tankerkoenig (Germany)**, **Drivstoffpriser (Norway)**, **SAFPIS (South Australia)**, **Opinet (South Korea)**, **mBenzin.cz (Czech Republic)** and **Servo Saver VIC**. If you hold a key, please enable the provider and [open an issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) with your results.
+
+### Known issues
+- **Luxembourg (`lu_petrol`)** — petrol.lu is currently down (its site returns an error page); setup aborts until it recovers. EU Oil Bulletin Luxembourg works meanwhile.
+- **Montenegro (`me_fuel`)** — data.gov.me is unreachable from some networks; entries retry until it answers.
+- **Czech Republic (`cz_ccs`)** — its only source has not updated since July 2026; check the `lastupdated` attribute before relying on the price.
+
 ### Added
 - **New provider: Belgium heating-oil max price** — `be_mazout`, the official SPF Économie daily maximum heating-oil (mazout) price via the keyless in4fuels.be mirror → `kerosene`; a single national pseudo-station.
 - **New provider: Govern d'Andorra (Andorra)** — `ad_govern`, keyless official Govern d'Andorra feed; ~55 per-station prices by parish (gasolina 95/98 → unleaded/premium, gasoil → diesel, heating gasoil → kerosene).
@@ -32,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **New repairs/trigger strings translated into all 40 non-English locales** — `provider_stale`, `setup_failed`, and the `price_changed` trigger, native-speaker validated.
 - **Servo Saver VIC (`au_vic`) kept disabled** — still off (keyed, untested); retains DEBUG diagnostics for testers (API key never logged).
+- **pumps.ie (`ie_pumps`) disabled** — the domain stopped resolving in December 2026; hidden from new setups, existing entries raise a setup repair. Use FuelFinder.ie.
 
 ### Fixed
 - **Price movement now survives a restart** — the price sensor restores its last recorded value on startup, so the card's movement arrow shows on the first post-restart poll instead of staying blank for ~2 polls.
@@ -56,6 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Netherlands (`nl_anwb`) "last updated" read "in EUR"** — now shows the bulletin date.
 - **Croatia (`hr_mzoe`) showed stale kuna-scale prices (e.g. €10.49/L) at ~30 stations** — values above €3/L are now treated as no price.
 - **Croatia (`hr_mzoe`) county was always empty and the county picker listed every station** — county now resolved from the station's settlement (stations whose county can't be resolved still appear in every county list).
+- **EU Oil Bulletin default station failed ("country 'EU27' not found")** — current bulletins publish no EU-wide row; `EU27` (the old default and setup hint) now falls back to the Euro Area aggregate, and the default is `EURO`.
+- **Slovenia (`si_goriva`) premium was always empty** — no Slovenian station publishes 98; Eurosuper 100 now fills `premium_unleaded`.
 
 ### Internal
 - Live smoke tests for disabled providers (`ba_fuel`, `es_minetur`, `lu_carbu`, `fi_tankille`) now skip while disabled instead of failing, and resume if re-enabled.

@@ -2404,7 +2404,9 @@ def test_disabled_provider_hidden_from_provider_list(
     # one, confirm it's gone from the picker list, others stay.
     # NB: ie_fuelcompare is permanently DISABLED (site shut down 2026-06-30)
     # so it's the wrong subject for this assertion — pick a currently-live
-    # provider and flip it instead.
+    # provider and flip it instead. ie_pumps ships DISABLED since 0.8.0 (DNS
+    # dead); re-enable it here so Ireland has two candidates to compare.
+    monkeypatch.setattr(IePumpsProvider, "DISABLED", False)
     keys_before = {k for k, _ in _providers_for_country("IE")}
     assert IEFuelFinderProvider.PROVIDER_KEY in keys_before
     assert IePumpsProvider.PROVIDER_KEY in keys_before

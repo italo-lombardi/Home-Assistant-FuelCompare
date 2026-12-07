@@ -26,7 +26,10 @@ Station object fields (all inside the ``results`` array):
 Fuel key mapping (Slovenian field names → StationData keys):
   "95"           → unleaded         (Eurosuper 95)
   "dizel"        → diesel           (NOTE: Slovenian spelling, not "diesel")
-  "98"           → premium_unleaded (Eurosuper 98)
+  "98"           → premium_unleaded (Eurosuper 98; no Slovenian station
+                   publishes it in practice)
+  "100"          → premium_unleaded fallback (Eurosuper 100 — the premium
+                   grade Slovenian stations actually sell)
   "avtoplin-lpg" → lpg              (autogas / LPG)
 
 Brand resolution: GET https://goriva.si/api/v1/franchise/ returns all
@@ -498,6 +501,8 @@ def _parse_station(
     diesel = _parse_price(prices_raw.get("dizel"))  # Slovenian spelling — critical
     unleaded = _parse_price(prices_raw.get("95"))
     premium_unleaded = _parse_price(prices_raw.get("98"))
+    if premium_unleaded is None:
+        premium_unleaded = _parse_price(prices_raw.get("100"))
     lpg = _parse_price(prices_raw.get("avtoplin-lpg"))
 
     franchise_pk = station.get("franchise")

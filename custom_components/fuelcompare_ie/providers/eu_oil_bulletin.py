@@ -215,18 +215,17 @@ class EuOilBulletinProvider(BaseProvider):
 
     STATION_ID_HINT = (
         "Enter the ISO 3166-1 alpha-2 country code (e.g. 'DE' for Germany, "
-        "'FR' for France). Use 'EU27' for the EU-wide weighted average or "
-        "'EURO' for the Euro Area aggregate."
+        "'FR' for France). Use 'EURO' for the Euro Area aggregate."
     )
 
-    def __init__(self, station_id: str = "EU27") -> None:
+    def __init__(self, station_id: str = "EURO") -> None:
         """Initialise the provider.
 
         Args:
-            station_id:  ISO country code or aggregate key ('EU27', 'EURO').
+            station_id:  ISO country code or aggregate key ('EURO').
                          Stored for use in async_fetch.
         """
-        self._station_id = station_id.upper() if station_id else "EU27"
+        self._station_id = station_id.upper() if station_id else "EURO"
 
     # ── Public interface ──────────────────────────────────────────────────────
 
@@ -316,8 +315,13 @@ class EuOilBulletinProvider(BaseProvider):
         finally:
             wb.close()
 
-        # Look up the requested country
+        # Look up the requested country. The bulletin has published an EU-wide
+        # row in some editions but not current ones; EU27 was the old default
+        # and setup hint, so fall back to the Euro Area aggregate when absent.
         record = rows_parsed.get(country_code)
+        if record is None and country_code == "EU27":
+            country_code = "EURO"
+            record = rows_parsed.get(country_code)
         if record is None:
             available = sorted(rows_parsed.keys())
             raise ProviderError(
