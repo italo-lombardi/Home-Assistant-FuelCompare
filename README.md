@@ -22,7 +22,7 @@
 
 ## What this is
 
-A [Home Assistant](https://www.home-assistant.io/) custom integration that tracks live fuel prices and station information from 39 providers across 31 countries (plus an EU-wide regional source). Each station you configure creates a set of sensors covering prices, opening hours, location, and real-time open/closed status.
+A [Home Assistant](https://www.home-assistant.io/) custom integration that tracks live fuel prices and station information from 40 providers across 31 countries (plus an EU-wide regional source). Each station you configure creates a set of sensors covering prices, opening hours, location, and real-time open/closed status.
 
 Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinator`. Most providers require no API key.
 
@@ -30,7 +30,7 @@ Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinat
 
 ## Supported Data Sources
 
-39 providers across 31 countries (plus EU). Select a country in the config flow to see available providers.
+40 providers across 31 countries (plus EU). Select a country in the config flow to see available providers.
 
 | Provider | Country | Key Fuel Types | Lookup | Requires API Key | Status |
 |----------|---------|----------------|--------|------------------|--------|
