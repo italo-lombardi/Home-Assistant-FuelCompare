@@ -23,9 +23,16 @@ consumer-relevant figure — and map it to the existing ``kerosene`` key (the
 project's heating-oil convention). No new fuel key, no translations.
 
 This is a single national pseudo-station (COUNTRY=BE), like lu_petrol /
-eu_oil_bulletin. No per-station data exists. Attribution: official SPF Économie
-max prices, republished by in4fuels.be (non-commercial reproduction permitted
-with source attribution per their terms).
+eu_oil_bulletin. No per-station data exists.
+
+Attribution / terms: the figures are the official SPF Économie / FOD Economie
+maximum prices (public-sector regulated data), republished by in4fuels.be.
+in4fuels' site terms permit this reuse — verbatim: "La reproduction,
+communication et mise à disposition au public … à des fins non commerciales
+sont autorisées, à condition d'en mentionner la source." (Non-commercial
+reproduction allowed, provided the source is credited.) robots.txt allows all.
+This free, non-commercial OSS integration cites in4fuels / SPF Économie as the
+source accordingly.
 
 POLL_INTERVAL_SECONDS = 86400 (official price updates once daily).
     STATION_PAGE_URL: ClassVar[str] = SOURCE_URL
