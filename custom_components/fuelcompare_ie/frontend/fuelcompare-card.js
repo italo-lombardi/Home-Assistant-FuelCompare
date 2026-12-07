@@ -102,17 +102,67 @@ class FuelCompareCard extends LitElement {
     );
   }
 
-  _entityBySuffix(suffix) {
-    // unique_id is `${DOMAIN}_${station_id}_${suffix}`; match the tail.
-    const ent = this._deviceEntities().find((e) =>
-      (e.unique_id || "").endsWith(`_${suffix}`)
+  // Live states for this device's entities. We bind off LIVE STATE, not the
+  // entity-registry unique_id: the frontend hass.entities registry does NOT
+  // carry unique_id, so matching on it finds nothing (the "No fuel prices"
+  // bug). The price sensors expose a `fuel_type` state attribute, which IS
+  // frontend-visible, so that is the reliable key.
+  _deviceStates() {
+    const out = [];
+    for (const e of this._deviceEntities()) {
+      const st = this.hass.states[e.entity_id];
+      if (st) out.push(st);
+    }
+    return out;
+  }
+
+  // The price state for a fuel key, matched by its `fuel_type` attribute.
+  _priceState(fuelKey) {
+    return this._deviceStates().find(
+      (st) => st.attributes && st.attributes.fuel_type === fuelKey
     );
-    return ent ? this.hass.states[ent.entity_id] : undefined;
+  }
+
+  // A non-price entity (brand / provider label / is_open) by the tail of its
+  // entity_id. Best-effort: entity_ids are user-renameable, but default names
+  // carry the translation key, which is enough for the header extras. Prefer
+  // binary_sensor device_class for the open state so a rename can't hide it.
+  _byIdSuffix(suffix, domainPrefix) {
+    for (const e of this._deviceEntities()) {
+      if (domainPrefix && !e.entity_id.startsWith(domainPrefix)) continue;
+      if (e.entity_id.endsWith(`_${suffix}`)) return this.hass.states[e.entity_id];
+    }
+    return undefined;
+  }
+
+  _openState() {
+    // Match the open binary_sensor by its entity_id tail. The shipped
+    // StationIsOpenBinarySensor sets no device_class, so the entity_id suffix
+    // (translation_key `is_open` → sensor id ends `_is_open`) is the handle.
+    for (const e of this._deviceEntities()) {
+      if (e.entity_id.startsWith("binary_sensor.") && /_is_open$/.test(e.entity_id)) {
+        return this.hass.states[e.entity_id];
+      }
+    }
+    return undefined;
   }
 
   _deviceName() {
     const dev = this.hass?.devices?.[this._config.device];
     return this._config.title || dev?.name_by_user || dev?.name || "Fuel Compare";
+  }
+
+  // Open HA's more-info dialog for an entity — the standard click behaviour,
+  // same event the built-in cards fire.
+  _moreInfo(entityId) {
+    if (typeof entityId !== "string" || !entityId) return;
+    this.dispatchEvent(
+      new CustomEvent("hass-more-info", {
+        detail: { entityId },
+        bubbles: true,
+        composed: true,
+      })
+    );
   }
 
   render() {
@@ -126,17 +176,21 @@ class FuelCompareCard extends LitElement {
 
     // Collect the fuel price states that exist AND have a numeric value.
     const tiles = [];
-    let currency = "";
     for (const key of FUEL_KEYS) {
-      const st = this._entityBySuffix(key);
+      const st = this._priceState(key);
       if (!st) continue;
       const val = Number(st.state);
-      if (st.state == null || st.state === "unknown" || st.state === "unavailable" || Number.isNaN(val)) {
+      if (
+        st.state == null ||
+        st.state === "unknown" ||
+        st.state === "unavailable" ||
+        Number.isNaN(val)
+      ) {
         continue;
       }
-      currency = currency || st.attributes.unit_of_measurement || "";
       tiles.push({
         key,
+        entity_id: st.entity_id,
         value: val,
         unit: st.attributes.unit_of_measurement || "",
         direction: st.attributes.price_direction || null,
@@ -147,9 +201,9 @@ class FuelCompareCard extends LitElement {
       });
     }
 
-    const brand = this._entityBySuffix("brand");
-    const provider = this._entityBySuffix("provider_label");
-    const isOpen = this._entityBySuffix("is_open");
+    const brand = this._byIdSuffix("brand", "sensor.");
+    const provider = this._byIdSuffix("provider_label", "sensor.");
+    const isOpen = this._openState();
     const subtitle =
       (brand && brand.state && brand.state !== "unknown" ? brand.state : "") ||
       (provider && provider.state !== "unknown" ? provider.state : "");
@@ -179,25 +233,50 @@ class FuelCompareCard extends LitElement {
   _tile(t) {
     const dir = this._config.show_movement ? t.direction : null;
     const arrow =
-      dir === "up" ? "▲" : dir === "down" ? "▼" : dir === "unchanged" ? "–" : "";
+      dir === "up" ? "▲" : dir === "down" ? "▼" : dir === "unchanged" ? "▬" : "";
     const dirClass =
       dir === "up" ? "up" : dir === "down" ? "down" : dir === "unchanged" ? "flat" : "";
+    // Show the signed change amount next to the arrow when we have a non-zero
+    // delta, so movement is actually legible (an arrow alone is easy to miss).
+    const delta =
+      typeof t.change === "number" && t.change !== 0
+        ? `${t.change > 0 ? "+" : ""}${t.change.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 3,
+          })}`
+        : "";
     const price = t.value.toLocaleString(undefined, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 3,
     });
     return html`
-      <div class="tile ${t.stale ? "stale" : ""}">
+      <div
+        class="tile ${t.stale ? "stale" : ""}"
+        role="button"
+        tabindex="0"
+        title="Show details"
+        @click=${() => this._moreInfo(t.entity_id)}
+        @keydown=${(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            this._moreInfo(t.entity_id);
+          }
+        }}
+      >
         <div class="tile-top">
           <ha-icon icon="${t.icon}"></ha-icon>
           ${t.stale ? html`<span class="badge" title="Price may be stale">stale</span>` : ""}
         </div>
         <div class="price">
           ${t.unit ? html`<span class="cur">${t.unit}</span>` : ""}${price}
-          ${arrow
-            ? html`<span class="arrow ${dirClass}" title="${t.change ?? ""}">${arrow}</span>`
-            : ""}
         </div>
+        ${arrow
+          ? html`<div class="movement ${dirClass}">
+              <span class="arrow">${arrow}</span>${delta
+                ? html`<span class="delta">${delta}</span>`
+                : ""}
+            </div>`
+          : ""}
         <div class="label">${t.label}</div>
       </div>
     `;
@@ -251,7 +330,12 @@ class FuelCompareCard extends LitElement {
         display: flex;
         flex-direction: column;
         gap: 4px;
+        cursor: pointer;
         transition: transform 0.1s ease;
+      }
+      .tile:focus-visible {
+        outline: 2px solid var(--primary-color);
+        outline-offset: 2px;
       }
       .tile:hover {
         transform: translateY(-2px);
@@ -285,18 +369,25 @@ class FuelCompareCard extends LitElement {
         color: var(--secondary-text-color);
         margin-right: 2px;
       }
-      .arrow {
-        font-size: 0.9rem;
-        margin-left: 4px;
+      .movement {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
       }
-      .arrow.up {
+      .movement.up {
         color: #c62828;
       }
-      .arrow.down {
+      .movement.down {
         color: #2e7d32;
       }
-      .arrow.flat {
+      .movement.flat {
         color: var(--secondary-text-color);
+      }
+      .arrow {
+        font-size: 0.85rem;
       }
       .label {
         font-size: 0.8rem;
