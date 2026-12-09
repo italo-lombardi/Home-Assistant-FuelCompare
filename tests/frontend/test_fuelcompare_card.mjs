@@ -615,3 +615,22 @@ test("editor offers show_history only when the station has prices", () => {
   names = bare._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
   assert.ok(!names.includes("show_history"));
 });
+
+// ── price-change formatting ──────────────────────────────────────────────────
+
+test("formatDelta hides moves below display precision (no '-0.00')", () => {
+  const fn = extractFunction("formatDelta");
+  assert.equal(fn(-0.0004), "");
+  assert.equal(fn(0.0004), "");
+  assert.equal(fn(0), "");
+  assert.equal(fn(undefined), "");
+  assert.match(fn(-0.001), /^-0[.,]001$/);
+  assert.match(fn(0.012), /^\+0[.,]012$/);
+});
+
+test("_tile treats a sub-precision move as unchanged, not up/down", () => {
+  assert.match(
+    cardSource,
+    /if \(!delta && \(dir === "up" \|\| dir === "down"\)\) dir = "unchanged";/,
+  );
+});

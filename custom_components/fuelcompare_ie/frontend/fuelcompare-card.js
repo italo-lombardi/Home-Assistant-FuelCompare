@@ -7,10 +7,10 @@
  *
  * No build step: this is the final artifact, served by the integration from
  * custom_components/fuelcompare_ie/frontend/ and auto-registered as a Lovelace
- * resource. Keep CARD_VERSION in sync with manifest.json "version".
+ * resource. Bump CARD_VERSION only when the card itself changes.
  */
 
-const CARD_VERSION = "0.8.0";
+const CARD_VERSION = "0.8.1";
 
 console.info(
   `%c FUELCOMPARE-CARD %c v${CARD_VERSION} `,
@@ -44,6 +44,17 @@ const FUEL_KEYS = Object.keys(FUELS);
 const DOMAIN = "fuelcompare_ie";
 
 const HISTORY_DAYS = 7;
+
+// Signed price change at the card's display precision (max 3 decimals), or ""
+// when the move is too small to show (|change| < 0.0005 would render "-0.00"
+// next to a coloured arrow). The tile then shows the flat "unchanged" marker.
+function formatDelta(change) {
+  if (typeof change !== "number" || Math.round(change * 1000) === 0) return "";
+  return `${change > 0 ? "+" : ""}${change.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 3,
+  })}`;
+}
 
 // Build an SVG polyline "x,y x,y …" for a sparkline from a series of numbers,
 // scaled to fit a w×h box (y inverted so higher price = higher on screen).
@@ -501,20 +512,16 @@ class FuelCompareCard extends LitElement {
   }
 
   _tile(t) {
-    const dir = this._config.show_movement ? t.direction : null;
+    // Show the signed change amount next to the arrow, so movement is actually
+    // legible (an arrow alone is easy to miss). A move below display precision
+    // is shown as unchanged rather than a coloured arrow beside "-0.00".
+    const delta = formatDelta(t.change);
+    let dir = this._config.show_movement ? t.direction : null;
+    if (!delta && (dir === "up" || dir === "down")) dir = "unchanged";
     const arrow =
       dir === "up" ? "▲" : dir === "down" ? "▼" : dir === "unchanged" ? "▬" : "";
     const dirClass =
       dir === "up" ? "up" : dir === "down" ? "down" : dir === "unchanged" ? "flat" : "";
-    // Show the signed change amount next to the arrow when we have a non-zero
-    // delta, so movement is actually legible (an arrow alone is easy to miss).
-    const delta =
-      typeof t.change === "number" && t.change !== 0
-        ? `${t.change > 0 ? "+" : ""}${t.change.toLocaleString(undefined, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 3,
-          })}`
-        : "";
     const price = t.value.toLocaleString(undefined, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 3,
