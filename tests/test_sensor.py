@@ -1174,6 +1174,26 @@ def test_price_direction_unchanged() -> None:
     assert attrs["price_direction"] == "unchanged"
 
 
+def test_price_delta_ignores_sub_display_precision_after_restore() -> None:
+    """Raw 4-dp price vs restored 3-dp state must not fake a movement."""
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.8274})
+    object.__setattr__(sensor.coordinator, "previous_data", None)
+    object.__setattr__(sensor.coordinator, "is_stale", False)
+    sensor._restored_price = 1.827
+    attrs = sensor.extra_state_attributes
+    assert attrs["price_previous"] == 1.827
+    assert attrs["price_change"] == 0
+    assert attrs["price_direction"] == "unchanged"
+
+
+def test_price_delta_compares_raw_polls_at_display_precision() -> None:
+    """Two raw polls differing only past the 3rd decimal are unchanged."""
+    attrs = _fuel_sensor_with_prev(1.3488, 1.3491).extra_state_attributes
+    assert attrs["price_previous"] == 1.349
+    assert attrs["price_change"] == 0
+    assert attrs["price_direction"] == "unchanged"
+
+
 def test_price_delta_absent_without_previous() -> None:
     """No previous_data and no restored baseline → no delta attrs."""
     sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})

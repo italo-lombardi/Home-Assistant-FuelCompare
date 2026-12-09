@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Fuel Finder (UK): Is Open was always on** (except temporary closures) — it now follows the station's opening hours. Opening Hours also no longer drops days listed as 00:00–00:00 (open all day) or windows starting at midnight (e.g. 00:00–22:00).
 - **FuelWatch (WA): Is Open was a guess** (on whenever any hours were listed) — the real opening hours are now parsed (24 hours, per day, day ranges, closed days) and exposed as a new **Opening Hours** sensor. Stations that list no hours now show Is Open as unavailable instead of always closed.
 - **Card: tiny price moves showed as "▲ +0.00" / "▼ -0.00"** — a change smaller than the card's 3-decimal display (common with the EC Weekly Oil Bulletin) now shows as unchanged instead of a coloured arrow beside a zero.
+- **Price Change showed a fake move after every restart** — the change is now computed at the price's 3-decimal precision, so a 4-decimal source (e.g. EC Weekly Oil Bulletin) no longer reports ±0.0004 against the restored price until the next real update.
 - **Icons: CNG used a CO₂ molecule and Has Price a euro sign** — CNG now uses a gas cylinder (it is compressed methane, not CO₂), and Has Price a price tag, since most providers do not price in euro.
 - **Card: Italian full-service (Servito) prices were missing** — the card now shows the Unleaded (Servito) and Diesel (Servito) tiles from the MIMIT/MASE provider alongside the self-service prices.
 

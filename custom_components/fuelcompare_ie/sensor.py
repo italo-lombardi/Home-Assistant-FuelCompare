@@ -343,7 +343,12 @@ class FuelPriceSensor(
             # previous_data — never override a real previous poll.
             previous = self._restored_price
         if isinstance(current, (int, float)) and isinstance(previous, (int, float)):
-            delta = round(current - previous, 4)
+            # Compare at the state's 3-dp precision: the restored baseline is
+            # the rounded state, so a raw 4-dp current (e.g. EC Bulletin
+            # 1.8274 vs restored 1.827) would otherwise fake a move after
+            # every restart.
+            previous = round(previous, 3)
+            delta = round(round(current, 3) - previous, 3)
             attrs["price_previous"] = previous
             attrs["price_change"] = delta
             attrs["price_direction"] = (
