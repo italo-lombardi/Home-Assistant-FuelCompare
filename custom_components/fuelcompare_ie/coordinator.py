@@ -19,6 +19,7 @@ from homeassistant.helpers.issue_registry import (
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, EVENT_PRICE_CHANGED, STALE_FETCH_INTERVAL_MULTIPLIER
+from .providers._hours import station_timezone
 from .providers.base import (
     FUEL_PRICE_KEYS,
     BaseProvider,
@@ -82,6 +83,10 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
     @property
     def provider_currency(self) -> str:
         return self._provider.CURRENCY
+
+    @property
+    def provider_timezone(self) -> str | None:
+        return station_timezone(self._provider)
 
     def get_provider_station_page_url(self, station_id: str) -> str | None:
         """Return station page URL from provider — per-station or homepage fallback."""

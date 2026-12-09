@@ -117,6 +117,7 @@ class AuVicProvider(BaseProvider):
     """
 
     COUNTRY = "AU"
+    TIMEZONE: ClassVar[str | None] = "Australia/Melbourne"
     PROVIDER_KEY = "au_vic"
     LABEL = "Servo Saver VIC (Australia)"
     CONFIG_MODE = "station_id"
@@ -487,9 +488,6 @@ def _build_station_data(entry: dict[str, Any]) -> StationData:
         "latitude": _to_float(loc.get("latitude")),
         "longitude": _to_float(loc.get("longitude")),
         "phone": fs.get("contactPhone") or None,
-        # ponytail: is_open is evaluated each minute by the binary sensor in
-        # the HA time zone, not Australia/Melbourne. Correct for VIC installs;
-        # convert here if users outside Victoria need it.
         "opening_hours": _build_opening_hours(fs.get("openingHours")),
         "lastupdated": entry.get("updatedAt") or None,
         "source_station_id": fs.get("id") or None,

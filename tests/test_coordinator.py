@@ -165,6 +165,7 @@ async def test_metadata_properties(hass: HomeAssistant) -> None:
     provider.LABEL = "Meta Label"
     provider.COUNTRY = "XX"
     provider.CURRENCY = "£"
+    provider.TIMEZONE = "Australia/Perth"
     provider.get_station_page_url = MagicMock(return_value="https://example.com/s1")
 
     coordinator = FuelCompareIECoordinator(hass, provider, "s1")
@@ -173,6 +174,7 @@ async def test_metadata_properties(hass: HomeAssistant) -> None:
     assert coordinator.provider_key == "meta_test"
     assert coordinator.provider_country == "XX"
     assert coordinator.provider_currency == "£"
+    assert coordinator.provider_timezone == "Australia/Perth"
     assert coordinator.get_provider_station_page_url("s1") == "https://example.com/s1"
 
 

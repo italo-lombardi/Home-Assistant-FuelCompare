@@ -13,8 +13,8 @@ from custom_components.fuelcompare_ie.providers.au_fuelwatch import (
     AuFuelwatchProvider,
     _build_display_label,
     _make_station_id,
-    _parse_is_open,
     _parse_lat_lng,
+    _parse_opening_hours,
     _parse_price,
     _parse_rss_items,
     _parse_station_base,
@@ -210,9 +210,9 @@ def test_capabilities_include_station_fields() -> None:
 
 
 def test_capabilities_include_operational_fields() -> None:
-    """CAPABILITIES includes is_open and lastupdated."""
+    """CAPABILITIES includes opening_hours (drives Is Open) and lastupdated."""
     caps = AuFuelwatchProvider.CAPABILITIES
-    assert "is_open" in caps
+    assert "opening_hours" in caps
     assert "lastupdated" in caps
 
 
@@ -501,33 +501,41 @@ def test_parse_lat_lng_empty_string() -> None:
 
 
 # ---------------------------------------------------------------------------
-# _parse_is_open
+# _parse_opening_hours — formats seen live across all WA regions (Dec 2026)
 # ---------------------------------------------------------------------------
 
-
-def test_parse_is_open_with_open_schedule() -> None:
-    """_parse_is_open returns True when site-features contains 'Open'."""
-    assert _parse_is_open("Fuel Cards EFTPOS, Open Mon: 06:00-22:00") is True
-
-
-def test_parse_is_open_with_lowercase_open() -> None:
-    """_parse_is_open returns True for lowercase 'open' in site-features."""
-    assert _parse_is_open("open 24 hours") is True
+_SEVEN_DAYS = (
+    "Open Mon: 05:00-22:00, Tue: 05:00-22:00, Wed: 05:00-22:00, "
+    "Thu: 05:00-22:00, Fri: 05:00-22:00, Sat: 06:00-21:00, Sun: 06:00-21:00"
+)
 
 
-def test_parse_is_open_no_schedule_text() -> None:
-    """_parse_is_open returns False when no schedule text is present."""
-    assert _parse_is_open("Fuel Cards EFTPOS ATM") is False
-
-
-def test_parse_is_open_none_input() -> None:
-    """_parse_is_open returns None for None input."""
-    assert _parse_is_open(None) is False
-
-
-def test_parse_is_open_empty_string() -> None:
-    """_parse_is_open returns None for empty string."""
-    assert _parse_is_open("") is False
+@pytest.mark.parametrize(
+    ("features", "expected"),
+    [
+        ("Open 24 hours", "24/7"),
+        ("Pumped AdBlue Truck Friendly, Open 24 hours", "24/7"),
+        (_SEVEN_DAYS, "Mo-Fr 05:00-22:00; Sa-Su 06:00-21:00"),
+        (
+            (
+                "Toilets EFTPOS Air Ice, Open Mon-Fri: 06:30-18:30, "
+                "Sat: 07:00-18:00, Sun: 08:30-16:30"
+            ),
+            "Mo-Fr 06:30-18:30; Sa 07:00-18:00; Su 08:30-16:30",
+        ),
+        (
+            _SEVEN_DAYS.replace("Sun: 06:00-21:00", "Sun: -"),
+            "Mo-Fr 05:00-22:00; Sa 06:00-21:00; Su closed",
+        ),
+        ("Fuel Cards EFTPOS ATM", None),
+        ("Open", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_parse_opening_hours(features, expected) -> None:
+    """site-features opening hours become an OSM opening_hours string."""
+    assert _parse_opening_hours(features) == expected
 
 
 # ---------------------------------------------------------------------------
@@ -588,26 +596,26 @@ def test_parse_station_base_lat_lng_parsed_to_float() -> None:
     assert data["longitude"] == pytest.approx(115.83773700)
 
 
-def test_parse_station_base_is_open_true_when_schedule_present() -> None:
-    """_parse_station_base derives is_open=True when site-features contains 'Open'."""
+def test_parse_station_base_opening_hours_when_schedule_present() -> None:
+    """_parse_station_base parses site-features into opening_hours."""
     item = {
         "site-features": "Open Mon: 06:00-22:00",
         "latitude": "-31.80275800",
         "longitude": "115.83773700",
     }
     data = _parse_station_base(item, _STATION_ID)
-    assert data["is_open"] is True
+    assert data["opening_hours"] == "Mo 06:00-22:00"
 
 
-def test_parse_station_base_is_open_none_when_no_schedule() -> None:
-    """_parse_station_base sets is_open=None when no schedule info present."""
+def test_parse_station_base_opening_hours_none_when_no_schedule() -> None:
+    """_parse_station_base sets opening_hours=None when no schedule info present."""
     item = {
         "site-features": None,
         "latitude": "-31.80275800",
         "longitude": "115.83773700",
     }
     data = _parse_station_base(item, _STATION_ID)
-    assert data["is_open"] is False
+    assert data["opening_hours"] is None
 
 
 def test_parse_station_base_lastupdated_from_date() -> None:
@@ -829,8 +837,8 @@ async def test_async_fetch_success_identity_fields_populated() -> None:
     assert data["longitude"] == pytest.approx(float(_STATION_LNG))
 
 
-async def test_async_fetch_success_is_open_true() -> None:
-    """async_fetch sets is_open=True when site-features contains 'Open'."""
+async def test_async_fetch_success_opening_hours() -> None:
+    """async_fetch exposes the parsed opening hours."""
     body = _rss_bytes(site_features="Fuel Cards EFTPOS, Open Mon: 06:00-22:00")
 
     def _fresh_resp():
@@ -840,11 +848,11 @@ async def test_async_fetch_success_is_open_true() -> None:
     provider = AuFuelwatchProvider(_STATION_ID)
     data = await provider.async_fetch(session, _STATION_ID)
 
-    assert data["is_open"] is True
+    assert data["opening_hours"] == "Mo 06:00-22:00"
 
 
-async def test_async_fetch_success_is_open_none() -> None:
-    """async_fetch sets is_open=None when site-features has no schedule text."""
+async def test_async_fetch_success_opening_hours_none() -> None:
+    """async_fetch sets opening_hours=None when site-features has no schedule."""
     body = _rss_bytes(site_features="Fuel Cards EFTPOS ATM")
 
     def _fresh_resp():
@@ -854,7 +862,7 @@ async def test_async_fetch_success_is_open_none() -> None:
     provider = AuFuelwatchProvider(_STATION_ID)
     data = await provider.async_fetch(session, _STATION_ID)
 
-    assert data["is_open"] is False
+    assert data["opening_hours"] is None
 
 
 async def test_async_fetch_uses_region_code_in_request() -> None:

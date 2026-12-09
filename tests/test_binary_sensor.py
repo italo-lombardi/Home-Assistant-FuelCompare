@@ -6,6 +6,7 @@ import json
 from datetime import datetime, timezone
 from datetime import time as dt_time
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
 from homeassistant.core import is_callback
 
@@ -25,6 +26,7 @@ from tests.test_sensor import _make_coordinator
 def _make_binary_sensor(data: dict | None) -> StationIsOpenBinarySensor:
     """Return a StationIsOpenBinarySensor with a mocked coordinator."""
     coord = MagicMock()
+    coord.provider_timezone = None  # HA time zone
     coord.data = data
     coord.last_update_success = True
     sensor = object.__new__(StationIsOpenBinarySensor)
@@ -245,6 +247,7 @@ async def test_is_open_available_with_data_after_failure() -> None:
         "Sunday": "6a.m.-10p.m.",
     }
     coord = MagicMock()
+    coord.provider_timezone = None  # HA time zone
     coord.data = {"working_hours": json.dumps(hours)}
     coord.last_update_success = False
     sensor = object.__new__(StationIsOpenBinarySensor)
@@ -265,6 +268,7 @@ async def test_is_open_available_with_data_after_failure() -> None:
 async def test_is_open_unavailable_when_no_data() -> None:
     """is_open binary sensor is unavailable when coordinator has no data at all."""
     coord = MagicMock()
+    coord.provider_timezone = None  # HA time zone
     coord.data = None
     coord.last_update_success = False
     sensor = object.__new__(StationIsOpenBinarySensor)
@@ -277,6 +281,7 @@ async def test_is_open_unavailable_when_no_data() -> None:
 async def test_is_open_unavailable_when_working_hours_missing() -> None:
     """is_open binary sensor is unavailable when working_hours field is missing."""
     coord = MagicMock()
+    coord.provider_timezone = None  # HA time zone
     coord.data = {"unleaded": 1.85}
     coord.last_update_success = True
     sensor = object.__new__(StationIsOpenBinarySensor)
@@ -841,6 +846,7 @@ def test_is_on_uses_single_now_snapshot_for_day_and_time() -> None:
 async def test_is_open_reevaluates_every_minute() -> None:
     """is_open registers a per-minute tick that rewrites state, removed on unload."""
     sensor = _make_binary_sensor({"opening_hours": "Mo-Su 07:00-23:00"})
+    sensor.coordinator.provider_timezone = "Australia/Perth"
     sensor.hass = MagicMock()
     sensor.async_on_remove = MagicMock()
     sensor.async_write_ha_state = MagicMock()
@@ -858,7 +864,25 @@ async def test_is_open_reevaluates_every_minute() -> None:
 
     assert track.call_args.kwargs == {"second": 0}
     sensor.async_on_remove.assert_called_once_with(unsub)
+    assert sensor._tz == ZoneInfo("Australia/Perth")  # resolved off-loop, once
     tick = track.call_args.args[1]
     assert is_callback(tick)  # else HA runs it in a worker thread
     tick(datetime(2026, 12, 9, 7, 0, tzinfo=timezone.utc))
     sensor.async_write_ha_state.assert_called_once()
+
+
+def test_is_on_evaluates_hours_in_station_time_zone() -> None:
+    """Opening hours are station-local: a Perth station is judged in Perth time."""
+    import homeassistant.util.dt as _dt
+
+    sensor = _make_binary_sensor({"opening_hours": "Mo-Su 06:00-22:00"})
+    sensor._tz = ZoneInfo("Australia/Perth")  # UTC+8, no DST
+    # 23:30 UTC Sunday = 07:30 Monday in Perth → open; HA zone (UTC) says closed.
+    utc_now = datetime(2026, 12, 6, 23, 30, tzinfo=timezone.utc)
+    with patch.object(
+        _dt, "now", side_effect=lambda tz=None: utc_now.astimezone(tz or timezone.utc)
+    ):
+        assert sensor.is_on is True
+        sensor._tz = None
+        utc_now = datetime(2026, 12, 6, 22, 30, tzinfo=timezone.utc)
+        assert sensor.is_on is False  # 22:30 in the HA zone (UTC) → closed

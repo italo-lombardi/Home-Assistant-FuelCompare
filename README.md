@@ -38,7 +38,7 @@ Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinat
 | Govern d'Andorra | 🇦🇩 Andorra | Unleaded, Premium, Diesel, Kerosene | Pick from list | — | ✅ Tested |
 | Fuel Prices QLD (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
 | FuelCheck NSW (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | — | ✅ Tested |
-| FuelWatch (Australia WA) | 🇦🇺 Australia | Unleaded, Diesel, E10, LPG | Location + picker | — | ✅ Tested |
+| FuelWatch (Australia WA) | 🇦🇺 Australia | Unleaded, Diesel, E10, LPG, Opening Hours | Location + picker | — | ✅ Tested |
 | Servo Saver VIC (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Opening Hours | Location + picker | 🔑 | ✅ Tested |
 | SAFPIS (Australia — SA) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
 | e-control (Austria) | 🇦🇹 Austria | Unleaded, Diesel, CNG | Location + picker | — | ✅ Tested |

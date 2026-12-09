@@ -542,7 +542,8 @@ def _parse_row(row: dict[str, str]) -> StationData:
         "address": address,
         "latitude": lat,
         "longitude": lng,
-        "is_open": True,  # default open; async_fetch overrides for closures
+        # None lets the opening hours decide; async_fetch sets False on closure.
+        "is_open": None,
         "opening_hours": _parse_opening_hours(row),
         "source_station_id": node_id,
     }
