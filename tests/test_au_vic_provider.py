@@ -12,8 +12,10 @@ from custom_components.fuelcompare_ie.providers.au_vic import (
     _FUELTYPE_MAP,
     AuVicProvider,
     _build_display_label,
+    _build_opening_hours,
     _build_station_data,
     _build_station_map,
+    _day_window,
     _extract_prices,
 )
 from custom_components.fuelcompare_ie.providers.base import ProviderError
@@ -30,35 +32,38 @@ _BASE_STATION: dict = {
     "id": _STATION_ID,
     "name": "7-Eleven Melbourne CBD",
     "brandId": "brand-uuid-001",
-    "address": "123 Swanston St",
-    "suburb": "Melbourne",
-    "state": "VIC",
-    "postcode": "3000",
+    "address": "123 Swanston St, MELBOURNE, 3000",
+    "contactPhone": "0396540000",
     "location": {"latitude": -37.8136, "longitude": 144.9631},
+    "openingHours": {
+        day: {"from": "06:30", "to": "19:30", "state": "openPartialDay"}
+        for day in ("mon", "tue", "wed", "thu", "fri", "sat")
+    }
+    | {"sun": {"from": "07:00", "to": "19:30", "state": "openPartialDay"}},
 }
 
 _BASE_FUEL_PRICES: list[dict] = [
     {
         "fuelType": "U91",
-        "price": 1.759,
+        "price": 175.9,
         "isAvailable": True,
         "updatedAt": "2026-06-13T06:00:00.000Z",
     },
     {
         "fuelType": "DSL",
-        "price": 1.839,
+        "price": 183.9,
         "isAvailable": True,
         "updatedAt": "2026-06-13T06:00:00.000Z",
     },
     {
         "fuelType": "PDSL",
-        "price": 1.979,
+        "price": 197.9,
         "isAvailable": True,
         "updatedAt": "2026-06-13T06:00:00.000Z",
     },
     {
         "fuelType": "E10",
-        "price": 1.709,
+        "price": 170.9,
         "isAvailable": True,
         "updatedAt": "2026-06-13T06:00:00.000Z",
     },
@@ -137,10 +142,9 @@ def test_provider_requires_api_key() -> None:
     assert AuVicProvider.REQUIRES_API_KEY is True
 
 
-def test_provider_disabled_by_default() -> None:
-    """Shipped DISABLED (keyed + untested): hidden from the config flow until a
-    tester enables it with their own Service Victoria key (issue #79)."""
-    assert AuVicProvider.DISABLED is True
+def test_provider_enabled() -> None:
+    """Enabled after live testing confirmed the API contract (discussion #112)."""
+    assert AuVicProvider.DISABLED is False
 
 
 def test_provider_api_key_registration_url() -> None:
@@ -165,6 +169,8 @@ def test_provider_capabilities_include_station_fields() -> None:
         "county",
         "latitude",
         "longitude",
+        "phone",
+        "opening_hours",
         "lastupdated",
     ):
         assert field in caps, f"'{field}' missing from CAPABILITIES"
@@ -271,16 +277,15 @@ async def test_async_fetch_success_e10_price() -> None:
     assert data["e10"] == pytest.approx(1.709)
 
 
-async def test_async_fetch_prices_are_dollars_not_cents() -> None:
-    """async_fetch returns prices in AUD/litre (values < 10, not raw cents)."""
+async def test_async_fetch_converts_cents_to_dollars() -> None:
+    """The API reports cents/litre (175.9); async_fetch returns AUD/litre (1.759)."""
     resp = _make_mock_response(200, json_data=_RAW_RESPONSE)
     session = _make_session(resp)
     provider = AuVicProvider(_STATION_ID, api_key=_CONSUMER_ID)
     data = await provider.async_fetch(session, _STATION_ID)
 
-    # All prices must be < 10 (already in dollars, not cents)
-    assert data["unleaded"] < 10.0
-    assert data["diesel"] < 10.0
+    assert data["unleaded"] == pytest.approx(1.759)
+    assert data["diesel"] == pytest.approx(1.839)
 
 
 async def test_async_fetch_name_field() -> None:
@@ -343,17 +348,34 @@ async def test_async_fetch_source_station_id_field() -> None:
     assert data["source_station_id"] == _STATION_ID
 
 
-async def test_async_fetch_address_combines_components() -> None:
-    """async_fetch builds a full address string from address+suburb+state+postcode."""
+async def test_async_fetch_address_is_api_string() -> None:
+    """async_fetch passes the API's pre-formatted address string through."""
     resp = _make_mock_response(200, json_data=_RAW_RESPONSE)
     session = _make_session(resp)
     provider = AuVicProvider(_STATION_ID, api_key=_CONSUMER_ID)
     data = await provider.async_fetch(session, _STATION_ID)
 
-    addr = data["address"] or ""
-    assert "123 Swanston St" in addr
-    assert "Melbourne" in addr
-    assert "VIC" in addr
+    assert data["address"] == "123 Swanston St, MELBOURNE, 3000"
+
+
+async def test_async_fetch_phone_field() -> None:
+    """async_fetch maps contactPhone to phone."""
+    resp = _make_mock_response(200, json_data=_RAW_RESPONSE)
+    session = _make_session(resp)
+    provider = AuVicProvider(_STATION_ID, api_key=_CONSUMER_ID)
+    data = await provider.async_fetch(session, _STATION_ID)
+
+    assert data["phone"] == "0396540000"
+
+
+async def test_async_fetch_opening_hours_field() -> None:
+    """async_fetch builds a compressed OSM opening_hours string."""
+    resp = _make_mock_response(200, json_data=_RAW_RESPONSE)
+    session = _make_session(resp)
+    provider = AuVicProvider(_STATION_ID, api_key=_CONSUMER_ID)
+    data = await provider.async_fetch(session, _STATION_ID)
+
+    assert data["opening_hours"] == "Mo-Sa 06:30-19:30; Su 07:00-19:30"
 
 
 async def test_async_fetch_all_capabilities_keys_present() -> None:
@@ -381,7 +403,7 @@ async def test_async_fetch_p95_maps_to_premium_unleaded() -> None:
         + [
             {
                 "fuelType": "P95",
-                "price": 1.899,
+                "price": 189.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -404,13 +426,13 @@ async def test_async_fetch_p98_maps_to_premium_unleaded() -> None:
         + [
             {
                 "fuelType": "P95",
-                "price": 1.899,
+                "price": 189.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
             {
                 "fuelType": "P98",
-                "price": 1.999,
+                "price": 199.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -438,13 +460,13 @@ async def test_async_fetch_unavailable_fuel_skipped() -> None:
         "fuelPrices": [
             {
                 "fuelType": "U91",
-                "price": 1.759,
+                "price": 175.9,
                 "isAvailable": False,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
             {
                 "fuelType": "DSL",
-                "price": 1.839,
+                "price": 183.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -473,7 +495,7 @@ async def test_async_fetch_b20_not_in_result() -> None:
         + [
             {
                 "fuelType": "B20",
-                "price": 1.85,
+                "price": 185,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -496,7 +518,7 @@ async def test_async_fetch_missing_prices_are_none() -> None:
         "fuelPrices": [
             {
                 "fuelType": "U91",
-                "price": 1.759,
+                "price": 175.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -674,23 +696,20 @@ _STATION_NEARBY: dict = {
     "id": _STATION_ID_2,
     "name": "BP Docklands",
     "brandId": "brand-uuid-002",
-    "address": "45 Collins St",
-    "suburb": "Docklands",
-    "state": "VIC",
-    "postcode": "3008",
+    "address": "45 Collins St, DOCKLANDS, 3008",
     "location": {"latitude": -37.8180, "longitude": 144.9560},
 }
 
 _FUEL_PRICES_NEARBY: list[dict] = [
     {
         "fuelType": "U91",
-        "price": 1.739,
+        "price": 173.9,
         "isAvailable": True,
         "updatedAt": "2026-06-13T06:00:00.000Z",
     },
     {
         "fuelType": "DSL",
-        "price": 1.819,
+        "price": 181.9,
         "isAvailable": True,
         "updatedAt": "2026-06-13T06:00:00.000Z",
     },
@@ -763,7 +782,7 @@ async def test_async_list_stations_sorted_cheapest_first() -> None:
     expensive_prices = [
         {
             "fuelType": "U91",
-            "price": 2.199,
+            "price": 219.9,
             "isAvailable": True,
             "updatedAt": "2026-06-13T06:00:00.000Z",
         },
@@ -985,7 +1004,7 @@ def test_extract_prices_u91_maps_to_unleaded() -> None:
         [
             {
                 "fuelType": "U91",
-                "price": 1.759,
+                "price": 175.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -1000,7 +1019,7 @@ def test_extract_prices_dsl_maps_to_diesel() -> None:
         [
             {
                 "fuelType": "DSL",
-                "price": 1.839,
+                "price": 183.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -1015,7 +1034,7 @@ def test_extract_prices_pdsl_maps_to_premium_diesel() -> None:
         [
             {
                 "fuelType": "PDSL",
-                "price": 1.979,
+                "price": 197.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -1030,7 +1049,7 @@ def test_extract_prices_e10_maps_to_e10() -> None:
         [
             {
                 "fuelType": "E10",
-                "price": 1.709,
+                "price": 170.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -1045,7 +1064,7 @@ def test_extract_prices_skips_b20() -> None:
         [
             {
                 "fuelType": "B20",
-                "price": 1.85,
+                "price": 185,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -1061,7 +1080,7 @@ def test_extract_prices_skips_unavailable() -> None:
         [
             {
                 "fuelType": "U91",
-                "price": 1.759,
+                "price": 175.9,
                 "isAvailable": False,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -1091,7 +1110,7 @@ def test_extract_prices_skips_zero_price() -> None:
         [
             {
                 "fuelType": "U91",
-                "price": 0.0,
+                "price": 0,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -1106,13 +1125,13 @@ def test_extract_prices_lower_price_wins_for_same_key() -> None:
         [
             {
                 "fuelType": "P95",
-                "price": 1.899,
+                "price": 189.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
             {
                 "fuelType": "P98",
-                "price": 1.999,
+                "price": 199.9,
                 "isAvailable": True,
                 "updatedAt": "2026-06-13T06:00:00.000Z",
             },
@@ -1190,11 +1209,12 @@ def test_build_display_label_includes_name() -> None:
     assert "7-Eleven Melbourne CBD" in label
 
 
-def test_build_display_label_includes_suburb() -> None:
-    """_build_display_label includes suburb when not already in address."""
-    station = {**_BASE_STATION, "name": "7-Eleven", "suburb": "Melbourne"}
-    label = _build_display_label(station, _STATION_ID)
-    assert "Melbourne" in label
+def test_build_display_label_format() -> None:
+    """_build_display_label is "Name, Address (#uuid[:8])"."""
+    label = _build_display_label(_BASE_STATION, _STATION_ID)
+    assert (
+        label == "7-Eleven Melbourne CBD, 123 Swanston St, MELBOURNE, 3000 (#56ab12ef)"
+    )
 
 
 def test_build_display_label_sort_key_is_cheapest_price() -> None:
@@ -1335,48 +1355,61 @@ def test_build_station_data_malformed_longitude_becomes_none() -> None:
     assert data["longitude"] is None
 
 
-def test_build_station_data_no_suburb_or_state_uses_address_fallback() -> None:
-    """When suburb and state are both absent, full_address falls back to the raw address field."""
-    station = {**_BASE_STATION, "suburb": None, "state": None, "address": "99 Test St"}
-    entry = {**_BASE_ENTRY, "fuelStation": station}
-    data = _build_station_data(entry)
-    assert data["address"] == "99 Test St"
-
-
-# ---------------------------------------------------------------------------
-# au_vic.py line 545 — full_addr = address (else branch when suburb absent/in address)
-# au_vic.py line 551 — return f"{name} (#{uuid_prefix})" (when full_addr is empty)
-# ---------------------------------------------------------------------------
-
-
-def test_build_display_label_suburb_absent_uses_address_directly() -> None:
-    """Line 545: when suburb is falsy, the else branch sets full_addr = address."""
-    fs = {"name": "BP Melbourne", "address": "100 Swanston St", "suburb": ""}
-    label = _build_display_label(fs, "uuid-1234-abcd")
-    # full_addr = "100 Swanston St" (address), not augmented with suburb
-    assert "BP Melbourne" in label
-    assert "100 Swanston St" in label
-    assert "(#uuid-123" in label
-
-
-def test_build_display_label_suburb_already_in_address_uses_address_directly() -> None:
-    """Line 545: when suburb is already embedded in address, else branch sets full_addr = address."""
-    fs = {
-        "name": "Coles Express",
-        "address": "5 Main Rd, Richmond",
-        "suburb": "Richmond",
-    }
-    label = _build_display_label(fs, "uuid-5678-efgh")
-    assert "Coles Express" in label
-    assert "5 Main Rd, Richmond" in label
-    # suburb should NOT be appended again
-    assert "Richmond, Richmond" not in label
-
-
-def test_build_display_label_empty_address_and_no_suburb_returns_name_short_id() -> (
-    None
-):
-    """Line 551: when address='' and suburb='', full_addr is '' so return uses (#{uuid_prefix})."""
-    fs = {"name": "Unknown Station", "address": "", "suburb": ""}
+def test_build_display_label_empty_address_returns_name_short_id() -> None:
+    """With no address the label is "Name (#uuid[:8])"."""
+    fs = {"name": "Unknown Station", "address": ""}
     label = _build_display_label(fs, "abcdefgh-1234-5678-9abc-def012345678")
     assert label == "Unknown Station (#abcdefgh)"
+
+
+# ---------------------------------------------------------------------------
+# Opening hours
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        ({"from": "06:30", "to": "19:30", "state": "openPartialDay"}, "06:30-19:30"),
+        ({"state": "open24Hours"}, "00:00-24:00"),
+        ({"from": "06:30", "to": "19:30", "state": "closed"}, "closed"),
+        ({"state": "openPartialDay"}, None),
+        (None, None),
+    ],
+)
+def test_day_window(day, expected) -> None:
+    """_day_window maps one API day to an OSM window, or None without data."""
+    assert _day_window(day) == expected
+
+
+def test_build_opening_hours_closed_and_missing_days() -> None:
+    """Closed days emit an OSM 'closed' rule; days without data are omitted."""
+    hours = {
+        "mon": {"from": "06:00", "to": "22:00", "state": "openPartialDay"},
+        "tue": {"from": "06:00", "to": "22:00", "state": "openPartialDay"},
+        "sun": {"state": "closed"},
+    }
+    assert _build_opening_hours(hours) == "Mo-Tu 06:00-22:00; Su closed"
+
+
+def test_build_opening_hours_non_dict_is_none() -> None:
+    """A missing or malformed openingHours field gives None."""
+    assert _build_opening_hours(None) is None
+    assert _build_opening_hours({}) is None
+
+
+def test_opening_hours_drive_is_open() -> None:
+    """The built string is understood by the is_open binary sensor parser."""
+    from datetime import datetime
+
+    from custom_components.fuelcompare_ie.binary_sensor import _is_open
+
+    hours = _build_opening_hours(_BASE_STATION["openingHours"])
+    # 2026-12-07 is a Monday; 2026-12-13 is a Sunday.
+    assert _is_open(hours, datetime(2026, 12, 7, 12, 0)) is True
+    assert _is_open(hours, datetime(2026, 12, 7, 20, 0)) is False
+    assert _is_open(hours, datetime(2026, 12, 13, 6, 45)) is False
+    closed_sunday = _build_opening_hours(
+        {**_BASE_STATION["openingHours"], "sun": {"state": "closed"}}
+    )
+    assert _is_open(closed_sunday, datetime(2026, 12, 13, 12, 0)) is False
