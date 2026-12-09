@@ -1493,8 +1493,8 @@ def test_parse_opening_hours_all_same_times_compresses_to_single_rule() -> None:
     assert result == "Mo-Su 07:00-22:00"
 
 
-def test_parse_opening_hours_weekday_only() -> None:
-    """Mon–Fri times with Sat–Sun zero compress to 'Mo-Fr HH:MM-HH:MM'."""
+def test_parse_opening_hours_weekday_hours_zero_weekend_open_all_day() -> None:
+    """Sat–Sun 00:00-00:00 means open all day those days."""
     row: dict[str, str] = {"forecourts.amenities.twenty_four_hour_fuel": "false"}
     for day in ("monday", "tuesday", "wednesday", "thursday", "friday"):
         prefix = f"forecourts.opening_times.usual_days.{day}"
@@ -1507,12 +1507,24 @@ def test_parse_opening_hours_weekday_only() -> None:
         row[f"{prefix}.close_time"] = "00:00:00"
         row[f"{prefix}.is_24_hours"] = "false"
     result = _parse_opening_hours(row)
-    assert result == "Mo-Fr 08:00-20:00"
+    assert result == "Mo-Fr 08:00-20:00; Sa-Su 00:00-24:00"
 
 
-def test_parse_opening_hours_all_zeros_returns_none() -> None:
-    """All days with 00:00:00 times and no 24hr flag returns None."""
+def test_parse_opening_hours_all_zeros_is_open_all_day() -> None:
+    """All days 00:00:00-00:00:00 (no 24hr flag) means open all day, every day."""
     row = _day_row("00:00:00", "00:00:00")
+    assert _parse_opening_hours(row) == "Mo-Su 00:00-24:00"
+
+
+def test_parse_opening_hours_midnight_start_is_real_hours() -> None:
+    """A window starting at midnight (00:00-22:00) is real hours, not missing."""
+    row = _day_row("00:00:00", "22:00:00")
+    assert _parse_opening_hours(row) == "Mo-Su 00:00-22:00"
+
+
+def test_parse_opening_hours_missing_times_returns_none() -> None:
+    """Days with no open/close time have no data."""
+    row = _day_row("", "")
     assert _parse_opening_hours(row) is None
 
 

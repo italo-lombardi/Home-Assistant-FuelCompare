@@ -453,7 +453,9 @@ def _parse_opening_hours(row: dict[str, str]) -> str | None:
     Returns '24/7' when the 24-hour amenity flag is true, an OSM rule string
     when per-day data is present, or None when no usable data exists.
 
-    Zero open/close times ('00:00:00') are treated as missing data.
+    A day with both times '00:00:00' is open all day; a day with a missing
+    time has no data. Other windows (including ones starting at midnight,
+    e.g. 00:00-22:00) are kept as-is.
     """
     if (
         row.get("forecourts.amenities.twenty_four_hour_fuel", "").strip().lower()
@@ -470,9 +472,11 @@ def _parse_opening_hours(row: dict[str, str]) -> str | None:
             continue
         open_t = (row.get(f"{prefix}.open_time") or "").strip()
         close_t = (row.get(f"{prefix}.close_time") or "").strip()
-        # treat missing or all-zero as no data
-        if not open_t or not close_t or open_t == "00:00:00" or close_t == "00:00:00":
+        if not open_t or not close_t:
             windows.append(None)
+            continue
+        if open_t == close_t == "00:00:00":
+            windows.append("00:00-24:00")
             continue
         # strip seconds: "07:00:00" → "07:00"
         windows.append(f"{open_t[:5]}-{close_t[:5]}")
