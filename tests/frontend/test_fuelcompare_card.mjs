@@ -624,6 +624,11 @@ test("formatDelta hides moves below display precision (no '-0.00')", () => {
   assert.equal(fn(0.0004), "");
   assert.equal(fn(0), "");
   assert.equal(fn(undefined), "");
+  assert.equal(fn(NaN), "");
+  assert.equal(fn(Infinity), "");
+  // half-step is symmetric: both directions round away from zero and show
+  assert.match(fn(0.0005), /^\+0[.,]001$/);
+  assert.match(fn(-0.0005), /^-0[.,]001$/);
   assert.match(fn(-0.001), /^-0[.,]001$/);
   assert.match(fn(0.012), /^\+0[.,]012$/);
 });

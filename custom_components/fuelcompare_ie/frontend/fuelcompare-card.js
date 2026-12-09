@@ -49,7 +49,7 @@ const HISTORY_DAYS = 7;
 // when the move is too small to show (|change| < 0.0005 would render "-0.00"
 // next to a coloured arrow). The tile then shows the flat "unchanged" marker.
 function formatDelta(change) {
-  if (typeof change !== "number" || Math.round(change * 1000) === 0) return "";
+  if (!Number.isFinite(change) || Math.round(Math.abs(change) * 1000) === 0) return "";
   return `${change > 0 ? "+" : ""}${change.toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 3,
