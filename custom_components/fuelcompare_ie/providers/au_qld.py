@@ -159,6 +159,7 @@ class AuQldProvider(BaseProvider):
     """
 
     COUNTRY = "AU"
+    TIMEZONE: ClassVar[str | None] = "Australia/Brisbane"
     PROVIDER_KEY = "au_qld"
     DISABLED = True  # 0.7.0: untested — API key required, no creds available
     LABEL = "Fuel Prices QLD (Australia)"

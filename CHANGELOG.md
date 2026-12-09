@@ -8,10 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.1] - 2026-12-09
 
 ### Added
-- **New provider: Servo Saver VIC (Australia — Victoria)** — `au_vic`, official Service Victoria Fair Fuel data, ~1 800 stations: Unleaded, Diesel, Premium Diesel, E10, Premium Unleaded, LPG and E85 prices, plus Phone, Opening Hours and Is Open. Needs a free Service Victoria API key. Tester-confirmed in discussion #112 — thanks to the testers.
+- **New provider: Servo Saver VIC (Australia — Victoria)** — `au_vic`, official Service Victoria Fair Fuel data, ~1 800 stations: Unleaded, Diesel, Premium Diesel, E10, Premium Unleaded, LPG and E85 prices, plus Phone, Opening Hours and Is Open. Needs a free Service Victoria API key. Tester-confirmed in the [Servo Saver VIC testing discussion](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/discussions/112) — thanks to the testers.
 
 ### Fixed
 - **Is Open could stay wrong for a whole poll interval** — it now re-checks the opening hours every minute, for all providers.
+- **Is Open used the Home Assistant time zone, not the station's** — opening hours are now read in the station's local time (from its country, or its state for Australia and Canada), so a station in another time zone is no longer hours off.
+- **Fuel Finder (UK): Is Open was always on** (except temporary closures) — it now follows the station's opening hours. Opening Hours also no longer drops days listed as 00:00–00:00 (open all day) or windows starting at midnight (e.g. 00:00–22:00).
+- **FuelWatch (WA): Is Open was a guess** (on whenever any hours were listed) — the real opening hours are now parsed (24 hours, per day, day ranges, closed days) and exposed as a new **Opening Hours** sensor. Stations that list no hours now show Is Open as unavailable instead of always closed.
 
 ## [0.8.0] - 2026-12-07
 

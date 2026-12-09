@@ -231,6 +231,7 @@ class CaQcProvider(BaseProvider):
     """
 
     COUNTRY = "CA"
+    TIMEZONE: ClassVar[str | None] = "America/Toronto"
     PROVIDER_KEY = "ca_qc"
     LABEL = "Régie de l'énergie (Québec)"
     CONFIG_MODE = "station_id"

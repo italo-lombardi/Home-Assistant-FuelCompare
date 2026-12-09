@@ -372,6 +372,14 @@ class BaseProvider(ABC):
     Example: 'https://www.tankerkoenig.de/?page=details&id={station_id}'
     """
 
+    TIMEZONE: ClassVar[str | None] = None
+    """IANA time zone of the stations (e.g. "Australia/Melbourne").
+
+    Opening hours are station-local, so Is Open evaluates them in this zone.
+    Only needed for multi-zone countries; when None the zone is derived from
+    COUNTRY (see providers/_hours.COUNTRY_TIMEZONES), else the HA time zone.
+    """
+
     CURRENCY: ClassVar[str] = "€"
     """Currency unit for fuel price sensors (unit_of_measurement).
 

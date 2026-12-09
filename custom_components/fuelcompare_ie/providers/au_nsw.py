@@ -133,6 +133,7 @@ class AuNswProvider(BaseProvider):
     """
 
     COUNTRY = "AU"
+    TIMEZONE: ClassVar[str | None] = "Australia/Sydney"
     PROVIDER_KEY = "au_nsw"
     LABEL = "FuelCheck NSW (Australia)"
     CONFIG_MODE = "location"

@@ -7,6 +7,7 @@ import logging
 import re
 from datetime import datetime
 from datetime import time as dt_time
+from zoneinfo import ZoneInfo
 
 import homeassistant.util.dt as dt_util
 from homeassistant.components.binary_sensor import (
@@ -268,6 +269,8 @@ class StationIsOpenBinarySensor(
     _attr_icon = "mdi:store-clock"
     _attr_has_entity_name = True
     _attr_translation_key = "is_open"
+    # Station-local zone, resolved once in async_added_to_hass (None = HA zone).
+    _tz: ZoneInfo | None = None
 
     def __init__(
         self,
@@ -290,9 +293,16 @@ class StationIsOpenBinarySensor(
         the state would stay stale across opening and closing times.
         """
         await super().async_added_to_hass()
+        # Loading a zone not yet cached reads tzdata from disk: do it off-loop.
+        name = self.coordinator.provider_timezone
+        self._tz = await dt_util.async_get_time_zone(name) if name else None
         self.async_on_remove(
             async_track_time_change(self.hass, self._async_minute_tick, second=0)
         )
+
+    def _station_now(self) -> datetime:
+        """Current time in the station's zone — opening hours are station-local."""
+        return dt_util.now(self._tz)
 
     @callback
     def _async_minute_tick(self, _now: datetime) -> None:
@@ -335,7 +345,7 @@ class StationIsOpenBinarySensor(
         direct = self.coordinator.data.get("is_open") if self.coordinator.data else None
         if direct is not None:
             return bool(direct)
-        now = dt_util.now()
+        now = self._station_now()
         today_hours = self._get_today_hours_str(now)
         if today_hours is None:
             return None
@@ -345,7 +355,7 @@ class StationIsOpenBinarySensor(
     def extra_state_attributes(self) -> dict:
         """Return today's hours and station_id as attributes."""
         base = {"station_id": self._station_id}
-        today_hours = self._get_today_hours_str(dt_util.now())
+        today_hours = self._get_today_hours_str(self._station_now())
         if today_hours is not None:
             base["today_hours"] = today_hours
         return base

@@ -105,6 +105,7 @@ class AuSaProvider(BaseProvider):
     """
 
     COUNTRY = "AU"
+    TIMEZONE: ClassVar[str | None] = "Australia/Adelaide"
     PROVIDER_KEY = "au_sa"
     LABEL = "SAFPIS SA (Australia)"
     # Keyed provider with no bundled token — ship built-but-hidden until a

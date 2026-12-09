@@ -26,6 +26,7 @@ STATION_LOOKUP_MODE = 'location_search' (browse stations by Region code).
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any, ClassVar
 from xml.etree import ElementTree as ET
 
@@ -33,6 +34,7 @@ from aiohttp import ClientSession, ClientTimeout
 
 from ..const import API_TIMEOUT, UA_HEADER
 from ._geo import filter_within_radius
+from ._hours import compress_week
 from .base import BaseProvider, ProviderError, StationData
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,6 +78,7 @@ class AuFuelwatchProvider(BaseProvider):
     """
 
     COUNTRY = "AU"
+    TIMEZONE: ClassVar[str | None] = "Australia/Perth"
     PROVIDER_KEY = "au_fuelwatch"
     LABEL = "FuelWatch (Australia WA)"
     CONFIG_MODE = "location"
@@ -99,7 +102,7 @@ class AuFuelwatchProvider(BaseProvider):
             "latitude",
             "longitude",
             "phone",
-            "is_open",
+            "opening_hours",
         }
     )
 
@@ -417,23 +420,35 @@ def _parse_lat_lng(raw: str | None) -> float | None:
         return None
 
 
-def _parse_is_open(site_features: str | None) -> bool:
-    """Infer is_open from site-features opening hours text.
+_DAY_INDEX = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
+_HOURS_RULE_RE = re.compile(
+    r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:-(Mon|Tue|Wed|Thu|Fri|Sat|Sun))?:\s*"
+    r"(\d{2}:\d{2}-\d{2}:\d{2}|-)"
+)
 
-    The <site-features> field may contain structured text like:
-      'Fuel Cards ATM EFTPOS Air Water Ice, Open Mon: 04:00-23:00, ...'
 
-    Returns False when no schedule information is present (unknown/closed).
-    Returns True when an "Open" schedule string is detected.
-    Best-effort heuristic; FuelWatch does not publish a real-time status.
+def _parse_opening_hours(site_features: str | None) -> str | None:
+    """Build an OSM opening_hours string from the site-features text.
+
+    Live FuelWatch formats (all WA regions, Dec 2026):
+      "..., Open 24 hours"                                → "24/7"
+      "Open Mon: 05:00-22:00, Tue: 05:00-22:00, ..."      → per day
+      "Open Mon-Fri: 06:30-18:30, Sat: ..., Sun: ..."     → day ranges
+      "..., Sun: -"                                       → closed that day
+    Returns None when the text has no opening hours.
     """
-    if not site_features:
-        return False  # no schedule info → assume closed (unknown)
-    # If there is any "Open" schedule text, treat the station as potentially
-    # open (we cannot determine real-time status from a daily-updated feed).
-    if "Open" in site_features or "open" in site_features:
-        return True
-    return False
+    if not site_features or "Open" not in site_features:
+        return None
+    hours = site_features[site_features.index("Open") + len("Open") :].strip()
+    if hours.lower().startswith("24 hours"):
+        return "24/7"
+    windows: list[str | None] = [None] * 7
+    for first, last, window in _HOURS_RULE_RE.findall(hours):
+        start = _DAY_INDEX[first.lower()]
+        end = _DAY_INDEX[last.lower()] if last else start
+        for day in range(start, end + 1):
+            windows[day] = "closed" if window == "-" else window
+    return compress_week(windows)
 
 
 def _parse_station_base(
@@ -467,7 +482,7 @@ def _parse_station_base(
         "longitude": _parse_lat_lng(item.get("longitude")),
         "phone": item.get("phone"),
         "lastupdated": date_str,
-        "is_open": _parse_is_open(site_features),
+        "opening_hours": _parse_opening_hours(site_features),
         "source_station_id": station_id,
         # Fuel price keys initialised to None so stations that only appear in
         # a subset of product feeds still have all expected CAPABILITIES keys.
