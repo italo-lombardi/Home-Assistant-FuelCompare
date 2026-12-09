@@ -21,76 +21,57 @@ REQUIRES_API_KEY is set True; the config flow's API key field collects the
 consumer UUID from the user.  They must have previously registered it at the
 Service Victoria developer portal.
 
-Response structure (real API, as of 2026)
-------------------------------------------
-The endpoint returns a single large JSON object covering all ~3 000+ Victorian
-fuel stations:
+Response structure (confirmed against the live API, Dec 2026)
+-------------------------------------------------------------
+The endpoint returns every Victorian station (~1 800) in one JSON object:
 
   {
     "fuelPriceDetails": [
       {
         "fuelStation": {
-          "id": "56ab12ef-...",
-          "name": "7-Eleven Melbourne CBD",
-          "brandId": "brand-uuid-...",
-          "address": "123 Swanston St",
-          "suburb": "Melbourne",
-          "state": "VIC",
-          "postcode": "3000",
-          "location": {"latitude": -37.813, "longitude": 144.963}
+          "id": "SKUDcEvVHIUU3QCwiae1gy0vvwX1OOZppLteIwIqmEU=",
+          "name": "SHELL FUEL STATION DRYSDALE",
+          "address": "110-112 High Street, DRYSDALE, 3222",
+          "brandId": "a03Ol00000NiMxdIAF",
+          "contactPhone": "0359230204",
+          "location": {"latitude": -38.178, "longitude": 144.561},
+          "openingHours": {
+            "mon": {"from": "06:30", "to": "19:30", "state": "openPartialDay"},
+            ...
+          }
         },
         "fuelPrices": [
-          {"fuelType": "U91", "price": 1.759, "isAvailable": true,
-           "updatedAt": "2026-06-13T06:00:00.000Z"},
+          {"fuelType": "U91", "price": 185.9, "isAvailable": true,
+           "updatedAt": "2026-12-07T19:28:09Z"},
           ...
         ],
-        "updatedAt": "2026-06-13T06:00:00.000Z"
+        "updatedAt": "2026-12-07T19:28:09Z"
       },
       ...
     ]
   }
 
-Note: The task brief describes a legacy v0 response shape
-(``{stations: [{id, name, brand, address, location:{lat,lng},
-fuels:[{fueltype, price}]}]}``) which does NOT match the live API.
-This provider implements the real v1 response structure confirmed by inspection
-of the python-vicfuelwatch and vic-fuel-saver open-source clients.
+``address`` is a single pre-formatted string (no separate suburb/state/postcode).
 
 Fuel type mapping
 -----------------
-Live API fuelType strings → StationData keys:
+  U91 → unleaded, DSL → diesel, PDSL → premium_diesel, E10 → e10,
+  P95/P98 → premium_unleaded (lower price wins), LPG → lpg, E85 → e85.
+  B20, LNG, CNG are skipped (no StationData key).
 
-  U91   → unleaded           (standard 91 RON unleaded)
-  DSL   → diesel             (standard diesel)
-  PDSL  → premium_diesel     (premium diesel)
-  E10   → e10                (E10 ethanol blend)
-  P95   → premium_unleaded   (premium 95 RON)
-  P98   → premium_unleaded   (premium 98 RON; lower price wins when both present)
-  LPG   → lpg                (autogas LPG)
-  E85   → e85                (85% ethanol flex-fuel)
-  B20   → (skipped — biodiesel blend, no StationData key)
-  LNG   → (skipped — liquefied natural gas, no StationData key)
-  CNG   → (skipped — compressed natural gas, no StationData key)
-
-Price unit: the API returns float values in AUD/litre (e.g. 1.759).
-These are already in dollars; no cents-to-dollars conversion is applied.
+Price unit: cents/litre (e.g. 185.9); converted to AUD/litre (1.859).
 
 Data lag and poll interval
 --------------------------
-Price data is delayed approximately 24 hours from retailer submission.
-POLL_INTERVAL_SECONDS = 86400 (daily). The API rate-limits to 10 req/60 s.
-
-CONFIG_MODE = 'station_id' (user enters a station UUID).
-STATION_LOOKUP_MODE = 'location_search' (user finds their station via lat/lng
-search, then selects from the results list).
-
-The full dataset (~3000+ stations) is fetched in a single call. Distance
-filtering is applied locally using haversine_km.
+Price data is delayed ~24 hours from retailer submission, so the provider
+polls daily (POLL_INTERVAL_SECONDS = 86400). The API rate-limits to
+10 requests / 60 s.
 """
 
 from __future__ import annotations
 
 import logging
+import math
 import uuid
 from typing import Any, ClassVar
 
@@ -98,13 +79,14 @@ from aiohttp import ClientSession, ClientTimeout
 
 from ..const import API_TIMEOUT, UA_HEADER
 from ._geo import filter_within_radius
+from ._hours import compress_week
 from .base import BaseProvider, ProviderError, StationData
 
 _LOGGER = logging.getLogger(__name__)
 
 _API_URL = "https://api.fuel.service.vic.gov.au/open-data/v1/fuel/prices"
 
-# Large payload (~3000+ stations); allow 6× the default timeout.
+# Large payload (~1 800 stations); allow 6× the default timeout.
 _TIMEOUT = ClientTimeout(total=API_TIMEOUT * 6)
 
 # Live API fuelType strings → StationData keys.
@@ -140,15 +122,6 @@ class AuVicProvider(BaseProvider):
     CONFIG_MODE = "station_id"
     STATION_LOOKUP_MODE = "location_search"
 
-    # Keyed + untested against the live Service Victoria API. Shipped DISABLED
-    # (hidden from the config flow) so a stable release does not expose an
-    # unconfirmed provider to everyone. A tester with a Service Victoria API key
-    # can still enable it (keyed-disabled pattern) — the DEBUG diagnostics below
-    # are deliberately kept so their run produces logs we can debug from; both
-    # the enabled default and the verbose logging flip back once a tester
-    # confirms the provider works (issue #79).
-    DISABLED: ClassVar[bool] = True
-
     # Data is delayed ~24h from retailer submission; poll once daily.
     POLL_INTERVAL_SECONDS = 86400
     CURRENCY: ClassVar[str] = "A$"
@@ -174,6 +147,8 @@ class AuVicProvider(BaseProvider):
             "county",
             "latitude",
             "longitude",
+            "phone",
+            "opening_hours",
             # Timing
             "lastupdated",
         }
@@ -381,31 +356,10 @@ class AuVicProvider(BaseProvider):
                     "https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues "
                     "if you believe your consumer-id is valid."
                 )
-            # ponytail: temporary diagnostics for #79 au_vic live testing —
-            # remove after the tester confirms the provider works. On any error
-            # status, capture a sample of the response body before
-            # raise_for_status() discards it — error payloads usually carry a
-            # JSON message explaining the failure (expired key, quota, etc.).
-            # The consumer-id is a request header, not echoed in the body.
-            if resp.status >= 400:
-                err_body = (await resp.text())[:2000]
-                _LOGGER.debug(
-                    "Service Victoria API HTTP %d body (first 2000 chars): %s",
-                    resp.status,
-                    err_body,
-                )
             resp.raise_for_status()
             payload: dict[str, Any] = await resp.json(content_type=None)
 
         if "fuelPriceDetails" not in payload:
-            # ponytail: temporary diagnostics for #79 — remove after testing.
-            # Log a sample of the actual payload so a shape change (the live API
-            # differing from the implemented v1 structure) is diagnosable from
-            # the user's debug log without a round-trip.
-            _LOGGER.debug(
-                "Service Victoria unexpected payload (first 2000 chars): %s",
-                str(payload)[:2000],
-            )
             raise ProviderError(
                 "Service Victoria fuel API returned an unexpected response "
                 f"structure.  Top-level keys: {list(payload.keys())}"
@@ -416,15 +370,6 @@ class AuVicProvider(BaseProvider):
             "Service Victoria fuel API returned %d fuelPriceDetails entries",
             len(details),
         )
-        # ponytail: temporary diagnostics for #79 — remove after testing.
-        # Log the full first entry so field-name drift vs the implemented
-        # structure is visible without a round-trip. Public fuel data, no PII;
-        # the consumer-id is never in the response body.
-        if details:
-            _LOGGER.debug(
-                "Service Victoria first fuelPriceDetails entry: %s",
-                str(details[0])[:2000],
-            )
         return payload
 
 
@@ -460,100 +405,74 @@ def _build_station_map(raw: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 
 def _extract_prices(fuel_prices: list[dict]) -> dict[str, float]:
-    """Extract and normalise fuel prices from a fuelPrices list.
+    """Extract fuel prices from a fuelPrices list, in AUD/litre.
 
-    Maps API fuelType strings to StationData keys.  When two fuel types
-    map to the same StationData key (e.g. P95 and P98 both map to
-    ``premium_unleaded``), the lower (cheaper) price is kept.
-
-    Args:
-        fuel_prices: List of fuelPrice dicts from the API response.
-
-    Returns:
-        Dict of {StationData_key: price_aud_per_litre}.  Only keys with
-        valid, positive prices are included.
+    The API reports cents/litre (e.g. 185.9, confirmed by tester logs in
+    discussion #112); values are divided by 100 with no >10 guard.
+    Entries that are unmapped (B20, LNG, CNG), unavailable, missing or
+    non-positive are skipped. When two fuel types share a StationData key
+    (P95 and P98 → ``premium_unleaded``) the lower price is kept.
     """
     prices: dict[str, float] = {}
     for entry in fuel_prices:
-        fueltype = entry.get("fuelType", "")
-        data_key = _FUELTYPE_MAP.get(fueltype)
-        if data_key is None:
-            continue  # B20, LNG, CNG, unknown — skip
-
-        raw_price = entry.get("price")
-        if raw_price is None:
+        data_key = _FUELTYPE_MAP.get(entry.get("fuelType", ""))
+        if data_key is None or not entry.get("isAvailable", True):
             continue
-
-        # isAvailable=False means the fuel type is not currently on offer;
-        # skip these entries so unavailable prices are not surfaced.
-        if not entry.get("isAvailable", True):
-            continue
-
         try:
-            price = float(raw_price)
+            price = float(entry.get("price") or 0)
         except (ValueError, TypeError):
             continue
-        if price <= 0:
+        if not math.isfinite(price) or price <= 0:
             continue
-
-        # Keep the lower price when two fuel types share a StationData key
+        price = round(price / 100, 4)
         existing = prices.get(data_key)
         if existing is None or price < existing:
             prices[data_key] = price
-
     return prices
 
 
+_API_DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+
+
+def _day_window(day: Any) -> str | None:
+    """Return one day's OSM window ("06:30-19:30", "00:00-24:00", "closed") or None."""
+    if not isinstance(day, dict):
+        return None
+    # Only "openPartialDay" has been seen live; "closed" / "24" are assumed
+    # from the naming. Unknown states fall through to the from/to times.
+    state = str(day.get("state") or "").lower()
+    if "closed" in state:
+        return "closed"
+    if "24" in state:
+        return "00:00-24:00"
+    open_t, close_t = day.get("from"), day.get("to")
+    if open_t and close_t:
+        return f"{open_t}-{close_t}"
+    return None
+
+
+def _build_opening_hours(hours: Any) -> str | None:
+    """Build an OSM opening_hours string from the API's per-day openingHours dict."""
+    if not isinstance(hours, dict):
+        return None
+    return compress_week([_day_window(hours.get(day)) for day in _API_DAYS])
+
+
+def _to_float(value: Any) -> float | None:
+    """Return value as float, or None when missing or non-numeric."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def _build_station_data(entry: dict[str, Any]) -> StationData:
-    """Assemble a StationData dict from a single fuelPriceDetails entry.
-
-    Args:
-        entry: A single element from the ``fuelPriceDetails`` list in the
-               API response.
-
-    Returns:
-        Populated StationData dict.  Price values are in AUD/litre (not
-        cents — the >10 → /100 coordinator rule does NOT apply here).
-    """
+    """Assemble a StationData dict from a single fuelPriceDetails entry."""
     fs: dict[str, Any] = entry.get("fuelStation") or {}
     loc: dict[str, Any] = fs.get("location") or {}
+    prices = _extract_prices(entry.get("fuelPrices") or [])
 
-    try:
-        latitude: float | None = float(loc["latitude"]) if "latitude" in loc else None
-    except (TypeError, ValueError):
-        latitude = None
-    try:
-        longitude: float | None = (
-            float(loc["longitude"]) if "longitude" in loc else None
-        )
-    except (TypeError, ValueError):
-        longitude = None
-
-    name: str | None = fs.get("name") or None
-    address: str | None = fs.get("address") or None
-    suburb: str | None = fs.get("suburb") or None
-    state: str | None = fs.get("state") or None
-
-    # Build a human-readable address from components when they are present.
-    # The API splits address into separate fields; reconstruct a single string.
-    if suburb or state:
-        postcode = fs.get("postcode") or ""
-        parts = [p for p in [address, suburb, state, postcode] if p]
-        full_address: str | None = ", ".join(parts) if parts else None
-    else:
-        full_address = address
-
-    # county is the Australian state abbreviation (VIC, NSW, etc.)
-    county: str | None = state or None
-
-    # Use updatedAt from the top-level entry (most recent across all fuel types).
-    updated_at: str | None = entry.get("updatedAt") or None
-
-    fuel_prices_raw: list[dict] = entry.get("fuelPrices") or []
-    prices = _extract_prices(fuel_prices_raw)
-
-    data: StationData = {
-        # Fuel prices (AUD/litre; no cents conversion needed)
+    return {
         "unleaded": prices.get("unleaded"),
         "diesel": prices.get("diesel"),
         "premium_diesel": prices.get("premium_diesel"),
@@ -561,53 +480,28 @@ def _build_station_data(entry: dict[str, Any]) -> StationData:
         "premium_unleaded": prices.get("premium_unleaded"),
         "lpg": prices.get("lpg"),
         "e85": prices.get("e85"),
-        # Station identity
-        "name": name,
-        "address": full_address,
-        "county": county,
-        "latitude": latitude,
-        "longitude": longitude,
-        # Timing
-        "lastupdated": updated_at,
-        # Meta
+        "name": fs.get("name") or None,
+        "address": fs.get("address") or None,
+        # The API covers Victoria only and has no state field.
+        "county": "VIC",
+        "latitude": _to_float(loc.get("latitude")),
+        "longitude": _to_float(loc.get("longitude")),
+        "phone": fs.get("contactPhone") or None,
+        # ponytail: is_open is evaluated each minute by the binary sensor in
+        # the HA time zone, not Australia/Melbourne. Correct for VIC installs;
+        # convert here if users outside Victoria need it.
+        "opening_hours": _build_opening_hours(fs.get("openingHours")),
+        "lastupdated": entry.get("updatedAt") or None,
         "source_station_id": fs.get("id") or None,
     }
 
-    _LOGGER.debug("VIC FuelWatch parsed station %s", fs.get("id"))
 
-    return data
+def _build_display_label(fs: dict[str, Any], station_id: str) -> str:
+    """Build the station-picker label: "Name, Address (#uuid[:8])".
 
-
-def _build_display_label(
-    fs: dict[str, Any],
-    station_id: str,
-) -> str:
-    """Build a human-readable display label for the station picker.
-
-    Format: ``"Brand/Name, Address (#uuid[:8])"``
-    No price information is included so the label remains stable between polls.
-
-    Args:
-        fs:         The ``fuelStation`` dict from the API response.
-        station_id: The station UUID string (used for the short suffix).
-
-    Returns:
-        Label string of the form ``"Brand/Name, Address (#abcd1234)"``.
-        Falls back gracefully when name or address fields are missing.
+    No price information is included so the label stays stable between polls.
     """
     name: str = fs.get("name") or "Unknown"
     address: str = fs.get("address") or ""
-    suburb: str = fs.get("suburb") or ""
-
-    # Build a compact address: prefer the street address, append suburb if present
-    # and not already embedded in the street string.
-    if suburb and suburb.lower() not in address.lower():
-        full_addr = f"{address}, {suburb}" if address else suburb
-    else:
-        full_addr = address
-
-    uuid_prefix = station_id[:8] if len(station_id) >= 8 else station_id
-
-    if full_addr:
-        return f"{name}, {full_addr} (#{uuid_prefix})"
-    return f"{name} (#{uuid_prefix})"
+    suffix = f"(#{station_id[:8]})"
+    return f"{name}, {address} {suffix}" if address else f"{name} {suffix}"

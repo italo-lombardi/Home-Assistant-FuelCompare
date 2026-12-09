@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.1] - 2026-12-09
+
+### Added
+- **New provider: Servo Saver VIC (Australia — Victoria)** — `au_vic`, official Service Victoria Fair Fuel data, ~1 800 stations: Unleaded, Diesel, Premium Diesel, E10, Premium Unleaded, LPG and E85 prices, plus Phone, Opening Hours and Is Open. Needs a free Service Victoria API key. Tester-confirmed in discussion #112 — thanks to the testers.
+
+### Fixed
+- **Is Open could stay wrong for a whole poll interval** — it now re-checks the opening hours every minute, for all providers.
+
 ## [0.8.0] - 2026-12-07
 
 **First stable release since 0.7.4.** Nine new providers (Mexico, Romania, Andorra, Luxembourg, a Netherlands per-station source, Belgian heating oil, and three that need an API key), a dashboard card, price-change triggers, and fixes for wrong or missing data in 8 existing providers (6 found by a station-by-station audit against each upstream). **26 providers are now ✅ Tested.**

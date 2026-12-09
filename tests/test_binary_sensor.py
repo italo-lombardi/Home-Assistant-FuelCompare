@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from datetime import time as dt_time
 from unittest.mock import MagicMock, patch
 
+from homeassistant.core import is_callback
+
 from custom_components.fuelcompare_ie.binary_sensor import (
     DataFetchProblemBinarySensor,
     StationIsOpenBinarySensor,
@@ -834,3 +836,29 @@ def test_is_on_uses_single_now_snapshot_for_day_and_time() -> None:
     with patch.object(_dt, "now", return_value=monday_noon):
         result = sensor.is_on
     assert result is True
+
+
+async def test_is_open_reevaluates_every_minute() -> None:
+    """is_open registers a per-minute tick that rewrites state, removed on unload."""
+    sensor = _make_binary_sensor({"opening_hours": "Mo-Su 07:00-23:00"})
+    sensor.hass = MagicMock()
+    sensor.async_on_remove = MagicMock()
+    sensor.async_write_ha_state = MagicMock()
+    unsub = MagicMock()
+    with (
+        patch(
+            "homeassistant.helpers.update_coordinator.CoordinatorEntity.async_added_to_hass"
+        ),
+        patch(
+            "custom_components.fuelcompare_ie.binary_sensor.async_track_time_change",
+            return_value=unsub,
+        ) as track,
+    ):
+        await sensor.async_added_to_hass()
+
+    assert track.call_args.kwargs == {"second": 0}
+    sensor.async_on_remove.assert_called_once_with(unsub)
+    tick = track.call_args.args[1]
+    assert is_callback(tick)  # else HA runs it in a worker thread
+    tick(datetime(2026, 12, 9, 7, 0, tzinfo=timezone.utc))
+    sensor.async_write_ha_state.assert_called_once()

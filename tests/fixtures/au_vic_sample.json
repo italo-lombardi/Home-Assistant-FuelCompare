@@ -1,0 +1,81 @@
+{
+  "fuelPriceDetails": [
+    {
+      "fuelStation": {
+        "id": "SKUDcEvVHIUU3QCwiae1gy0vvwX1OOZppLteIwIqmEU=",
+        "name": "SHELL FUEL STATION DRYSDALE",
+        "address": "110-112 High Street, DRYSDALE, 3222",
+        "brandId": "a03Ol00000NiMxdIAF",
+        "contactPhone": "0359230204",
+        "location": {
+          "latitude": -38.17847195,
+          "longitude": 144.56126717
+        },
+        "openingHours": {
+          "fri": {
+            "to": "19:30",
+            "from": "06:30",
+            "state": "openPartialDay"
+          },
+          "mon": {
+            "to": "19:30",
+            "from": "06:30",
+            "state": "openPartialDay"
+          },
+          "sat": {
+            "to": "19:30",
+            "from": "06:30",
+            "state": "openPartialDay"
+          },
+          "sun": {
+            "to": "19:30",
+            "from": "07:00",
+            "state": "openPartialDay"
+          },
+          "thu": {
+            "to": "19:30",
+            "from": "06:30",
+            "state": "openPartialDay"
+          },
+          "tue": {
+            "to": "19:30",
+            "from": "06:30",
+            "state": "openPartialDay"
+          },
+          "wed": {
+            "to": "19:30",
+            "from": "06:30",
+            "state": "openPartialDay"
+          }
+        }
+      },
+      "fuelPrices": [
+        {
+          "fuelType": "U91",
+          "isAvailable": true,
+          "price": 185.9,
+          "updatedAt": "2026-12-07T19:28:09Z"
+        },
+        {
+          "fuelType": "P95",
+          "isAvailable": true,
+          "price": 198.9,
+          "updatedAt": "2026-12-07T19:28:09Z"
+        },
+        {
+          "fuelType": "P98",
+          "isAvailable": true,
+          "price": 211.9,
+          "updatedAt": "2026-12-07T19:28:09Z"
+        },
+        {
+          "fuelType": "DSL",
+          "isAvailable": true,
+          "price": 235.9,
+          "updatedAt": "2026-12-07T19:28:09Z"
+        }
+      ],
+      "updatedAt": "2026-12-07T19:28:09Z"
+    }
+  ]
+}
