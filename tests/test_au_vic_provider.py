@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -1422,9 +1424,6 @@ def test_opening_hours_drive_is_open() -> None:
 
 async def test_async_fetch_real_api_sample() -> None:
     """Replay a verbatim live API entry: pins the real contract end to end."""
-    import json
-    from pathlib import Path
-
     raw = json.loads(
         (Path(__file__).parent / "fixtures" / "au_vic_sample.json").read_text()
     )
