@@ -32,12 +32,14 @@ const FUELS = {
   petrol: { icon: "mdi:gas-station", label: "Petrol" },
   diesel: { icon: "mdi:gas-station-outline", label: "Diesel" },
   kerosene: { icon: "mdi:fire", label: "Kerosene" },
-  cng: { icon: "mdi:molecule-co2", label: "CNG" },
+  cng: { icon: "mdi:gas-cylinder", label: "CNG" },
   lpg: { icon: "mdi:propane-tank", label: "LPG" },
   e10: { icon: "mdi:leaf", label: "E10" },
   e85: { icon: "mdi:leaf", label: "E85" },
   premium_unleaded: { icon: "mdi:gas-station", label: "Premium Unleaded" },
   premium_diesel: { icon: "mdi:gas-station-outline", label: "Premium Diesel" },
+  unleaded_servito: { icon: "mdi:gas-station", label: "Unleaded (Servito)" },
+  diesel_servito: { icon: "mdi:gas-station-outline", label: "Diesel (Servito)" },
   adblue: { icon: "mdi:water", label: "AdBlue" },
 };
 const FUEL_KEYS = Object.keys(FUELS);

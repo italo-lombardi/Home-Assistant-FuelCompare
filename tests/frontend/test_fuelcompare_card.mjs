@@ -639,3 +639,22 @@ test("_tile treats a sub-precision move as unchanged, not up/down", () => {
     /if \(!delta && \(dir === "up" \|\| dir === "down"\)\) dir = "unchanged";/,
   );
 });
+
+test("card FUELS mirrors sensor.py _PRICE_SENSOR_REGISTRY (keys + icons)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const py = readFileSync(
+    new URL("../../custom_components/fuelcompare_ie/sensor.py", import.meta.url),
+    "utf8",
+  );
+  const block = py.match(/_PRICE_SENSOR_REGISTRY[^{]*\{([\s\S]*?)\n\}/)[1];
+  const registry = Object.fromEntries(
+    [...block.matchAll(/"(\w+)": \("\w+", "(mdi:[\w-]+)"\)/g)].map((m) => [m[1], m[2]]),
+  );
+  const fuels = Object.fromEntries(
+    [...cardSource.match(/const FUELS = \{([\s\S]*?)\n\};/)[1].matchAll(
+      /(\w+): \{ icon: "(mdi:[\w-]+)"/g,
+    )].map((m) => [m[1], m[2]]),
+  );
+  assert.ok(Object.keys(registry).length > 10, "registry parse failed");
+  assert.deepEqual(fuels, registry);
+});

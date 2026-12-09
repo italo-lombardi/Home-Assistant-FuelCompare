@@ -48,7 +48,7 @@ _OSM_DAY_MAP = {
 _FACILITY_BINARY_SENSOR_REGISTRY: dict[
     str, tuple[str, str, BinarySensorDeviceClass | None]
 ] = {
-    "has_price": ("has_price", "mdi:currency-eur", None),
+    "has_price": ("has_price", "mdi:tag", None),
     "has_car_wash": ("has_car_wash", "mdi:car-wash", None),
     "has_shop": ("has_shop", "mdi:shopping", None),
     "has_toilet": ("has_toilet", "mdi:toilet", None),
