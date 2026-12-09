@@ -1413,3 +1413,40 @@ def test_opening_hours_drive_is_open() -> None:
         {**_BASE_STATION["openingHours"], "sun": {"state": "closed"}}
     )
     assert _is_open(closed_sunday, datetime(2026, 12, 13, 12, 0)) is False
+
+
+# ---------------------------------------------------------------------------
+# Real API response (Shell Drysdale, from the discussion #112 tester log)
+# ---------------------------------------------------------------------------
+
+
+async def test_async_fetch_real_api_sample() -> None:
+    """Replay a verbatim live API entry: pins the real contract end to end."""
+    import json
+    from pathlib import Path
+
+    raw = json.loads(
+        (Path(__file__).parent / "fixtures" / "au_vic_sample.json").read_text()
+    )
+    sid = "SKUDcEvVHIUU3QCwiae1gy0vvwX1OOZppLteIwIqmEU="
+    session = _make_session(_make_mock_response(200, json_data=raw))
+    data = await AuVicProvider(sid, api_key=_CONSUMER_ID).async_fetch(session, sid)
+
+    assert data == {
+        "unleaded": pytest.approx(1.859),
+        "diesel": pytest.approx(2.359),
+        "premium_diesel": None,
+        "e10": None,
+        "premium_unleaded": pytest.approx(1.989),  # P95 1.989 beats P98 2.119
+        "lpg": None,
+        "e85": None,
+        "name": "SHELL FUEL STATION DRYSDALE",
+        "address": "110-112 High Street, DRYSDALE, 3222",
+        "county": "VIC",
+        "latitude": pytest.approx(-38.17847195),
+        "longitude": pytest.approx(144.56126717),
+        "phone": "0359230204",
+        "opening_hours": "Mo-Sa 06:30-19:30; Su 07:00-19:30",
+        "lastupdated": "2026-12-07T19:28:09Z",
+        "source_station_id": sid,
+    }
