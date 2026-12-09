@@ -32,7 +32,7 @@ const FUELS = {
   petrol: { icon: "mdi:gas-station", label: "Petrol" },
   diesel: { icon: "mdi:gas-station-outline", label: "Diesel" },
   kerosene: { icon: "mdi:fire", label: "Kerosene" },
-  cng: { icon: "mdi:molecule-co2", label: "CNG" },
+  cng: { icon: "mdi:gas-cylinder", label: "CNG" },
   lpg: { icon: "mdi:propane-tank", label: "LPG" },
   e10: { icon: "mdi:leaf", label: "E10" },
   e85: { icon: "mdi:leaf", label: "E85" },
