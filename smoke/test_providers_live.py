@@ -257,7 +257,6 @@ async def test_au_qld_brisbane(session) -> None:
 
 
 # ── AU VIC Servo Saver — Melbourne (requires API key) ──────────────────────
-@pytest.mark.skip(reason="Servo Saver VIC requires API key; supply via env if testing.")
 async def test_au_vic_melbourne(session) -> None:
     import os
 
