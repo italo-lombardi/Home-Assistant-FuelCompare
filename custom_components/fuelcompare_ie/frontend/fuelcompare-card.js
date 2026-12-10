@@ -798,8 +798,6 @@ class FuelCompareCardEditor extends LitElement {
     this._config = config;
   }
 
-  // Entities of the currently-selected device on our platform (for deciding
-  // which toggles are relevant).
   _schema() {
     // Every toggle is always offered, whatever the selected station supplies;
     // the editor notes that some depend on the provider's data.
