@@ -1291,6 +1291,43 @@ async def test_restore_accepts_state_with_no_last_changed() -> None:
     assert sensor._restored_price == 1.80
 
 
+async def test_restore_keeps_last_movement_when_price_unchanged() -> None:
+    """Weekly feed restarted between publications: the pre-restart movement
+    (2.014 -> 1.961, down) survives instead of resetting to unchanged."""
+    sensor = _make_fuel_sensor("diesel", data={"diesel": 1.961})
+    object.__setattr__(sensor.coordinator, "previous_data", None)
+    object.__setattr__(sensor.coordinator, "is_stale", False)
+    last = _fake_last_state("1.961")
+    last.attributes = {"price_previous": 2.014}
+    await _run_restore(sensor, last)
+    attrs = sensor.extra_state_attributes
+    assert attrs["price_previous"] == 2.014
+    assert attrs["price_change"] == -0.053
+    assert attrs["price_direction"] == "down"
+
+
+async def test_restore_previous_ignored_when_price_moved() -> None:
+    """A new price after restart compares against the restored price."""
+    sensor = _make_fuel_sensor("diesel", data={"diesel": 1.95})
+    object.__setattr__(sensor.coordinator, "previous_data", None)
+    object.__setattr__(sensor.coordinator, "is_stale", False)
+    last = _fake_last_state("1.961")
+    last.attributes = {"price_previous": 2.014}
+    await _run_restore(sensor, last)
+    attrs = sensor.extra_state_attributes
+    assert attrs["price_previous"] == 1.961
+    assert attrs["price_direction"] == "down"
+    assert attrs["price_change"] == -0.011
+
+
+async def test_restore_ignores_non_numeric_price_previous() -> None:
+    sensor = _make_fuel_sensor("diesel", data={"diesel": 1.961})
+    last = _fake_last_state("1.961")
+    last.attributes = {"price_previous": "bogus"}
+    await _run_restore(sensor, last)
+    assert sensor._restored_previous is None
+
+
 async def test_setup_entry_creates_working_hours_from_opening_hours_cap() -> None:
     """Working Hours exists exactly when the provider has opening_hours."""
     from custom_components.fuelcompare_ie.const import DOMAIN

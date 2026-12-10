@@ -238,6 +238,7 @@ class FuelPriceSensor(
     # Movement baseline restored from HA state at startup (class default so the
     # attribute always exists even if a test constructs without __init__).
     _restored_price: float | None = None
+    _restored_previous: float | None = None
 
     def __init__(
         self,
@@ -254,6 +255,10 @@ class FuelPriceSensor(
         # baseline until the coordinator has its own in-memory previous_data
         # (which resets on every restart/reload). None when unavailable/stale.
         self._restored_price: float | None = None
+        # The pre-restart price_previous attribute: lets an unchanged price keep
+        # its last real movement across a restart (weekly feeds would otherwise
+        # read "unchanged" until the next publication).
+        self._restored_previous: float | None = None
         self._attr_native_unit_of_measurement = coordinator.provider_currency
         self._station_id = station_id
         self._fuel_type = fuel_type
@@ -292,6 +297,9 @@ class FuelPriceSensor(
             if age.total_seconds() > 7 * 24 * 3600:
                 return
         self._restored_price = price
+        prev = last.attributes.get("price_previous")
+        if isinstance(prev, (int, float)) and prev > 0:
+            self._restored_previous = round(float(prev), 3)
 
     @property
     def native_value(self) -> float | None:
@@ -347,6 +355,14 @@ class FuelPriceSensor(
             # Guard 3: only use the restored baseline while there is no live
             # previous_data — never override a real previous poll.
             previous = self._restored_price
+            # Price unchanged since before the restart: keep showing the last
+            # real movement instead of resetting it to "unchanged".
+            if (
+                self._restored_previous is not None
+                and isinstance(current, (int, float))
+                and round(current, 3) == previous
+            ):
+                previous = self._restored_previous
         if isinstance(current, (int, float)) and isinstance(previous, (int, float)):
             # Compare at the state's 3-dp precision: the restored baseline is
             # the rounded state, so a raw 4-dp current (e.g. EC Bulletin
