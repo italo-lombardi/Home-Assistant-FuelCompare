@@ -357,8 +357,8 @@ class AuVicProvider(BaseProvider):
                 _LOGGER.warning(
                     "Service Victoria API returned HTTP 403: the API Consumer ID "
                     "is not authorised (not yet approved, mistyped, or revoked). "
-                    "Apply at %s . If Service Victoria issued it and it still "
-                    "fails, contact fuel.program@service.vic.gov.au.",
+                    "If Service Victoria issued it and it still fails, contact "
+                    "fuel.program@service.vic.gov.au. Apply for one at: %s",
                     self.API_KEY_REGISTRATION_URL,
                 )
             resp.raise_for_status()
