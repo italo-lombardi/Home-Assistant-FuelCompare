@@ -8,9 +8,10 @@ Authentication
 --------------
 The API requires two custom headers on every request:
 
-  x-consumer-id:   A UUID registered via the Service Victoria developer portal.
-                   Registration is at https://developer.vic.gov.au/
-                   and is subject to manual approval gating.
+  x-consumer-id:   The "API Consumer ID" Service Victoria issues after a
+                   manually reviewed application (free; up to ~14 days):
+                   https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api
+                   (NOT developer.vic.gov.au — that portal has no fuel API).
                    Any unregistered UUID receives HTTP 403 (ERR_UNAUTHORIZED).
 
   x-transactionid: A fresh UUID generated per-request for idempotency
@@ -18,8 +19,8 @@ The API requires two custom headers on every request:
 
 The consumer-id field is therefore an API key under a different name.
 REQUIRES_API_KEY is set True; the config flow's API key field collects the
-consumer UUID from the user.  They must have previously registered it at the
-Service Victoria developer portal.
+consumer UUID from the user, who must first have been issued it by Service
+Victoria (see the README "Servo Saver VIC API key" section).
 
 Response structure (confirmed against the live API, Dec 2026)
 -------------------------------------------------------------
@@ -129,7 +130,11 @@ class AuVicProvider(BaseProvider):
 
     # Consumer ID is a registered UUID — equivalent to an API key.
     REQUIRES_API_KEY = True
-    API_KEY_REGISTRATION_URL = "https://developer.vic.gov.au/"
+    API_KEY_REGISTRATION_URL = (
+        "https://www.service.vic.gov.au/find-services/transport-and-driving/"
+        "servo-saver/help-centre/servo-saver-public-api/"
+        "apply-for-servo-saver-public-api"
+    )
     STATION_PAGE_URL: ClassVar[str] = "https://www.service.vic.gov.au"
 
     CAPABILITIES: ClassVar[frozenset[str]] = frozenset(
@@ -158,8 +163,8 @@ class AuVicProvider(BaseProvider):
     STATION_ID_HINT = (
         "Enter the Service Victoria fuel station UUID.  "
         "Use the location search to browse stations near your address.  "
-        "Your consumer ID must be registered at developer.vic.gov.au before "
-        "the API will respond successfully."
+        "You need an API Consumer ID issued by Service Victoria (apply via the "
+        "Servo Saver Public API page on service.vic.gov.au)."
     )
 
     def __init__(
@@ -350,12 +355,11 @@ class AuVicProvider(BaseProvider):
         ) as resp:
             if resp.status == 403:
                 _LOGGER.warning(
-                    "Service Victoria API returned HTTP 403.  "
-                    "The consumer-id may not be registered or may have expired.  "
-                    "Register at https://developer.vic.gov.au/  "
-                    "Please open an issue at "
-                    "https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues "
-                    "if you believe your consumer-id is valid."
+                    "Service Victoria API returned HTTP 403: the API Consumer ID "
+                    "is not authorised (not yet approved, mistyped, or revoked). "
+                    "If Service Victoria issued it and it still fails, contact "
+                    "fuel.program@service.vic.gov.au. Apply for one at: %s",
+                    self.API_KEY_REGISTRATION_URL,
                 )
             resp.raise_for_status()
             payload: dict[str, Any] = await resp.json(content_type=None)
