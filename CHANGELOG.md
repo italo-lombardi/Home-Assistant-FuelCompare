@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Icons: CNG used a CO₂ molecule and Has Price a euro sign** — CNG now uses a gas cylinder (it is compressed methane, not CO₂), and Has Price a price tag, since most providers do not price in euro.
 - **"Opening Hours (OSM)" renamed to "Opening Hours"** — the "(OSM)" only described the text format, but several providers (Servo Saver VIC, FuelWatch WA, Fuel Finder UK) supply the hours themselves, so it read as if the data came from OpenStreetMap. Display name only: existing entity IDs are unchanged.
 - **Card: the Opening hours row never appeared** — the card found info rows by the end of the entity ID, but every install got `..._opening_hours_osm` from the old name. Rows, facility chips and the Open/Closed pill are now matched by the entity's translation key, so they also survive renamed entities.
+- **Card: Station page link and Amenities were not shown** — the More info section now includes the provider's station page (a link) and the station's amenities (e.g. MIMIT/MASE services) when available.
 - **Card: Italian full-service (Servito) prices were missing** — the card now shows the Unleaded (Servito) and Diesel (Servito) tiles from the MIMIT/MASE provider alongside the self-service prices.
 
 ### Changed

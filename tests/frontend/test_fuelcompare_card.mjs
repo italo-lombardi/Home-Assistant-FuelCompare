@@ -681,3 +681,31 @@ test("card info/facility keys are real entity translation keys", async () => {
   for (const k of info) assert.ok(k in strings.sensor, `INFO_FIELDS ${k}`);
   for (const k of facilities) assert.ok(k in strings.binary_sensor, `FACILITIES ${k}`);
 });
+
+test("every shipped INFO_FIELDS row renders when its entity has a value", () => {
+  // Locks the card ↔ integration contract end to end: with the SHIPPED field
+  // list, an entity per translation_key (odd entity_ids on purpose) → a row.
+  const shipped = new Function(
+    `return ${cardSource.match(/const INFO_FIELDS = (\[[\s\S]*?\n\]);/)[1]}`,
+  )();
+  const saved = globalThis.INFO_FIELDS;
+  globalThis.INFO_FIELDS = shipped;
+  try {
+    const entities = {};
+    const states = {};
+    for (const f of shipped) {
+      const id = `sensor.renamed_${f.suffix}_x`;
+      entities[id] = { entity_id: id, device_id: "d", platform: DOMAIN, translation_key: f.suffix };
+      states[id] = { entity_id: id, state: f.kind === "url" ? "https://example.org" : "v" };
+    }
+    const Stub = extractMethods(["_deviceEntities", "_byIdSuffix", "_hasValue", "_infoRows"]);
+    const c = new Stub({ hass: { entities, states } });
+    c._config = { device: "d" };
+    assert.deepEqual(
+      c._infoRows().map((r) => r.label),
+      shipped.map((f) => f.label),
+    );
+  } finally {
+    globalThis.INFO_FIELDS = saved;
+  }
+});
