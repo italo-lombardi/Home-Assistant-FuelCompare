@@ -19,6 +19,7 @@ import os
 
 import pytest
 
+from custom_components.fuelcompare_ie.providers._hours import today_hours
 from custom_components.fuelcompare_ie.providers.ad_govern import AdGovernProvider
 from custom_components.fuelcompare_ie.providers.al_fuel import AlFuelProvider
 from custom_components.fuelcompare_ie.providers.at_econtrol import AtEcontrolProvider
@@ -352,6 +353,12 @@ async def test_au_fuelwatch_perth(session) -> None:
         stations,
         "AU FuelWatch: no priced station among first 5 Perth Metro results",
     )
+    await _assert_hours(
+        prov,
+        session,
+        stations,
+        "AU FuelWatch: no Perth station with resolvable opening hours",
+    )
 
 
 async def test_au_fuelwatch_perth_two_stations_distinct(session) -> None:
@@ -485,6 +492,12 @@ async def test_gb_fuelfinder_london(session) -> None:
         session,
         stations,
         "GB fuelfinder: no priced station among first 5 London results",
+    )
+    await _assert_hours(
+        prov,
+        session,
+        stations,
+        "GB fuelfinder: no London station with resolvable opening hours",
     )
 
 
@@ -653,6 +666,16 @@ async def _first_priced(prov, session, stations, msg: str) -> dict:
     pytest.fail(msg)
 
 
+async def _assert_hours(prov, session, stations, msg: str) -> None:
+    """Lock in Working Hours / Is Open: some station has OSM hours that
+    today_hours() resolves (window, "closed" or "00:00-24:00")."""
+    for sid, _label in stations[:10]:
+        osm = (await prov.async_fetch(session, sid)).get("opening_hours")
+        if osm and any(today_hours(osm, d) is not None for d in range(7)):
+            return
+    pytest.fail(msg)
+
+
 # ── AL: cargopedia/tolls.eu — national average ──────────────────────────────
 async def test_al_fuel_national(session) -> None:
     prov = AlFuelProvider()
@@ -765,6 +788,12 @@ async def test_ie_fuelfinder_dublin(session) -> None:
         session,
         stations,
         "IE FuelFinder: no priced station among first 5 Dublin results",
+    )
+    await _assert_hours(
+        prov,
+        session,
+        stations,
+        "IE FuelFinder: no Dublin station with resolvable opening hours",
     )
 
 
