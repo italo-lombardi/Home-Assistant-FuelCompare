@@ -199,28 +199,23 @@ class FuelCompareCard extends LitElement {
     );
   }
 
-  // A non-price entity (brand / provider label / is_open) by the tail of its
-  // entity_id. Best-effort: entity_ids are user-renameable, but default names
-  // carry the translation key, which is enough for the header extras. Prefer
-  // binary_sensor device_class for the open state so a rename can't hide it.
+  // A non-price entity (brand / provider label / info row / facility /
+  // is_open) by its translation_key, which hass.entities DOES carry and which
+  // survives entity renames and old entity_ids (e.g. "..._opening_hours_osm"
+  // from the former "Opening Hours (OSM)" name). Falls back to the entity_id
+  // tail for a registry entry without a translation_key.
   _byIdSuffix(suffix, domainPrefix) {
-    for (const e of this._deviceEntities()) {
-      if (domainPrefix && !e.entity_id.startsWith(domainPrefix)) continue;
-      if (e.entity_id.endsWith(`_${suffix}`)) return this.hass.states[e.entity_id];
-    }
-    return undefined;
+    const ents = this._deviceEntities().filter(
+      (e) => !domainPrefix || e.entity_id.startsWith(domainPrefix)
+    );
+    const hit =
+      ents.find((e) => e.translation_key === suffix) ||
+      ents.find((e) => !e.translation_key && e.entity_id.endsWith(`_${suffix}`));
+    return hit ? this.hass.states[hit.entity_id] : undefined;
   }
 
   _openState() {
-    // Match the open binary_sensor by its entity_id tail. The shipped
-    // StationIsOpenBinarySensor sets no device_class, so the entity_id suffix
-    // (translation_key `is_open` → sensor id ends `_is_open`) is the handle.
-    for (const e of this._deviceEntities()) {
-      if (e.entity_id.startsWith("binary_sensor.") && /_is_open$/.test(e.entity_id)) {
-        return this.hass.states[e.entity_id];
-      }
-    }
-    return undefined;
+    return this._byIdSuffix("is_open", "binary_sensor.");
   }
 
   _deviceName() {

@@ -261,7 +261,7 @@ test("_byIdSuffix resolves info sensors by entity_id tail + domain prefix", () =
 test("_openState finds the open binary_sensor by entity_id tail (no device_class)", () => {
   // The shipped StationIsOpenBinarySensor sets NO device_class, so the match
   // must work on the entity_id `_is_open` tail alone.
-  const Stub = extractMethods(["_deviceEntities", "_openState"]);
+  const Stub = extractMethods(["_deviceEntities", "_byIdSuffix", "_openState"]);
   const c = new Stub({ hass: makeHass() });
   c._config = { device: "dev1" };
   assert.equal(c._openState().state, "on");
@@ -657,4 +657,75 @@ test("card FUELS mirrors sensor.py _PRICE_SENSOR_REGISTRY (keys + icons)", async
   );
   assert.ok(Object.keys(registry).length > 10, "registry parse failed");
   assert.deepEqual(fuels, registry);
+});
+
+
+test("_byIdSuffix matches translation_key, so old/renamed entity_ids still bind", () => {
+  // Existing installs carry "..._opening_hours_osm" (old "Opening Hours (OSM)"
+  // name) and users may rename entities: the translation_key is the stable key.
+  const Stub = extractMethods(["_deviceEntities", "_byIdSuffix", "_openState"]);
+  const hass = {
+    entities: {
+      "sensor.shell_opening_hours_osm": {
+        entity_id: "sensor.shell_opening_hours_osm",
+        device_id: "dev1",
+        platform: DOMAIN,
+        translation_key: "opening_hours",
+      },
+      "sensor.my_custom_name": {
+        entity_id: "sensor.my_custom_name",
+        device_id: "dev1",
+        platform: DOMAIN,
+        translation_key: "working_hours",
+      },
+      "binary_sensor.open_now": {
+        entity_id: "binary_sensor.open_now",
+        device_id: "dev1",
+        platform: DOMAIN,
+        translation_key: "is_open",
+      },
+      // A different translation_key whose entity_id happens to end in a suffix
+      // must NOT be picked by the tail fallback.
+      "sensor.shell_x_phone": {
+        entity_id: "sensor.shell_x_phone",
+        device_id: "dev1",
+        platform: DOMAIN,
+        translation_key: "website",
+      },
+    },
+    states: {
+      "sensor.shell_opening_hours_osm": { entity_id: "sensor.shell_opening_hours_osm", state: "Mo-Su 08:00-22:00" },
+      "sensor.my_custom_name": { entity_id: "sensor.my_custom_name", state: "08:00-22:00" },
+      "binary_sensor.open_now": { entity_id: "binary_sensor.open_now", state: "on" },
+      "sensor.shell_x_phone": { entity_id: "sensor.shell_x_phone", state: "https://x" },
+    },
+  };
+  const c = new Stub({ hass });
+  c._config = { device: "dev1" };
+  assert.equal(c._byIdSuffix("opening_hours", "sensor.").state, "Mo-Su 08:00-22:00");
+  assert.equal(c._byIdSuffix("working_hours", "sensor.").state, "08:00-22:00");
+  assert.equal(c._openState().state, "on");
+  assert.equal(c._byIdSuffix("phone", "sensor."), undefined);
+  assert.equal(c._byIdSuffix("opening_hours", "binary_sensor."), undefined);
+});
+
+test("card info/facility keys are real entity translation keys", async () => {
+  // Rows bind by translation_key: every INFO_FIELDS / FACILITIES suffix must
+  // exist in strings.json, else the row can never render.
+  const { readFileSync } = await import("node:fs");
+  const strings = JSON.parse(
+    readFileSync(
+      new URL("../../custom_components/fuelcompare_ie/strings.json", import.meta.url),
+      "utf8",
+    ),
+  ).entity;
+  const pick = (name) =>
+    [...cardSource.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\n\\];`))[1].matchAll(
+      /suffix: "(\w+)"/g,
+    )].map((m) => m[1]);
+  const info = pick("INFO_FIELDS");
+  const facilities = pick("FACILITIES");
+  assert.ok(info.length >= 8 && facilities.length >= 8, "parse failed");
+  for (const k of info) assert.ok(k in strings.sensor, `INFO_FIELDS ${k}`);
+  for (const k of facilities) assert.ok(k in strings.binary_sensor, `FACILITIES ${k}`);
 });
