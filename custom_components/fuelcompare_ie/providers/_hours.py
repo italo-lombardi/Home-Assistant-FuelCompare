@@ -126,21 +126,22 @@ def today_hours(opening_hours: str | None, today_idx: int) -> str | None:
 
     "Mo-Sa 06:30-19:30; Su 07:00-19:30" on a Sunday → "07:00-19:30";
     "24/7" → "00:00-24:00"; a closed/off day → "closed"; no rule for
-    today (or no string) → None.
+    today (or no string) → None. As in OSM, a later rule that covers today
+    replaces an earlier one ("Mo-Su 06:00-22:00; Su off" → Sunday closed).
     """
     if not opening_hours or not opening_hours.strip():
         return None
     if "24/7" in opening_hours:
         return "00:00-24:00"
-    windows: list[str] = []
+    today: str | None = None
     for rule in opening_hours.split(";"):
         rule = rule.strip()
+        if rule.lower() in ("closed", "off"):
+            today = "closed"
+            continue
         head, _, rest = rule.partition(" ")
         # A rule that starts with a time ("07:00-23:00") applies to every day.
         day_spec, body = ("", rule) if head[:1].isdigit() else (head, rest.strip())
-        if not body or not day_matches(day_spec, today_idx):
-            continue
-        if body.lower() in ("closed", "off"):
-            return "closed"
-        windows.append(body)
-    return ", ".join(windows) or None
+        if body and day_matches(day_spec, today_idx):
+            today = "closed" if body.lower() in ("closed", "off") else body
+    return today

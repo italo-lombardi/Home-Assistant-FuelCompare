@@ -80,10 +80,10 @@ class StationClockMixin:
         """Resolve the station zone and start the per-minute refresh."""
         await super().async_added_to_hass()  # type: ignore[misc]
         # Loading a zone not yet cached reads tzdata from disk: do it off-loop.
-        name = self.coordinator.provider_timezone  # type: ignore[attr-defined]
+        name = self.coordinator.provider_timezone
         self._tz = await dt_util.async_get_time_zone(name) if name else None
-        self.async_on_remove(  # type: ignore[attr-defined]
-            async_track_time_change(self.hass, self._async_minute_tick, second=0)  # type: ignore[attr-defined]
+        self.async_on_remove(
+            async_track_time_change(self.hass, self._async_minute_tick, second=0)
         )
 
     def _station_now(self) -> datetime:
@@ -93,4 +93,4 @@ class StationClockMixin:
     @callback
     def _async_minute_tick(self, _now: datetime) -> None:
         """Write state on the event loop (must be a callback, not an executor job)."""
-        self.async_write_ha_state()  # type: ignore[attr-defined]
+        self.async_write_ha_state()

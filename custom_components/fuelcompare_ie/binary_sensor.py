@@ -267,10 +267,13 @@ class StationIsOpenBinarySensor(
         direct = self.coordinator.data.get("is_open") if self.coordinator.data else None
         if direct is not None:
             return bool(direct)
-        osm = self._opening_hours()
-        if osm is None:
+        # Judge from today's slice so Is Open always agrees with Working Hours
+        # (later OSM rules override earlier ones for the days they cover).
+        now = self._station_now()
+        today = today_hours(self._opening_hours(), now.weekday())
+        if today is None:
             return None
-        return _is_open(osm, self._station_now())
+        return _is_open(today, now)
 
     @property
     def extra_state_attributes(self) -> dict:

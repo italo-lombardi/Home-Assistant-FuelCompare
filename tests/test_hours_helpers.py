@@ -88,6 +88,10 @@ def test_station_timezone_from_country_and_unknown() -> None:
         ("24/7", 4, "00:00-24:00"),
         ("Mo-Fr 08:00-17:00", 5, None),  # no rule for Saturday
         ("Mo; Tu 08:00-17:00", 0, None),  # day without a body is skipped
+        ("Mo-Su 06:00-22:00; Su off", 6, "closed"),  # later rule overrides
+        ("Mo-Su 06:00-22:00; Su 08:00-12:00", 6, "08:00-12:00"),
+        ("Mo-Su 06:00-22:00; Su 08:00-12:00", 0, "06:00-22:00"),
+        ("closed", 2, "closed"),
         ("", 0, None),
         (None, 0, None),
     ],
