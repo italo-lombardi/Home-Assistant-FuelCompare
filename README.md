@@ -39,7 +39,7 @@ Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinat
 | Fuel Prices QLD (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
 | FuelCheck NSW (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | — | ✅ Tested |
 | FuelWatch (Australia WA) | 🇦🇺 Australia | Unleaded, Diesel, E10, LPG, Opening Hours | Location + picker | — | ✅ Tested |
-| Servo Saver VIC (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Opening Hours | Location + picker | 🔑 | ✅ Tested |
+| Servo Saver VIC (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Opening Hours | Location + picker | 🔑 ([how to get it](#servo-saver-vic-api-key)) | ✅ Tested |
 | SAFPIS (Australia — SA) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
 | e-control (Austria) | 🇦🇹 Austria | Unleaded, Diesel, CNG | Location + picker | — | ✅ Tested |
 | Carbu.com (Belgium) | 🇧🇪 Belgium | Unleaded, Premium, Diesel, LPG, CNG | Location + picker | — | ✅ Tested |
@@ -122,6 +122,20 @@ Fuel Compare is in the official Home Assistant Marketplace — no need to add a 
 5. Confirm or edit the suggested station name.
 
 Each config entry is independent — you can track stations from multiple countries simultaneously.
+
+### Servo Saver VIC API key
+
+Servo Saver VIC (Australia — Victoria) needs a free **API Consumer ID** issued by Service Victoria. It is not self-service — the request is reviewed by hand:
+
+1. Apply on the official form: [Apply for Servo Saver Public API](https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/apply-for-servo-saver-public-api) (overview: [Servo Saver Public API](https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api)). Anyone can apply; it is free. **Not** developer.vic.gov.au — that portal has no fuel API.
+2. Wait for approval — Service Victoria says up to **14 days** (longer under high demand). They email you the Consumer ID and the API documentation.
+3. In Fuel Compare, pick **Australia → Servo Saver VIC** and paste the Consumer ID when asked for the API key.
+
+If the ID is rejected (HTTP 403 in the log) after it was issued, contact `fuel.program@service.vic.gov.au`. The key is personal — the terms forbid sharing it.
+
+Good to know:
+- **Prices are 24 hours behind** by design (Service Victoria publishes the data with a 24-hour delay), so *Price Last Updated* typically reads "yesterday". The integration polls once a day.
+- **Attribution:** fuel price data for Victoria is provided by **Service Victoria** (© State of Victoria, CC BY 4.0), under the [Servo Saver Public API Terms and Acceptable Use Policy](https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy).
 
 ---
 
