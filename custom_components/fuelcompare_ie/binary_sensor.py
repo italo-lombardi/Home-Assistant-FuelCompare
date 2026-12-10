@@ -32,7 +32,8 @@ _OSM_TIME_RE = re.compile(r"(\d{1,2}):(\d{2})")
 #
 # Maps StationData capability key → (translation_key, icon, device_class|None).
 # async_setup_entry creates a FacilityBinarySensor for every key present in
-# coordinator._provider.CAPABILITIES. is_open and data_fetch_problem are
+# coordinator._provider.CAPABILITIES. is_open is created only when the
+# provider declares hours data (see _HOURS_CAPS); data_fetch_problem is
 # always created regardless of CAPABILITIES (coordinator-managed).
 
 _FACILITY_BINARY_SENSOR_REGISTRY: dict[
