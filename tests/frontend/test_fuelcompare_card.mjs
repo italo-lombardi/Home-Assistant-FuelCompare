@@ -261,7 +261,7 @@ test("_byIdSuffix resolves info sensors by entity_id tail + domain prefix", () =
 test("_openState finds the open binary_sensor by entity_id tail (no device_class)", () => {
   // The shipped StationIsOpenBinarySensor sets NO device_class, so the match
   // must work on the entity_id `_is_open` tail alone.
-  const Stub = extractMethods(["_deviceEntities", "_openState"]);
+  const Stub = extractMethods(["_deviceEntities", "_byIdSuffix", "_openState"]);
   const c = new Stub({ hass: makeHass() });
   c._config = { device: "dev1" };
   assert.equal(c._openState().state, "on");
@@ -497,57 +497,27 @@ test("more-info exposes BOTH the source price time and HA's last-fetched time", 
   );
 });
 
-// ── editor: toggles appear only when the station has that data ───────────────
+// ── editor: every toggle always offered, with a provider note ──────────────
 
-test("editor _schema hides show_status / show_movement when data is absent", () => {
-  const Stub = extractMethods([
-    "_selectedDeviceEntities",
-    "_hasOpenState",
-    "_hasPrices",
-    "_schema",
-  ]);
-
-  // Station with prices + an is_open sensor → both toggles present.
-  const full = new Stub({ hass: makeHass() });
-  full._config = { device: "dev1" };
-  let names = full._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(names.includes("show_movement"), "movement toggle should show with prices");
-  assert.ok(names.includes("show_status"), "status toggle should show with is_open");
-
-  // Station with NO entities → data-dependent toggles hidden, but
-  // details_expanded (a display preference, not data-dependent) still offered.
-  const bare = new Stub({ hass: { entities: {}, states: {} } });
-  bare._config = { device: "devX" };
-  const bareSchema = bare._schema();
-  names = bareSchema.flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(!names.includes("show_movement"));
-  assert.ok(!names.includes("show_status"));
-  assert.ok(names.includes("details_expanded"), "details_expanded always offered");
-  // device + title always offered
-  assert.ok(names.includes("device") && names.includes("title"));
+test("editor _schema always offers every toggle, whatever the station has", () => {
+  // Inject the shipped EDITOR_TOGGLES (module const) so the real body resolves it.
+  globalThis.EDITOR_TOGGLES = JSON.parse(
+    cardSource.match(/const EDITOR_TOGGLES = (\[[^\]]*\]);/)[1],
+  );
+  const Stub = extractMethods(["_schema"]);
+  for (const hass of [makeHass(), { entities: {}, states: {} }]) {
+    const c = new Stub({ hass });
+    c._config = { device: "dev1" };
+    const names = c._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
+    for (const t of ["device", "title", "show_movement", "show_history", "show_status", "details_expanded"]) {
+      assert.ok(names.includes(t), `${t} must always be offered`);
+    }
+  }
 });
 
-test("editor shows movement (prices) but hides status when no is_open sensor", () => {
-  const Stub = extractMethods([
-    "_selectedDeviceEntities",
-    "_hasOpenState",
-    "_hasPrices",
-    "_schema",
-  ]);
-  // hass with a price sensor but no is_open binary_sensor
-  const hass = {
-    entities: {
-      "sensor.x_unleaded": { entity_id: "sensor.x_unleaded", device_id: "d", platform: DOMAIN },
-    },
-    states: {
-      "sensor.x_unleaded": { state: "1.7", attributes: { fuel_type: "unleaded" } },
-    },
-  };
-  const c = new Stub({ hass });
-  c._config = { device: "d" };
-  const names = c._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(names.includes("show_movement"));
-  assert.ok(!names.includes("show_status"));
+test("editor renders a note that some options depend on the provider", () => {
+  assert.match(cardSource, /<ha-alert alert-type="info">\$\{EDITOR_NOTE\}<\/ha-alert>/);
+  assert.match(cardSource, /const EDITOR_NOTE =[\s\S]*?may have no effect for every provider/);
 });
 
 // ── price history sparkline ──────────────────────────────────────────────────
@@ -598,24 +568,6 @@ test("history fetch uses recorder statistics + guards against refetch/errors", (
   );
 });
 
-test("editor offers show_history only when the station has prices", () => {
-  const Stub = extractMethods([
-    "_selectedDeviceEntities",
-    "_hasOpenState",
-    "_hasPrices",
-    "_schema",
-  ]);
-  const withPrices = new Stub({ hass: makeHass() });
-  withPrices._config = { device: "dev1" };
-  let names = withPrices._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(names.includes("show_history"));
-
-  const bare = new Stub({ hass: { entities: {}, states: {} } });
-  bare._config = { device: "x" };
-  names = bare._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(!names.includes("show_history"));
-});
-
 // ── price-change formatting ──────────────────────────────────────────────────
 
 test("formatDelta hides moves below display precision (no '-0.00')", () => {
@@ -657,4 +609,103 @@ test("card FUELS mirrors sensor.py _PRICE_SENSOR_REGISTRY (keys + icons)", async
   );
   assert.ok(Object.keys(registry).length > 10, "registry parse failed");
   assert.deepEqual(fuels, registry);
+});
+
+
+test("_byIdSuffix matches translation_key, so old/renamed entity_ids still bind", () => {
+  // Existing installs carry "..._opening_hours_osm" (old "Opening Hours (OSM)"
+  // name) and users may rename entities: the translation_key is the stable key.
+  const Stub = extractMethods(["_deviceEntities", "_byIdSuffix", "_openState"]);
+  const hass = {
+    entities: {
+      "sensor.shell_opening_hours_osm": {
+        entity_id: "sensor.shell_opening_hours_osm",
+        device_id: "dev1",
+        platform: DOMAIN,
+        translation_key: "opening_hours",
+      },
+      "sensor.my_custom_name": {
+        entity_id: "sensor.my_custom_name",
+        device_id: "dev1",
+        platform: DOMAIN,
+        translation_key: "working_hours",
+      },
+      "binary_sensor.open_now": {
+        entity_id: "binary_sensor.open_now",
+        device_id: "dev1",
+        platform: DOMAIN,
+        translation_key: "is_open",
+      },
+      // A different translation_key whose entity_id happens to end in a suffix
+      // must NOT be picked by the tail fallback.
+      "sensor.shell_x_phone": {
+        entity_id: "sensor.shell_x_phone",
+        device_id: "dev1",
+        platform: DOMAIN,
+        translation_key: "website",
+      },
+    },
+    states: {
+      "sensor.shell_opening_hours_osm": { entity_id: "sensor.shell_opening_hours_osm", state: "Mo-Su 08:00-22:00" },
+      "sensor.my_custom_name": { entity_id: "sensor.my_custom_name", state: "08:00-22:00" },
+      "binary_sensor.open_now": { entity_id: "binary_sensor.open_now", state: "on" },
+      "sensor.shell_x_phone": { entity_id: "sensor.shell_x_phone", state: "https://x" },
+    },
+  };
+  const c = new Stub({ hass });
+  c._config = { device: "dev1" };
+  assert.equal(c._byIdSuffix("opening_hours", "sensor.").state, "Mo-Su 08:00-22:00");
+  assert.equal(c._byIdSuffix("working_hours", "sensor.").state, "08:00-22:00");
+  assert.equal(c._openState().state, "on");
+  assert.equal(c._byIdSuffix("phone", "sensor."), undefined);
+  assert.equal(c._byIdSuffix("opening_hours", "binary_sensor."), undefined);
+});
+
+test("card info/facility keys are real entity translation keys", async () => {
+  // Rows bind by translation_key: every INFO_FIELDS / FACILITIES suffix must
+  // exist in strings.json, else the row can never render.
+  const { readFileSync } = await import("node:fs");
+  const strings = JSON.parse(
+    readFileSync(
+      new URL("../../custom_components/fuelcompare_ie/strings.json", import.meta.url),
+      "utf8",
+    ),
+  ).entity;
+  const pick = (name) =>
+    [...cardSource.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\n\\];`))[1].matchAll(
+      /suffix: "(\w+)"/g,
+    )].map((m) => m[1]);
+  const info = pick("INFO_FIELDS");
+  const facilities = pick("FACILITIES");
+  assert.ok(info.length >= 8 && facilities.length >= 8, "parse failed");
+  for (const k of info) assert.ok(k in strings.sensor, `INFO_FIELDS ${k}`);
+  for (const k of facilities) assert.ok(k in strings.binary_sensor, `FACILITIES ${k}`);
+});
+
+test("every shipped INFO_FIELDS row renders when its entity has a value", () => {
+  // Locks the card ↔ integration contract end to end: with the SHIPPED field
+  // list, an entity per translation_key (odd entity_ids on purpose) → a row.
+  const shipped = new Function(
+    `return ${cardSource.match(/const INFO_FIELDS = (\[[\s\S]*?\n\]);/)[1]}`,
+  )();
+  const saved = globalThis.INFO_FIELDS;
+  globalThis.INFO_FIELDS = shipped;
+  try {
+    const entities = {};
+    const states = {};
+    for (const f of shipped) {
+      const id = `sensor.renamed_${f.suffix}_x`;
+      entities[id] = { entity_id: id, device_id: "d", platform: DOMAIN, translation_key: f.suffix };
+      states[id] = { entity_id: id, state: f.kind === "url" ? "https://example.org" : "v" };
+    }
+    const Stub = extractMethods(["_deviceEntities", "_byIdSuffix", "_hasValue", "_infoRows"]);
+    const c = new Stub({ hass: { entities, states } });
+    c._config = { device: "d" };
+    assert.deepEqual(
+      c._infoRows().map((r) => r.label),
+      shipped.map((f) => f.label),
+    );
+  } finally {
+    globalThis.INFO_FIELDS = saved;
+  }
 });

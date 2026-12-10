@@ -47,6 +47,13 @@ const DOMAIN = "fuelcompare_ie";
 
 const HISTORY_DAYS = 7;
 
+// Card editor toggles — all always shown (not gated on the station's data).
+const EDITOR_TOGGLES = ["show_movement", "show_history", "show_status", "details_expanded"];
+const EDITOR_NOTE =
+  "Some options depend on data the station's provider supplies (for example " +
+  "price movement and history need price sensors, open/closed needs opening " +
+  "hours), so they may have no effect for every provider.";
+
 // Signed price change at the card's display precision (max 3 decimals), or ""
 // when the move is too small to show (|change| < 0.0005 would render "-0.00"
 // next to a coloured arrow). The tile then shows the flat "unchanged" marker.
@@ -85,8 +92,10 @@ const INFO_FIELDS = [
   { suffix: "location", label: "Location", kind: "text" },
   { suffix: "phone", label: "Phone", kind: "tel" },
   { suffix: "website", label: "Website", kind: "url" },
+  { suffix: "station_page_url", label: "Station page", kind: "url" },
   { suffix: "opening_hours", label: "Opening hours", kind: "text" },
   { suffix: "working_hours", label: "Working hours", kind: "text" },
+  { suffix: "amenities", label: "Amenities", kind: "text" },
   { suffix: "price_confidence", label: "Price confidence", kind: "text" },
   { suffix: "price_last_updated", label: "Price updated (source)", kind: "timestamp" },
   { suffix: "last_successful_fetch", label: "Last fetched", kind: "timestamp" },
@@ -199,28 +208,23 @@ class FuelCompareCard extends LitElement {
     );
   }
 
-  // A non-price entity (brand / provider label / is_open) by the tail of its
-  // entity_id. Best-effort: entity_ids are user-renameable, but default names
-  // carry the translation key, which is enough for the header extras. Prefer
-  // binary_sensor device_class for the open state so a rename can't hide it.
+  // A non-price entity (brand / provider label / info row / facility /
+  // is_open) by its translation_key, which hass.entities DOES carry and which
+  // survives entity renames and old entity_ids (e.g. "..._opening_hours_osm"
+  // from the former "Opening Hours (OSM)" name). Falls back to the entity_id
+  // tail for a registry entry without a translation_key.
   _byIdSuffix(suffix, domainPrefix) {
-    for (const e of this._deviceEntities()) {
-      if (domainPrefix && !e.entity_id.startsWith(domainPrefix)) continue;
-      if (e.entity_id.endsWith(`_${suffix}`)) return this.hass.states[e.entity_id];
-    }
-    return undefined;
+    const ents = this._deviceEntities().filter(
+      (e) => !domainPrefix || e.entity_id.startsWith(domainPrefix)
+    );
+    const hit =
+      ents.find((e) => e.translation_key === suffix) ||
+      ents.find((e) => !e.translation_key && e.entity_id.endsWith(`_${suffix}`));
+    return hit ? this.hass.states[hit.entity_id] : undefined;
   }
 
   _openState() {
-    // Match the open binary_sensor by its entity_id tail. The shipped
-    // StationIsOpenBinarySensor sets no device_class, so the entity_id suffix
-    // (translation_key `is_open` → sensor id ends `_is_open`) is the handle.
-    for (const e of this._deviceEntities()) {
-      if (e.entity_id.startsWith("binary_sensor.") && /_is_open$/.test(e.entity_id)) {
-        return this.hass.states[e.entity_id];
-      }
-    }
-    return undefined;
+    return this._byIdSuffix("is_open", "binary_sensor.");
   }
 
   _deviceName() {
@@ -794,56 +798,22 @@ class FuelCompareCardEditor extends LitElement {
     this._config = config;
   }
 
-  // Entities of the currently-selected device on our platform (for deciding
-  // which toggles are relevant).
-  _selectedDeviceEntities() {
-    const dev = this._config && this._config.device;
-    if (!dev || !this.hass) return [];
-    return Object.values(this.hass.entities || {}).filter(
-      (e) => e.device_id === dev && e.platform === DOMAIN
-    );
-  }
-
-  _hasOpenState() {
-    return this._selectedDeviceEntities().some(
-      (e) => e.entity_id.startsWith("binary_sensor.") && /_is_open$/.test(e.entity_id)
-    );
-  }
-
-  _hasPrices() {
-    // Movement is a property of the price sensors; show the toggle whenever the
-    // station has any price entity (the movement attrs themselves only populate
-    // after the second poll, so a stricter gate would flicker).
-    return this._selectedDeviceEntities().some((e) => {
-      const st = this.hass.states[e.entity_id];
-      return st && st.attributes && typeof st.attributes.fuel_type === "string";
-    });
-  }
-
   _schema() {
-    // Only offer a toggle when the selected station actually has that data.
-    const toggles = [];
-    if (this._hasPrices()) {
-      toggles.push({ name: "show_movement", selector: { boolean: {} } });
-      toggles.push({ name: "show_history", selector: { boolean: {} } });
-    }
-    if (this._hasOpenState()) {
-      toggles.push({ name: "show_status", selector: { boolean: {} } });
-    }
-    // Always offered — controls whether the More-info section starts expanded.
-    toggles.push({ name: "details_expanded", selector: { boolean: {} } });
-    const schema = [
+    // Every toggle is always offered, whatever the selected station supplies;
+    // the editor notes that some depend on the provider's data.
+    return [
       {
         name: "device",
         required: true,
         selector: { device: { integration: DOMAIN } },
       },
       { name: "title", selector: { text: {} } },
+      {
+        type: "grid",
+        name: "",
+        schema: EDITOR_TOGGLES.map((name) => ({ name, selector: { boolean: {} } })),
+      },
     ];
-    if (toggles.length) {
-      schema.push({ type: "grid", name: "", schema: toggles });
-    }
-    return schema;
   }
 
   _label(schema) {
@@ -867,6 +837,7 @@ class FuelCompareCardEditor extends LitElement {
         .computeLabel=${(s) => this._label(s)}
         @value-changed=${this._valueChanged}
       ></ha-form>
+      <ha-alert alert-type="info">${EDITOR_NOTE}</ha-alert>
     `;
   }
 

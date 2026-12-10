@@ -24,7 +24,7 @@
 
 A [Home Assistant](https://www.home-assistant.io/) custom integration that tracks live fuel prices and station information from 44 providers across 34 countries (plus an EU-wide regional source). Each station you configure creates a set of sensors covering prices, opening hours, location, and real-time open/closed status.
 
-Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinator`. Most providers require no API key.
+Each provider refreshes at the cadence its source publishes — from every 15 minutes to daily (most hourly or daily; Servo Saver VIC daily, as its data is published with a 24-hour delay), and weekly for the EC Weekly Oil Bulletin — via Home Assistant's `DataUpdateCoordinator`. Most providers require no API key.
 
 ---
 
@@ -230,9 +230,16 @@ type: custom:fuelcompare-card
 device: <your Fuel Compare station device>
 # optional:
 title: Local Shell
-show_movement: true   # up/down/flat price-change arrows (default on)
-show_status: true     # open/closed pill (default on)
+show_movement: true      # up/down/flat price-change arrows (default on)
+show_history: true       # 7-day price sparkline (default on)
+show_status: true        # open/closed pill (default on)
+details_expanded: false  # start with "More info" open (default off)
 ```
+
+The visual editor always offers every option. Some depend on what the
+station's provider supplies — movement and history need price sensors, the
+open/closed pill needs opening hours — so an option can have no effect for a
+given provider; the editor says so.
 
 The card shows a tile per fuel the station reports, with the price in the
 provider's currency, a colour-coded movement arrow (down = cheaper = green),
@@ -242,9 +249,11 @@ selector is filtered to Fuel Compare stations.
 
 Each price tile is clickable — it opens Home Assistant's more-info dialog for
 that fuel sensor. When the station exposes extra details (address, phone,
-website, opening hours, facilities, price confidence, …), a collapsible **More
-info** section appears below the tiles (collapsed by default) with a tidy table
-and facility chips — only the fields the station actually provides.
+website, opening hours, today's working hours, facilities, price confidence, …),
+a collapsible **More info** section appears below the tiles (collapsed by
+default) with a tidy table and facility chips — only the fields the station
+actually provides. Rows are matched by each entity's translation key, so they
+keep working after you rename an entity.
 
 ---
 
