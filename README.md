@@ -24,7 +24,7 @@
 
 A [Home Assistant](https://www.home-assistant.io/) custom integration that tracks live fuel prices and station information from 44 providers across 34 countries (plus an EU-wide regional source). Each station you configure creates a set of sensors covering prices, opening hours, location, and real-time open/closed status.
 
-Data is refreshed every **30 minutes** via Home Assistant's `DataUpdateCoordinator`. Most providers require no API key.
+Each provider refreshes at the cadence its source publishes — from every 30 minutes to hourly for live feeds, daily for day-delayed feeds (e.g. Servo Saver VIC), weekly for the EC Weekly Oil Bulletin — via Home Assistant's `DataUpdateCoordinator`. Most providers require no API key.
 
 ---
 
