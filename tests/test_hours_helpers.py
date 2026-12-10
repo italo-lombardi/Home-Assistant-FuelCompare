@@ -10,10 +10,12 @@ from custom_components.fuelcompare_ie.providers import PROVIDER_REGISTRY
 from custom_components.fuelcompare_ie.providers._hours import (
     COUNTRY_TIMEZONES,
     compress_week,
+    day_matches,
     station_timezone,
+    today_hours,
 )
 
-_HOURS_CAPS = {"opening_hours", "working_hours"}
+_HOURS_CAPS = {"opening_hours", "is_open"}
 
 
 def test_compress_week_none_when_no_data() -> None:
@@ -71,3 +73,32 @@ def test_station_timezone_from_country_and_unknown() -> None:
 
     assert station_timezone(_Ireland) == "Europe/Dublin"
     assert station_timezone(_Mexico) is None
+
+
+@pytest.mark.parametrize(
+    ("osm", "weekday", "expected"),
+    [
+        ("Mo-Sa 06:30-19:30; Su 07:00-19:30", 0, "06:30-19:30"),
+        ("Mo-Sa 06:30-19:30; Su 07:00-19:30", 6, "07:00-19:30"),
+        ("Mo-Fr 08:00-17:30; Sa,Su 00:00-24:00", 5, "00:00-24:00"),
+        ("Mo-Fr 08:00-12:00,14:00-18:00", 2, "08:00-12:00,14:00-18:00"),
+        ("Mo-Sa 07:00-21:00; Su closed", 6, "closed"),
+        ("Mo-Sa 07:00-21:00; Su off", 6, "closed"),
+        ("07:00-23:00", 3, "07:00-23:00"),  # no day spec → every day
+        ("24/7", 4, "00:00-24:00"),
+        ("Mo-Fr 08:00-17:00", 5, None),  # no rule for Saturday
+        ("Mo; Tu 08:00-17:00", 0, None),  # day without a body is skipped
+        ("", 0, None),
+        (None, 0, None),
+    ],
+)
+def test_today_hours(osm, weekday, expected) -> None:
+    """today_hours returns today's slice of the weekly OSM string."""
+    assert today_hours(osm, weekday) == expected
+
+
+def test_day_matches_wrapping_range_and_list() -> None:
+    """Fr-Mo wraps the week; comma lists match any segment."""
+    assert day_matches("Fr-Mo", 0) and day_matches("Fr-Mo", 5)
+    assert not day_matches("Fr-Mo", 2)
+    assert day_matches("Tu-Th,Sa", 5) and not day_matches("Tu-Th,Sa", 0)

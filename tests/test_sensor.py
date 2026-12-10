@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -187,34 +188,33 @@ async def test_fuel_price_sensor_available_false() -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_working_hours_from_json_string() -> None:
-    """JSON string for working_hours is parsed; today's value is returned."""
-    hours = {"Monday": "6a.m.-10p.m.", "Tuesday": "7a.m.-9p.m."}
-    data = {"working_hours": json.dumps(hours)}
-    sensor = _make_working_hours_sensor(data)
+async def test_working_hours_is_todays_slice_of_opening_hours() -> None:
+    """Working Hours shows today's window from the weekly OSM string."""
+    sensor = _make_working_hours_sensor(
+        {"opening_hours": "Mo-Sa 06:30-19:30; Su 07:00-19:30"}
+    )
+    with patch(
+        "custom_components.fuelcompare_ie.helpers.dt_util.now",
+        return_value=datetime(2024, 1, 21, 10, 0, tzinfo=timezone.utc),  # Sunday
+    ):
+        assert sensor.native_value == "07:00-19:30"
 
-    with patch("custom_components.fuelcompare_ie.sensor.dt_util.now") as mock_now:
-        mock_now.return_value.weekday.return_value = 0
-        result = sensor.native_value
 
-    assert result == "6a.m.-10p.m."
-
-
-async def test_working_hours_from_dict() -> None:
-    """Dict working_hours is used directly without JSON parsing."""
-    hours = {"Monday": "6a.m.-10p.m."}
-    data = {"working_hours": hours}
-    sensor = _make_working_hours_sensor(data)
-
-    with patch("custom_components.fuelcompare_ie.sensor.dt_util.now") as mock_now:
-        mock_now.return_value.weekday.return_value = 0
-        result = sensor.native_value
-
-    assert result == "6a.m.-10p.m."
+async def test_working_hours_uses_station_time_zone() -> None:
+    """The day is the station's: Mon 20:00 UTC is already Tue in Perth (+8)."""
+    sensor = _make_working_hours_sensor({"opening_hours": "Mo 06:00-22:00; Tu closed"})
+    sensor._tz = ZoneInfo("Australia/Perth")
+    with patch(
+        "custom_components.fuelcompare_ie.helpers.dt_util.now",
+        side_effect=lambda tz=None: datetime(
+            2024, 1, 15, 20, 0, tzinfo=timezone.utc
+        ).astimezone(tz or timezone.utc),
+    ):
+        assert sensor.native_value == "closed"
 
 
 async def test_working_hours_none_when_absent() -> None:
-    """When working_hours key is missing, native_value is None."""
+    """When opening_hours is missing, native_value is None."""
     sensor = _make_working_hours_sensor({"unleaded": 1.85})
     assert sensor.native_value is None
 
@@ -364,28 +364,15 @@ async def test_county_sensor_no_data() -> None:
     assert sensor.native_value is None
 
 
-async def test_working_hours_invalid_json() -> None:
-    """Invalid JSON in working_hours causes native_value to return None."""
-    sensor = _make_working_hours_sensor({"working_hours": "not valid {"})
-    assert sensor.native_value is None
-
-
-async def test_working_hours_extra_attributes_full_schedule() -> None:
-    """extra_state_attributes returns full week schedule plus station_id."""
-    hours = {"Monday": "6a.m.-10p.m.", "Tuesday": "7a.m.-9p.m."}
-    sensor = _make_working_hours_sensor({"working_hours": json.dumps(hours)})
-    assert sensor.extra_state_attributes == {"station_id": "12345", **hours}
+async def test_working_hours_extra_attributes_station_id() -> None:
+    """extra_state_attributes carries the station_id."""
+    sensor = _make_working_hours_sensor({"opening_hours": "24/7"})
+    assert sensor.extra_state_attributes == {"station_id": "12345"}
 
 
 async def test_working_hours_extra_attributes_no_data() -> None:
     """extra_state_attributes returns station_id only when data is None."""
     sensor = _make_working_hours_sensor(None)
-    assert sensor.extra_state_attributes == {"station_id": "12345"}
-
-
-async def test_working_hours_extra_attributes_invalid_json() -> None:
-    """extra_state_attributes returns station_id only on JSON parse error."""
-    sensor = _make_working_hours_sensor({"working_hours": "bad json {"})
     assert sensor.extra_state_attributes == {"station_id": "12345"}
 
 
@@ -425,12 +412,6 @@ async def test_about_category_flat_key_dict_returned() -> None:
     sensor = _make_about_sensor({"Accessibility": flat_data}, category="Accessibility")
     assert sensor.available is True
     assert sensor.native_value == "Wheelchair ramp"
-
-
-async def test_working_hours_extra_attributes_no_raw() -> None:
-    """extra_state_attributes returns station_id only when working_hours is None in data."""
-    sensor = _make_working_hours_sensor({"working_hours": None})
-    assert sensor.extra_state_attributes == {"station_id": "12345"}
 
 
 async def test_about_category_get_data_no_about() -> None:
@@ -594,9 +575,8 @@ async def test_county_sensor_unavailable_when_no_data() -> None:
 
 async def test_working_hours_sensor_stale_retention_after_failure() -> None:
     """StationWorkingHoursSensor stays available with last known hours on failure."""
-    hours = {"Monday": "6a.m.-10p.m."}
     coord = _make_coordinator(
-        {"working_hours": json.dumps(hours)}, last_update_success=False
+        {"opening_hours": "Mo-Su 06:00-22:00"}, last_update_success=False
     )
     sensor = object.__new__(StationWorkingHoursSensor)
     object.__setattr__(sensor, "coordinator", coord)
@@ -1309,3 +1289,23 @@ async def test_restore_accepts_state_with_no_last_changed() -> None:
     last.last_changed = None
     await _run_restore(sensor, last)
     assert sensor._restored_price == 1.80
+
+
+async def test_setup_entry_creates_working_hours_from_opening_hours_cap() -> None:
+    """Working Hours exists exactly when the provider has opening_hours."""
+    from custom_components.fuelcompare_ie.const import DOMAIN
+    from custom_components.fuelcompare_ie.sensor import async_setup_entry
+
+    for caps, expected in ((frozenset({"opening_hours"}), 1), (frozenset(), 0)):
+        coord = _make_coordinator({"opening_hours": "24/7"})
+        coord.provider_capabilities = caps
+        coord.station_id = "99"
+        entry = MagicMock()
+        entry.title = "Test Station"
+        entry.entry_id = "zzz"
+        hass = MagicMock()
+        hass.data = {DOMAIN: {"zzz": coord}}
+        added: list = []
+        await async_setup_entry(hass, entry, added.extend)
+        types = [type(e).__name__ for e in added]
+        assert types.count("StationWorkingHoursSensor") == expected

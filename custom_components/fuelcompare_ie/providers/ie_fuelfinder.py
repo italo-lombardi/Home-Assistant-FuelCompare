@@ -65,11 +65,8 @@ phone             → phone
 website           → website
 lat               → latitude
 lng               → longitude
-opening_hours     → working_hours      raw OSM string (e.g. "Mo-Su 07:00-23:00")
-                                        the existing StationWorkingHoursSensor
-                                        tries json.loads() on this and returns
-                                        None when it fails — expected behaviour
-                                        for OSM format; sensor stays available
+opening_hours     → opening_hours      raw OSM string (e.g. "Mo-Su 07:00-23:00");
+                                        Working Hours shows today's slice of it
 
 Extra fields returned (in StationData dict but not in CAPABILITIES, so they
 travel as attribute passthrough only):

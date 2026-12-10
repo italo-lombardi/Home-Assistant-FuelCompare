@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
+import homeassistant.util.dt as dt_util
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.event import async_track_time_change
 
 from .const import (
     CONF_ENTITY_ID_SCHEME,
@@ -57,3 +62,35 @@ def scope_entity_ids(
             entity._attr_device_info = _device_info(
                 f"{provider}_{station_id}", entry.title, manufacturer
             )
+
+
+class StationClockMixin:
+    """Station-local clock for entities derived from opening hours.
+
+    Resolves the station's time zone once (off the event loop) and
+    re-writes state every minute, so values that depend on the time of day
+    (Is Open, today's hours) stay current between coordinator polls, which
+    can be a day apart (au_vic). Mix in before CoordinatorEntity.
+    """
+
+    # Station-local zone, resolved once in async_added_to_hass (None = HA zone).
+    _tz: ZoneInfo | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Resolve the station zone and start the per-minute refresh."""
+        await super().async_added_to_hass()  # type: ignore[misc]
+        # Loading a zone not yet cached reads tzdata from disk: do it off-loop.
+        name = self.coordinator.provider_timezone  # type: ignore[attr-defined]
+        self._tz = await dt_util.async_get_time_zone(name) if name else None
+        self.async_on_remove(  # type: ignore[attr-defined]
+            async_track_time_change(self.hass, self._async_minute_tick, second=0)  # type: ignore[attr-defined]
+        )
+
+    def _station_now(self) -> datetime:
+        """Current time in the station's zone — opening hours are station-local."""
+        return dt_util.now(self._tz)
+
+    @callback
+    def _async_minute_tick(self, _now: datetime) -> None:
+        """Write state on the event loop (must be a callback, not an executor job)."""
+        self.async_write_ha_state()  # type: ignore[attr-defined]
