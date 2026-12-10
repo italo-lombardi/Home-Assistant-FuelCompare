@@ -21,9 +21,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import CONF_STATION_PAGE_URL, DAYS, DOMAIN
+from .const import CONF_STATION_PAGE_URL, DOMAIN
 from .coordinator import FuelCompareIECoordinator
-from .helpers import _device_info, scope_entity_ids
+from .helpers import StationClockMixin, _device_info, scope_entity_ids
+from .providers._hours import today_hours
 from .providers.base import FUEL_PRICE_KEYS
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,7 +69,6 @@ _INFO_SENSOR_REGISTRY: dict[str, Any] = {
     "name": lambda c, s, n: StationNameSensor(c, s, n),
     "brand": lambda c, s, n: StationBrandSensor(c, s, n),
     "county": lambda c, s, n: StationCountySensor(c, s, n),
-    "working_hours": lambda c, s, n: StationWorkingHoursSensor(c, s, n),
     "opening_hours": lambda c, s, n: StationOpeningHoursSensor(c, s, n),
     "address": lambda c, s, n: StationSimpleStrSensor(
         c, s, n, "address", "mdi:map-marker", "address"
@@ -187,6 +187,11 @@ async def async_setup_entry(
     for cap_key, factory in _INFO_SENSOR_REGISTRY.items():
         if cap_key in caps:
             entities.append(factory(coordinator, station_id, station_name))
+    # Today's hours are derived from the weekly OSM opening_hours string.
+    if "opening_hours" in caps:
+        entities.append(
+            StationWorkingHoursSensor(coordinator, station_id, station_name)
+        )
 
     # Always-on diagnostic sensor (no CAPABILITIES gate, mirrors data_fetch_problem)
     entities.append(LastSuccessfulFetchSensor(coordinator, station_id, station_name))
@@ -492,9 +497,14 @@ class StationCountySensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEnt
 
 
 class StationWorkingHoursSensor(
-    CoordinatorEntity[FuelCompareIECoordinator], SensorEntity
+    StationClockMixin, CoordinatorEntity[FuelCompareIECoordinator], SensorEntity
 ):
-    """Sensor exposing today's opening hours (fuelcompare.ie JSON dict format)."""
+    """Today's opening hours at the station (e.g. "06:30-19:30", "closed").
+
+    Derived from the weekly OSM opening_hours string, in the station's own
+    time zone, and refreshed every minute so it rolls over at the station's
+    midnight rather than at the next poll.
+    """
 
     _attr_icon = "mdi:clock-outline"
     _attr_has_entity_name = True
@@ -516,32 +526,14 @@ class StationWorkingHoursSensor(
     def native_value(self) -> str | None:
         if not self.coordinator.data:
             return None
-        raw = self.coordinator.data.get("working_hours")
-        if not raw:
-            return None
-        try:
-            hours = json_lib.loads(raw) if isinstance(raw, str) else raw
-            today = DAYS[dt_util.now().weekday()]
-            return hours.get(today)
-        except (ValueError, TypeError) as err:
-            _LOGGER.debug("Failed to parse working_hours for native_value: %s", err)
-            return None
+        return today_hours(
+            self.coordinator.data.get("opening_hours"),
+            self._station_now().weekday(),
+        )
 
     @property
     def extra_state_attributes(self) -> dict:
-        if not self.coordinator.data:
-            return {"station_id": self._station_id}
-        raw = self.coordinator.data.get("working_hours")
-        if not raw:
-            return {"station_id": self._station_id}
-        try:
-            hours = json_lib.loads(raw) if isinstance(raw, str) else raw
-            return {"station_id": self._station_id, **hours}
-        except (ValueError, TypeError) as err:
-            _LOGGER.debug(
-                "Failed to parse working_hours for extra_state_attributes: %s", err
-            )
-            return {"station_id": self._station_id}
+        return {"station_id": self._station_id}
 
 
 class StationOpeningHoursSensor(

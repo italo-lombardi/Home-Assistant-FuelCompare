@@ -52,14 +52,3 @@ API_TIMEOUT = 10
 # Dynamic User-Agent string using actual HA and aiohttp versions.
 # Import with: from .const import UA_HEADER
 UA_HEADER: str = f"HomeAssistant/{_ha_const.__version__} aiohttp/{_aiohttp.__version__}"
-
-# Day name tuple used by working_hours sensors (index matches datetime.weekday())
-DAYS = (
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-    "Sunday",
-)

@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import json as json_lib
 import logging
 import re
 from datetime import datetime
 from datetime import time as dt_time
-from zoneinfo import ZoneInfo
 
 import homeassistant.util.dt as dt_util
 from homeassistant.components.binary_sensor import (
@@ -15,28 +13,20 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DAYS, DOMAIN
+from .const import DOMAIN
 from .coordinator import FuelCompareIECoordinator
-from .helpers import _device_info, scope_entity_ids
+from .helpers import StationClockMixin, _device_info, scope_entity_ids
+from .providers._hours import day_matches as _day_matches
+from .providers._hours import today_hours
 
 _LOGGER = logging.getLogger(__name__)
 _TIME_RE = re.compile(r"(\d+)(?::(\d+))?\s*(a\.m\.|p\.m\.|am|pm)", re.IGNORECASE)
 _OSM_TIME_RE = re.compile(r"(\d{1,2}):(\d{2})")
-_OSM_DAY_MAP = {
-    "mo": 0,
-    "tu": 1,
-    "we": 2,
-    "th": 3,
-    "fr": 4,
-    "sa": 5,
-    "su": 6,
-}
 
 # ── Facility binary sensor registry ──────────────────────────────────────────
 #
@@ -65,7 +55,7 @@ _FACILITY_BINARY_SENSOR_REGISTRY: dict[
 }
 
 # Capabilities that imply is_open can be derived (any one is sufficient).
-_HOURS_CAPS: frozenset[str] = frozenset({"is_open", "working_hours", "opening_hours"})
+_HOURS_CAPS: frozenset[str] = frozenset({"is_open", "opening_hours"})
 
 
 def _parse_time(s: str) -> dt_time | None:
@@ -184,38 +174,6 @@ def _is_open_osm(hours_str: str, now: datetime | None = None) -> bool | None:
     return None  # no matching rule for today (or all windows had parse errors)
 
 
-def _day_matches(day_spec: str, today_idx: int) -> bool:
-    """Return True if today_idx (0=Mon..6=Sun) is in the OSM day spec."""
-    if not day_spec:
-        return True  # no day spec → applies all days
-    # Handle comma-separated lists like 'Tu-Th,Sa'
-    for segment in day_spec.lower().split(","):
-        segment = segment.strip()
-        if not segment:
-            continue
-        # L-06: segment looks like a time token (e.g. "07:30") → no day restriction
-        if re.match(r"^\d{1,2}:\d{2}", segment):
-            return True
-        # Handle ranges like 'mo-su', 'mo-fr'
-        parts = segment.split("-")
-        if len(parts) == 2:
-            start = _OSM_DAY_MAP.get(parts[0][:2])
-            end = _OSM_DAY_MAP.get(parts[1][:2])
-            if start is not None and end is not None:
-                if start <= end:
-                    if start <= today_idx <= end:
-                        return True
-                else:
-                    # wraps: e.g. 'fr-mo'
-                    if today_idx >= start or today_idx <= end:
-                        return True
-        elif len(parts) == 1:
-            day = _OSM_DAY_MAP.get(parts[0][:2])
-            if day is not None and today_idx == day:
-                return True
-    return False  # unparseable or no matching segment
-
-
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -227,8 +185,8 @@ async def async_setup_entry(
     station_name = entry.title
     caps = coordinator.provider_capabilities
 
-    # is_open: created when provider declares "is_open", "working_hours", or
-    # "opening_hours" — any hours capability implies we can derive open/closed.
+    # is_open: created when provider declares "is_open" or "opening_hours" —
+    # any hours capability implies we can derive open/closed.
     # data_fetch_problem: always created (coordinator-managed).
     entities: list[BinarySensorEntity] = [
         DataFetchProblemBinarySensor(coordinator, station_id, station_name),
@@ -262,15 +220,13 @@ async def async_setup_entry(
 
 
 class StationIsOpenBinarySensor(
-    CoordinatorEntity[FuelCompareIECoordinator], BinarySensorEntity
+    StationClockMixin, CoordinatorEntity[FuelCompareIECoordinator], BinarySensorEntity
 ):
     """Binary sensor indicating whether the station is currently open."""
 
     _attr_icon = "mdi:store-clock"
     _attr_has_entity_name = True
     _attr_translation_key = "is_open"
-    # Station-local zone, resolved once in async_added_to_hass (None = HA zone).
-    _tz: ZoneInfo | None = None
 
     def __init__(
         self,
@@ -286,58 +242,24 @@ class StationIsOpenBinarySensor(
             station_id, station_name, coordinator.provider_label
         )
 
-    async def async_added_to_hass(self) -> None:
-        """Re-evaluate open/closed every minute, not only on coordinator polls.
-
-        Poll intervals range from 30 minutes to a day (au_vic), so without this
-        the state would stay stale across opening and closing times.
-        """
-        await super().async_added_to_hass()
-        # Loading a zone not yet cached reads tzdata from disk: do it off-loop.
-        name = self.coordinator.provider_timezone
-        self._tz = await dt_util.async_get_time_zone(name) if name else None
-        self.async_on_remove(
-            async_track_time_change(self.hass, self._async_minute_tick, second=0)
-        )
-
-    def _station_now(self) -> datetime:
-        """Current time in the station's zone — opening hours are station-local."""
-        return dt_util.now(self._tz)
-
-    @callback
-    def _async_minute_tick(self, _now: datetime) -> None:
-        """Write state on the event loop (must be a callback, not an executor job)."""
-        self.async_write_ha_state()
-
     @property
     def available(self) -> bool:
         """Available when coordinator has data and any hours field is populated."""
         if not self.coordinator.data:
             return False
         return bool(
-            self.coordinator.data.get("working_hours")
-            or self.coordinator.data.get("opening_hours")
+            self.coordinator.data.get("opening_hours")
             or self.coordinator.data.get("is_open") is not None
         )
 
-    def _get_today_hours_str(self, now: datetime) -> str | None:
-        """Return today's hours string from whichever format the provider uses."""
-        if not self.coordinator.data:
-            return None
-        # Try OSM opening_hours first (plain string, e.g. "Mo-Su 07:00-23:00")
-        osm = self.coordinator.data.get("opening_hours")
-        if osm and isinstance(osm, str):
-            return osm
-        # Fall back to fuelcompare.ie working_hours (JSON dict)
-        raw = self.coordinator.data.get("working_hours")
-        if not raw:
-            return None
-        try:
-            hours = json_lib.loads(raw) if isinstance(raw, str) else raw
-            return hours.get(DAYS[now.weekday()])
-        except (ValueError, TypeError) as err:
-            _LOGGER.debug("Failed to parse working_hours: %s", err)
-            return None
+    def _opening_hours(self) -> str | None:
+        """Return the provider's OSM opening_hours string, if any."""
+        osm = (
+            self.coordinator.data.get("opening_hours")
+            if self.coordinator.data
+            else None
+        )
+        return osm if osm and isinstance(osm, str) else None
 
     @property
     def is_on(self) -> bool | None:
@@ -345,19 +267,22 @@ class StationIsOpenBinarySensor(
         direct = self.coordinator.data.get("is_open") if self.coordinator.data else None
         if direct is not None:
             return bool(direct)
+        # Judge from today's slice so Is Open always agrees with Working Hours
+        # (later OSM rules override earlier ones for the days they cover).
         now = self._station_now()
-        today_hours = self._get_today_hours_str(now)
-        if today_hours is None:
+        today = today_hours(self._opening_hours(), now.weekday())
+        if today is None:
             return None
-        return _is_open(today_hours, now)
+        return _is_open(today, now)
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Return today's hours and station_id as attributes."""
+        """Return today's hours (station-local) and station_id as attributes."""
         base = {"station_id": self._station_id}
-        today_hours = self._get_today_hours_str(self._station_now())
-        if today_hours is not None:
-            base["today_hours"] = today_hours
+        now = self._station_now()
+        today = today_hours(self._opening_hours(), now.weekday())
+        if today is not None:
+            base["today_hours"] = today
         return base
 
 

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from datetime import time as dt_time
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
+import pytest
 from homeassistant.core import is_callback
 
 from custom_components.fuelcompare_ie.binary_sensor import (
@@ -139,25 +139,23 @@ async def test_binary_sensor_no_data() -> None:
     assert sensor.is_on is None
 
 
-async def test_binary_sensor_no_working_hours() -> None:
-    """When working_hours key is absent, is_on returns None."""
+async def test_binary_sensor_no_opening_hours() -> None:
+    """When opening_hours is absent, is_on returns None."""
     sensor = _make_binary_sensor({"unleaded": 1.85})
     assert sensor.is_on is None
 
 
 async def test_binary_sensor_today_hours_attribute() -> None:
-    """extra_state_attributes contains 'today_hours' when working_hours is present."""
-    hours = {"Monday": "6a.m.-10p.m.", "Tuesday": "7a.m.-9p.m."}
-    sensor = _make_binary_sensor({"working_hours": json.dumps(hours)})
-
+    """today_hours is today's slice of opening_hours, not the whole week."""
+    sensor = _make_binary_sensor(
+        {"opening_hours": "Mo-Fr 06:00-22:00; Sa-Su 08:00-20:00"}
+    )
     with patch(
-        "custom_components.fuelcompare_ie.binary_sensor.dt_util.now"
-    ) as mock_now:
-        mock_now.return_value.weekday.return_value = 0
+        "custom_components.fuelcompare_ie.helpers.dt_util.now",
+        return_value=datetime(2024, 1, 15, 10, 0, tzinfo=timezone.utc),  # Monday
+    ):
         attrs = sensor.extra_state_attributes
-
-    assert "today_hours" in attrs
-    assert attrs["today_hours"] == "6a.m.-10p.m."
+    assert attrs["today_hours"] == "06:00-22:00"
 
 
 async def test_is_open_empty_string() -> None:
@@ -184,49 +182,30 @@ async def test_is_open_parse_time_failure() -> None:
 
 
 async def test_binary_sensor_today_not_in_hours() -> None:
-    """When today's key is absent from the hours dict, is_on returns None."""
-    hours = {"Sunday": "10a.m.-6p.m."}
-    sensor = _make_binary_sensor({"working_hours": json.dumps(hours)})
-
+    """When no rule covers today, is_on returns None (like Working Hours)."""
+    sensor = _make_binary_sensor({"opening_hours": "Su 10:00-18:00"})
     with patch(
-        "custom_components.fuelcompare_ie.binary_sensor.dt_util.now"
-    ) as mock_now:
-        mock_now.return_value.weekday.return_value = 0
-        result = sensor.is_on
-
-    assert result is None
+        "custom_components.fuelcompare_ie.helpers.dt_util.now",
+        return_value=datetime(2024, 1, 15, 10, 0, tzinfo=timezone.utc),  # Monday
+    ):
+        assert sensor.is_on is None
 
 
-async def test_binary_sensor_is_on_from_dict_hours() -> None:
-    """is_on works when working_hours is already a dict (not a JSON string)."""
-    hours = {"Monday": "6a.m.-10p.m."}
-    sensor = _make_binary_sensor({"working_hours": hours})
-
-    with patch(
-        "custom_components.fuelcompare_ie.binary_sensor.dt_util.now"
-    ) as mock_now:
-        mock_now.return_value.weekday.return_value = 0
-        mock_now.return_value.time.return_value = dt_time(9, 0)
-        result = sensor.is_on
-
-    assert result is True
-
-
-async def test_binary_sensor_is_on_invalid_json() -> None:
-    """Invalid JSON in working_hours causes is_on to return None."""
-    sensor = _make_binary_sensor({"working_hours": "not valid json {"})
+async def test_binary_sensor_is_on_non_string_hours() -> None:
+    """A non-string opening_hours value causes is_on to return None."""
+    sensor = _make_binary_sensor({"opening_hours": 7})
     assert sensor.is_on is None
 
 
-async def test_binary_sensor_extra_attributes_invalid_json() -> None:
-    """Invalid JSON in working_hours causes extra_state_attributes to return station_id only."""
-    sensor = _make_binary_sensor({"working_hours": "not valid json {"})
+async def test_binary_sensor_extra_attributes_non_string_hours() -> None:
+    """A non-string opening_hours value leaves only station_id in attributes."""
+    sensor = _make_binary_sensor({"opening_hours": 7})
     assert sensor.extra_state_attributes == {"station_id": "12345"}
 
 
 async def test_binary_sensor_extra_attributes_no_raw() -> None:
-    """extra_state_attributes returns station_id only when working_hours is None in data."""
-    sensor = _make_binary_sensor({"working_hours": None})
+    """extra_state_attributes returns station_id only when opening_hours is None."""
+    sensor = _make_binary_sensor({"opening_hours": None})
     assert sensor.extra_state_attributes == {"station_id": "12345"}
 
 
@@ -236,19 +215,10 @@ async def test_binary_sensor_extra_attributes_no_raw() -> None:
 
 
 async def test_is_open_available_with_data_after_failure() -> None:
-    """is_open binary sensor stays available with last good working_hours after failure."""
-    hours = {
-        "Monday": "6a.m.-10p.m.",
-        "Tuesday": "6a.m.-10p.m.",
-        "Wednesday": "6a.m.-10p.m.",
-        "Thursday": "6a.m.-10p.m.",
-        "Friday": "6a.m.-10p.m.",
-        "Saturday": "6a.m.-10p.m.",
-        "Sunday": "6a.m.-10p.m.",
-    }
+    """is_open binary sensor stays available with last good opening_hours after failure."""
     coord = MagicMock()
     coord.provider_timezone = None  # HA time zone
-    coord.data = {"working_hours": json.dumps(hours)}
+    coord.data = {"opening_hours": "Mo-Su 06:00-22:00"}
     coord.last_update_success = False
     sensor = object.__new__(StationIsOpenBinarySensor)
     object.__setattr__(sensor, "coordinator", coord)
@@ -278,8 +248,8 @@ async def test_is_open_unavailable_when_no_data() -> None:
     assert sensor.available is False
 
 
-async def test_is_open_unavailable_when_working_hours_missing() -> None:
-    """is_open binary sensor is unavailable when working_hours field is missing."""
+async def test_is_open_unavailable_when_opening_hours_missing() -> None:
+    """is_open binary sensor is unavailable when opening_hours is missing."""
     coord = MagicMock()
     coord.provider_timezone = None  # HA time zone
     coord.data = {"unleaded": 1.85}
@@ -699,15 +669,14 @@ def test_day_matches_multi_dash_segment_falls_through_to_next() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_get_today_hours_str_returns_osm_string_directly() -> None:
-    """_get_today_hours_str returns raw OSM string when opening_hours present (line 252)."""
-    from datetime import datetime, timezone
-
-    sensor = _make_binary_sensor({"opening_hours": "Mo-Su 07:00-23:00"})
-    result = sensor._get_today_hours_str(
-        datetime(2024, 1, 15, 10, 0, tzinfo=timezone.utc)
+def test_opening_hours_accessor_returns_osm_string_or_none() -> None:
+    """_opening_hours returns the OSM string, None for missing/non-string."""
+    assert (
+        _make_binary_sensor({"opening_hours": "Mo-Su 07:00-23:00"})._opening_hours()
+        == "Mo-Su 07:00-23:00"
     )
-    assert result == "Mo-Su 07:00-23:00"
+    assert _make_binary_sensor({"opening_hours": 7})._opening_hours() is None
+    assert _make_binary_sensor(None)._opening_hours() is None
 
 
 # ---------------------------------------------------------------------------
@@ -752,13 +721,13 @@ def test_day_matches_time_token_segment_returns_true() -> None:
 # ---------------------------------------------------------------------------
 
 
-async def test_setup_entry_creates_is_open_from_working_hours_cap() -> None:
-    """async_setup_entry creates StationIsOpenBinarySensor when only working_hours in caps."""
+async def test_setup_entry_no_is_open_without_hours_caps() -> None:
+    """No is_open entity when the provider declares no hours capability."""
     from custom_components.fuelcompare_ie.binary_sensor import async_setup_entry
     from custom_components.fuelcompare_ie.const import DOMAIN
 
-    coord = _make_coordinator({"working_hours": '{"Monday": "8a.m.-10p.m."}'})
-    coord.provider_capabilities = frozenset({"working_hours"})
+    coord = _make_coordinator({"unleaded": 1.8})
+    coord.provider_capabilities = frozenset({"unleaded"})
     coord.station_id = "42"
 
     entry = MagicMock()
@@ -772,7 +741,7 @@ async def test_setup_entry_creates_is_open_from_working_hours_cap() -> None:
     await async_setup_entry(hass, entry, added.extend)
 
     types = [type(e).__name__ for e in added]
-    assert "StationIsOpenBinarySensor" in types
+    assert "StationIsOpenBinarySensor" not in types
     assert "DataFetchProblemBinarySensor" in types
 
 
@@ -829,7 +798,7 @@ async def test_setup_entry_no_is_open_without_hours_cap() -> None:
 
 
 def test_is_on_uses_single_now_snapshot_for_day_and_time() -> None:
-    """is_on passes the same now to _get_today_hours_str and _is_open (no midnight race)."""
+    """is_on evaluates day and time from one station-local now (no midnight race)."""
     from datetime import datetime, timezone
     from unittest.mock import patch
 
@@ -837,7 +806,7 @@ def test_is_on_uses_single_now_snapshot_for_day_and_time() -> None:
 
     # Monday 2024-01-15 12:00 UTC — station open Monday 8a.m.-10p.m.
     monday_noon = datetime(2024, 1, 15, 12, 0, 0, tzinfo=timezone.utc)
-    sensor = _make_binary_sensor({"working_hours": '{"Monday": "8a.m.-10p.m."}'})
+    sensor = _make_binary_sensor({"opening_hours": "Mo 08:00-22:00"})
     with patch.object(_dt, "now", return_value=monday_noon):
         result = sensor.is_on
     assert result is True
@@ -856,7 +825,7 @@ async def test_is_open_reevaluates_every_minute() -> None:
             "homeassistant.helpers.update_coordinator.CoordinatorEntity.async_added_to_hass"
         ),
         patch(
-            "custom_components.fuelcompare_ie.binary_sensor.async_track_time_change",
+            "custom_components.fuelcompare_ie.helpers.async_track_time_change",
             return_value=unsub,
         ) as track,
     ):
@@ -886,3 +855,46 @@ def test_is_on_evaluates_hours_in_station_time_zone() -> None:
         sensor._tz = None
         utc_now = datetime(2026, 12, 6, 22, 30, tzinfo=timezone.utc)
         assert sensor.is_on is False  # 22:30 in the HA zone (UTC) → closed
+
+
+@pytest.mark.parametrize(
+    ("osm", "now_utc", "expected"),
+    [
+        # later rule overrides: Sunday off despite Mo-Su
+        (
+            "Mo-Su 06:00-22:00; Su off",
+            datetime(2024, 1, 21, 10, 0, tzinfo=timezone.utc),
+            False,
+        ),
+        # later rule narrows Sunday to 08-12 → 13:00 closed
+        (
+            "Mo-Su 06:00-22:00; Su 08:00-12:00",
+            datetime(2024, 1, 21, 13, 0, tzinfo=timezone.utc),
+            False,
+        ),
+        (
+            "Mo-Su 06:00-22:00; Su 08:00-12:00",
+            datetime(2024, 1, 21, 9, 0, tzinfo=timezone.utc),
+            True,
+        ),
+        ("closed", datetime(2024, 1, 21, 9, 0, tzinfo=timezone.utc), False),
+        (
+            "Mo-Fr 08:00-12:00,14:00-18:00",
+            datetime(2024, 1, 15, 15, 0, tzinfo=timezone.utc),
+            True,
+        ),
+        (
+            "Mo-Fr 08:00-12:00,14:00-18:00",
+            datetime(2024, 1, 15, 13, 0, tzinfo=timezone.utc),
+            False,
+        ),
+        ("Sa 00:00-24:00", datetime(2024, 1, 20, 23, 59, tzinfo=timezone.utc), True),
+    ],
+)
+def test_is_open_agrees_with_working_hours(osm, now_utc, expected) -> None:
+    """Is Open is judged from today's slice, so it agrees with Working Hours."""
+    sensor = _make_binary_sensor({"opening_hours": osm})
+    with patch(
+        "custom_components.fuelcompare_ie.helpers.dt_util.now", return_value=now_utc
+    ):
+        assert sensor.is_on is expected

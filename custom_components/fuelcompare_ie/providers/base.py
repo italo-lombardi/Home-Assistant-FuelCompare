@@ -130,9 +130,6 @@ class StationData(TypedDict, total=False):
     lastupdated: str | None
     """ISO 8601 timestamp when the data source last updated prices."""
 
-    working_hours: str | None
-    """JSON-encoded weekly schedule: {"Monday": "6a.m.-10p.m.", ...}. fuelcompare.ie format."""
-
     opening_hours: str | None
     """OSM opening_hours format string: "Mo-Su 07:00-23:00" or "24/7". FuelFinder.ie format."""
 
@@ -255,7 +252,6 @@ class BaseProvider(ABC):
             "name",
             "brand",
             "county",
-            "working_hours",
             "accessibility",
             "offerings",
             "amenities",
