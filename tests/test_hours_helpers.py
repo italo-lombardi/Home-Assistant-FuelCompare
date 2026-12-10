@@ -92,6 +92,9 @@ def test_station_timezone_from_country_and_unknown() -> None:
         ("Mo-Su 06:00-22:00; Su 08:00-12:00", 6, "08:00-12:00"),
         ("Mo-Su 06:00-22:00; Su 08:00-12:00", 0, "06:00-22:00"),
         ("closed", 2, "closed"),
+        ("24/7; Su off", 6, "closed"),  # 24/7 is a rule, not a shortcut
+        ("24/7; Su off", 0, "00:00-24:00"),
+        ("Mo-Fr 24/7", 2, "00:00-24:00"),
         ("", 0, None),
         (None, 0, None),
     ],

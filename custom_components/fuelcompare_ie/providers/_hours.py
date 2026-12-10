@@ -131,8 +131,6 @@ def today_hours(opening_hours: str | None, today_idx: int) -> str | None:
     """
     if not opening_hours or not opening_hours.strip():
         return None
-    if "24/7" in opening_hours:
-        return "00:00-24:00"
     today: str | None = None
     for rule in opening_hours.split(";"):
         rule = rule.strip()
@@ -143,5 +141,10 @@ def today_hours(opening_hours: str | None, today_idx: int) -> str | None:
         # A rule that starts with a time ("07:00-23:00") applies to every day.
         day_spec, body = ("", rule) if head[:1].isdigit() else (head, rest.strip())
         if body and day_matches(day_spec, today_idx):
-            today = "closed" if body.lower() in ("closed", "off") else body
+            if body.lower() in ("closed", "off"):
+                today = "closed"
+            elif body == "24/7":
+                today = "00:00-24:00"
+            else:
+                today = body
     return today
