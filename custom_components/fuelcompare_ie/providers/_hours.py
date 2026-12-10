@@ -131,7 +131,11 @@ def today_hours(opening_hours: str | None, today_idx: int) -> str | None:
     """
     if not opening_hours or not opening_hours.strip():
         return None
-    if "24/7" in opening_hours and ";" not in opening_hours:
+    if (
+        "24/7" in opening_hours
+        and ";" not in opening_hours
+        and not re.match(r"[A-Za-z]{2}[ ,-]", opening_hours.strip())
+    ):
         return "00:00-24:00"  # also free text like "Open 24/7"
     today: str | None = None
     for rule in opening_hours.split(";"):
