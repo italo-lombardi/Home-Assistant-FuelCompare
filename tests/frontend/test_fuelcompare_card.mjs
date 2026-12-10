@@ -497,57 +497,27 @@ test("more-info exposes BOTH the source price time and HA's last-fetched time", 
   );
 });
 
-// ── editor: toggles appear only when the station has that data ───────────────
+// ── editor: every toggle always offered, with a provider note ──────────────
 
-test("editor _schema hides show_status / show_movement when data is absent", () => {
-  const Stub = extractMethods([
-    "_selectedDeviceEntities",
-    "_hasOpenState",
-    "_hasPrices",
-    "_schema",
-  ]);
-
-  // Station with prices + an is_open sensor → both toggles present.
-  const full = new Stub({ hass: makeHass() });
-  full._config = { device: "dev1" };
-  let names = full._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(names.includes("show_movement"), "movement toggle should show with prices");
-  assert.ok(names.includes("show_status"), "status toggle should show with is_open");
-
-  // Station with NO entities → data-dependent toggles hidden, but
-  // details_expanded (a display preference, not data-dependent) still offered.
-  const bare = new Stub({ hass: { entities: {}, states: {} } });
-  bare._config = { device: "devX" };
-  const bareSchema = bare._schema();
-  names = bareSchema.flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(!names.includes("show_movement"));
-  assert.ok(!names.includes("show_status"));
-  assert.ok(names.includes("details_expanded"), "details_expanded always offered");
-  // device + title always offered
-  assert.ok(names.includes("device") && names.includes("title"));
+test("editor _schema always offers every toggle, whatever the station has", () => {
+  // Inject the shipped EDITOR_TOGGLES (module const) so the real body resolves it.
+  globalThis.EDITOR_TOGGLES = JSON.parse(
+    cardSource.match(/const EDITOR_TOGGLES = (\[[^\]]*\]);/)[1],
+  );
+  const Stub = extractMethods(["_schema"]);
+  for (const hass of [makeHass(), { entities: {}, states: {} }]) {
+    const c = new Stub({ hass });
+    c._config = { device: "dev1" };
+    const names = c._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
+    for (const t of ["device", "title", "show_movement", "show_history", "show_status", "details_expanded"]) {
+      assert.ok(names.includes(t), `${t} must always be offered`);
+    }
+  }
 });
 
-test("editor shows movement (prices) but hides status when no is_open sensor", () => {
-  const Stub = extractMethods([
-    "_selectedDeviceEntities",
-    "_hasOpenState",
-    "_hasPrices",
-    "_schema",
-  ]);
-  // hass with a price sensor but no is_open binary_sensor
-  const hass = {
-    entities: {
-      "sensor.x_unleaded": { entity_id: "sensor.x_unleaded", device_id: "d", platform: DOMAIN },
-    },
-    states: {
-      "sensor.x_unleaded": { state: "1.7", attributes: { fuel_type: "unleaded" } },
-    },
-  };
-  const c = new Stub({ hass });
-  c._config = { device: "d" };
-  const names = c._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(names.includes("show_movement"));
-  assert.ok(!names.includes("show_status"));
+test("editor renders a note that some options depend on the provider", () => {
+  assert.match(cardSource, /<ha-alert alert-type="info">\$\{EDITOR_NOTE\}<\/ha-alert>/);
+  assert.match(cardSource, /const EDITOR_NOTE =[\s\S]*?may have no effect for every provider/);
 });
 
 // ── price history sparkline ──────────────────────────────────────────────────
@@ -596,24 +566,6 @@ test("history fetch uses recorder statistics + guards against refetch/errors", (
     cardSource.includes("No history yet"),
     "empty history must show a friendly message",
   );
-});
-
-test("editor offers show_history only when the station has prices", () => {
-  const Stub = extractMethods([
-    "_selectedDeviceEntities",
-    "_hasOpenState",
-    "_hasPrices",
-    "_schema",
-  ]);
-  const withPrices = new Stub({ hass: makeHass() });
-  withPrices._config = { device: "dev1" };
-  let names = withPrices._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(names.includes("show_history"));
-
-  const bare = new Stub({ hass: { entities: {}, states: {} } });
-  bare._config = { device: "x" };
-  names = bare._schema().flatMap((s) => (s.schema ? s.schema.map((x) => x.name) : [s.name]));
-  assert.ok(!names.includes("show_history"));
 });
 
 // ── price-change formatting ──────────────────────────────────────────────────

@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Card: the Opening hours row never appeared** — the card found info rows by the end of the entity ID, but every install got `..._opening_hours_osm` from the old name. Rows, facility chips and the Open/Closed pill are now matched by the entity's translation key, so they also survive renamed entities.
 - **Card: Italian full-service (Servito) prices were missing** — the card now shows the Unleaded (Servito) and Diesel (Servito) tiles from the MIMIT/MASE provider alongside the self-service prices.
 
+### Changed
+- **Card editor: every option is always shown** (price movement, price history, open/closed, expand details), whatever the selected station supports, with a note that some options depend on the provider's data and may have no effect for every provider.
+
 ## [0.8.0] - 2026-12-07
 
 **First stable release since 0.7.4.** Nine new providers (Mexico, Romania, Andorra, Luxembourg, a Netherlands per-station source, Belgian heating oil, and three that need an API key), a dashboard card, price-change triggers, and fixes for wrong or missing data in 8 existing providers (6 found by a station-by-station audit against each upstream). **26 providers are now ✅ Tested.**

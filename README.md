@@ -216,9 +216,16 @@ type: custom:fuelcompare-card
 device: <your Fuel Compare station device>
 # optional:
 title: Local Shell
-show_movement: true   # up/down/flat price-change arrows (default on)
-show_status: true     # open/closed pill (default on)
+show_movement: true      # up/down/flat price-change arrows (default on)
+show_history: true       # 7-day price sparkline (default on)
+show_status: true        # open/closed pill (default on)
+details_expanded: false  # start with "More info" open (default off)
 ```
+
+The visual editor always offers every option. Some depend on what the
+station's provider supplies — movement and history need price sensors, the
+open/closed pill needs opening hours — so an option can have no effect for a
+given provider; the editor says so.
 
 The card shows a tile per fuel the station reports, with the price in the
 provider's currency, a colour-coded movement arrow (down = cheaper = green),
@@ -228,9 +235,11 @@ selector is filtered to Fuel Compare stations.
 
 Each price tile is clickable — it opens Home Assistant's more-info dialog for
 that fuel sensor. When the station exposes extra details (address, phone,
-website, opening hours, facilities, price confidence, …), a collapsible **More
-info** section appears below the tiles (collapsed by default) with a tidy table
-and facility chips — only the fields the station actually provides.
+website, opening hours, today's working hours, facilities, price confidence, …),
+a collapsible **More info** section appears below the tiles (collapsed by
+default) with a tidy table and facility chips — only the fields the station
+actually provides. Rows are matched by each entity's translation key, so they
+keep working after you rename an entity.
 
 ---
 
