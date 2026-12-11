@@ -561,7 +561,7 @@ test("entityLabel uses the integration's translated entity name, else the fallba
 test("card requests the integration's entity translations once", () => {
   const Stub = extractMethods(["updated"]);
   const calls = [];
-  const c = new Stub({ hass: { loadBackendTranslation: (...a) => calls.push(a) } });
+  const c = new Stub({ hass: { loadBackendTranslation: (...a) => (calls.push(a), Promise.reject(new Error("x"))) } });
   c._config = { show_history: false };
   c.updated();
   c.updated();
