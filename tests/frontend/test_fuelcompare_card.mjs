@@ -558,6 +558,16 @@ test("entityLabel uses the integration's translated entity name, else the fallba
   assert.equal(entityLabel(undefined, "sensor", "lpg", "LPG"), "LPG");
 });
 
+test("card requests the integration's entity translations once", () => {
+  const Stub = extractMethods(["updated"]);
+  const calls = [];
+  const c = new Stub({ hass: { loadBackendTranslation: (...a) => calls.push(a) } });
+  c._config = { show_history: false };
+  c.updated();
+  c.updated();
+  assert.deepEqual(calls, [["entity", "fuelcompare_ie"]]);
+});
+
 test("editor labels follow the HA language", () => {
   const Stub = extractMethods(["_label"]);
   const c = new Stub({ hass: { locale: { language: "fr" } } });

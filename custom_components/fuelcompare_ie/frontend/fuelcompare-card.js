@@ -1176,6 +1176,12 @@ class FuelCompareCard extends LitElement {
   // by a key so it does NOT refetch on every hass state tick (only when the set
   // of price entities changes), and skipped entirely when show_history is off.
   updated() {
+    // Ask HA once for this integration's entity names (entityLabel); the
+    // frontend may not have loaded them yet. HA re-renders with new hass.
+    if (this.hass && !this._entityTrRequested) {
+      this._entityTrRequested = true;
+      this.hass.loadBackendTranslation?.("entity", DOMAIN);
+    }
     if (this._config && this._config.show_history !== false) {
       this._maybeFetchHistory();
     }
