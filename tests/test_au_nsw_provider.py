@@ -397,7 +397,7 @@ async def test_async_fetch_p98_maps_to_premium_unleaded() -> None:
 
 
 async def test_async_fetch_p98_only_when_no_p95() -> None:
-    """premium_unleaded is set from P98 alone when no P95 entry exists."""
+    """A P98-only station gets premium_unleaded_98, and no 95 premium price."""
     prices_p98_only = [
         {
             "stationcode": _STATION_CODE,
@@ -412,7 +412,8 @@ async def test_async_fetch_p98_only_when_no_p95() -> None:
     provider = AuNswProvider(_STATION_CODE)
     data = await provider.async_fetch(session, _STATION_CODE)
 
-    assert data["premium_unleaded"] == pytest.approx(1.999)
+    assert data["premium_unleaded_98"] == pytest.approx(1.999)
+    assert data["premium_unleaded"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -1108,10 +1109,16 @@ def test_build_index_skips_unparseable_prices() -> None:
 
 
 def test_build_index_keeps_lower_price_for_same_key() -> None:
-    """_build_index keeps the lower price when P95 and P98 map to premium_unleaded."""
+    """A fueltype reported more than once for a station keeps its lowest price."""
     raw = {
         "stations": [_BASE_STATION],
         "prices": [
+            {
+                "stationcode": _STATION_CODE,
+                "fueltype": "P95",
+                "price": 199.9,
+                "lastupdated": "13/06/2026 01:35:20",
+            },
             {
                 "stationcode": _STATION_CODE,
                 "fueltype": "P95",
@@ -1120,8 +1127,8 @@ def test_build_index_keeps_lower_price_for_same_key() -> None:
             },
             {
                 "stationcode": _STATION_CODE,
-                "fueltype": "P98",
-                "price": 199.9,
+                "fueltype": "P95",
+                "price": 209.9,
                 "lastupdated": "13/06/2026 01:35:20",
             },
         ],
@@ -1130,8 +1137,8 @@ def test_build_index_keeps_lower_price_for_same_key() -> None:
     assert prices_map[_STATION_CODE]["premium_unleaded"] == pytest.approx(189.9)
 
 
-def test_build_index_keeps_lower_price_when_p98_is_cheaper() -> None:
-    """_build_index keeps P98 price when it is lower than P95."""
+def test_build_index_keeps_p95_and_p98_separate() -> None:
+    """P95 and P98 land in separate keys; neither overwrites the other."""
     raw = {
         "stations": [_BASE_STATION],
         "prices": [
@@ -1150,7 +1157,8 @@ def test_build_index_keeps_lower_price_when_p98_is_cheaper() -> None:
         ],
     }
     _, prices_map = _build_index(raw)
-    assert prices_map[_STATION_CODE]["premium_unleaded"] == pytest.approx(185.0)
+    assert prices_map[_STATION_CODE]["premium_unleaded"] == pytest.approx(195.0)
+    assert prices_map[_STATION_CODE]["premium_unleaded_98"] == pytest.approx(185.0)
 
 
 def test_build_index_skips_unknown_fueltype() -> None:
@@ -1554,8 +1562,8 @@ def test_fueltype_map_p95_mapping() -> None:
 
 
 def test_fueltype_map_p98_mapping() -> None:
-    """P98 maps to 'premium_unleaded' (same key as P95)."""
-    assert _FUELTYPE_MAP["P98"] == "premium_unleaded"
+    """P98 maps to its own 'premium_unleaded_98' key, not premium_unleaded."""
+    assert _FUELTYPE_MAP["P98"] == "premium_unleaded_98"
 
 
 def test_fueltype_map_dl_mapping() -> None:

@@ -71,7 +71,7 @@ Fuel type mapping (QLD FuelId → StationData key)
   3  → diesel            (Standard diesel)
   4  → lpg               (Autogas LPG)
   5  → premium_unleaded  (PULP / Premium 95 RON)
-  8  → premium_unleaded  (PULP 98 RON — lower price wins)
+  8  → premium_unleaded_98  (PULP 98 RON)
  10  → e85               (E85 flex-fuel)
  11  → premium_diesel    (Premium diesel — V-Power Diesel, etc.)
  12  → e10               (E10 / ULP+10% ethanol)
@@ -136,7 +136,7 @@ _FUELID_MAP: dict[int, str] = {
     3: "diesel",  # Standard diesel
     4: "lpg",  # Autogas LPG
     5: "premium_unleaded",  # PULP 95 RON
-    8: "premium_unleaded",  # PULP 98 RON (higher octane; keep lower price)
+    8: "premium_unleaded_98",  # PULP 98 RON
     10: "e85",  # E85 flex-fuel
     11: "premium_diesel",  # Premium diesel (e.g. Shell V-Power Diesel)
     12: "e10",  # E10 (91 RON + 10% ethanol)
@@ -179,6 +179,7 @@ class AuQldProvider(BaseProvider):
             "e10",
             "diesel",
             "premium_unleaded",
+            "premium_unleaded_98",
             "premium_diesel",
             "lpg",
             "e85",
@@ -562,6 +563,7 @@ def _build_station_data(
         "e10": prices.get("e10"),
         "diesel": prices.get("diesel"),
         "premium_unleaded": prices.get("premium_unleaded"),
+        "premium_unleaded_98": prices.get("premium_unleaded_98"),
         "premium_diesel": prices.get("premium_diesel"),
         "lpg": prices.get("lpg"),
         "e85": prices.get("e85"),

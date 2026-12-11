@@ -37,6 +37,7 @@ const FUELS = {
   e10: { icon: "mdi:leaf", label: "E10" },
   e85: { icon: "mdi:leaf", label: "E85" },
   premium_unleaded: { icon: "mdi:gas-station", label: "Premium Unleaded" },
+  premium_unleaded_98: { icon: "mdi:gas-station", label: "Premium Unleaded 98" },
   premium_diesel: { icon: "mdi:gas-station-outline", label: "Premium Diesel" },
   unleaded_servito: { icon: "mdi:gas-station", label: "Unleaded (Servito)" },
   diesel_servito: { icon: "mdi:gas-station-outline", label: "Diesel (Servito)" },

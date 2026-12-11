@@ -36,11 +36,11 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 |----------|---------|----------------|--------|------------------|--------|
 | Albania National Average (cargopedia.net) | 🇦🇱 Albania | Unleaded, Diesel, LPG | Country picker | — | ✅ Tested |
 | Govern d'Andorra | 🇦🇩 Andorra | Unleaded, Premium, Diesel, Kerosene | Pick from list | — | ✅ Tested |
-| Fuel Prices QLD (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
-| FuelCheck NSW (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG | Location + picker | — | ✅ Tested |
-| FuelWatch (Australia WA) | 🇦🇺 Australia | Unleaded, Diesel, E10, LPG, Opening Hours | Location + picker | — | ✅ Tested |
-| Servo Saver VIC (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Opening Hours | Location + picker | 🔑 ([how to get it](#servo-saver-vic-api-key)) | ✅ Tested |
-| SAFPIS (Australia — SA) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
+| Fuel Prices QLD (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98 | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
+| FuelCheck NSW (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98 | Location + picker | — | ✅ Tested |
+| FuelWatch (Australia WA) | 🇦🇺 Australia | Unleaded, Diesel, LPG, Premium, Premium 98, Opening Hours | Location + picker | — | ✅ Tested |
+| Servo Saver VIC (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98, Opening Hours | Location + picker | 🔑 ([how to get it](#servo-saver-vic-api-key)) | ✅ Tested |
+| SAFPIS (Australia — SA) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98 | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
 | e-control (Austria) | 🇦🇹 Austria | Unleaded, Diesel, CNG | Location + picker | — | ✅ Tested |
 | Carbu.com (Belgium) | 🇧🇪 Belgium | Unleaded, Premium, Diesel, LPG, CNG | Location + picker | — | ✅ Tested |
 | Heating oil max price (Belgium) | 🇧🇪 Belgium | Kerosene (heating oil) | National | — | ✅ Tested |

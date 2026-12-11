@@ -186,7 +186,7 @@ def test_price_non_numeric_is_none() -> None:
 
 
 def test_build_maps_fuels_and_picks_cheaper_premium() -> None:
-    """95 (1990) vs 98 (1950) both → premium_unleaded; cheaper (1950) wins."""
+    """95 RON (1990) and 98 RON (1950) land in separate keys."""
     site = {
         "name": "X",
         "brand": "Shell",
@@ -201,7 +201,8 @@ def test_build_maps_fuels_and_picks_cheaper_premium() -> None:
     }
     data = _build_station_data(site, fuel_prices)
     assert data["unleaded"] == 1.759
-    assert data["premium_unleaded"] == 1.950
+    assert data["premium_unleaded"] == 1.990
+    assert data["premium_unleaded_98"] == 1.950
     assert data["county"] == "SA"
     assert data["lastupdated"] == "2026-12-06T08:02:00"
 
@@ -227,7 +228,8 @@ async def test_async_fetch_returns_station_data() -> None:
     data = await _provider().async_fetch(_make_session(), "101")
     assert data["unleaded"] == 1.759
     assert data["diesel"] == 2.110
-    assert data["premium_unleaded"] == 1.950
+    assert data["premium_unleaded"] == 1.990
+    assert data["premium_unleaded_98"] == 1.950
     assert data["name"] == "Shell Adelaide"
     assert data["brand"] == "Shell"  # resolved from GetCountryBrands
     assert data["latitude"] == -34.9285
@@ -397,21 +399,3 @@ def test_build_station_data_skips_nonmapped_and_none_price() -> None:
     data = _build_station_data(site, fuel_prices)
     assert data["unleaded"] is None
     assert data["lastupdated"] is None
-
-
-def test_build_station_data_keeps_cheaper_premium_when_dearer_seen_second() -> None:
-    """When a dearer same-key price is seen AFTER a cheaper one, it is NOT kept."""
-    site = {
-        "name": "X",
-        "brand": None,
-        "address": None,
-        "latitude": None,
-        "longitude": None,
-    }
-    # fid 8 (98) cheaper 1950 first, then fid 5 (95) dearer 1990 → keep 1950.
-    fuel_prices = {
-        8: {"price": 1950, "ts": "t1"},
-        5: {"price": 1990, "ts": "t2"},
-    }
-    data = _build_station_data(site, fuel_prices)
-    assert data["premium_unleaded"] == 1.950

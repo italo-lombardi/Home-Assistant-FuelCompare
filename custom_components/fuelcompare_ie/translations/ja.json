@@ -139,6 +139,9 @@
       "premium_unleaded": {
         "name": "ハイオク"
       },
+      "premium_unleaded_98": {
+        "name": "ハイオク 98"
+      },
       "unleaded_servito": {
         "name": "レギュラー (フルサービス)"
       },

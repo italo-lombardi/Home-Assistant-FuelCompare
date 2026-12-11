@@ -198,7 +198,13 @@ def test_provider_poll_interval() -> None:
 def test_capabilities_include_all_fuel_types() -> None:
     """CAPABILITIES includes all five FuelWatch fuel types."""
     caps = AuFuelwatchProvider.CAPABILITIES
-    for fuel in ("unleaded", "premium_unleaded", "diesel", "lpg", "e10"):
+    for fuel in (
+        "unleaded",
+        "premium_unleaded",
+        "premium_unleaded_98",
+        "diesel",
+        "lpg",
+    ):
         assert fuel in caps, f"'{fuel}' missing from CAPABILITIES"
 
 
@@ -716,18 +722,18 @@ def test_build_display_label_unknown_station_fallback() -> None:
     assert label == "Unknown Station"
 
 
-def test_build_display_label_e10_lpg_premium_shown() -> None:
-    """_build_display_label includes E10, LPG, and Prem price parts when present."""
+def test_build_display_label_98_lpg_premium_shown() -> None:
+    """_build_display_label includes 98, LPG, and Prem price parts when present."""
     data = {
         "name": "Some Station",
         "premium_unleaded": 1.65,
+        "premium_unleaded_98": 1.71,
         "lpg": 0.90,
-        "e10": 1.51,
     }
     label = _build_display_label(data)
-    assert "1.650" in label
-    assert "0.900" in label
-    assert "1.510" in label
+    assert "Prem A$1.650" in label
+    assert "98 A$1.710" in label
+    assert "LPG A$0.900" in label
 
 
 # ---------------------------------------------------------------------------
@@ -807,7 +813,13 @@ async def test_async_fetch_success_all_fuel_keys_present() -> None:
     provider = AuFuelwatchProvider(_STATION_ID)
     data = await provider.async_fetch(session, _STATION_ID)
 
-    for fuel in ("unleaded", "premium_unleaded", "diesel", "lpg", "e10"):
+    for fuel in (
+        "unleaded",
+        "premium_unleaded",
+        "premium_unleaded_98",
+        "diesel",
+        "lpg",
+    ):
         assert fuel in data, f"Key '{fuel}' missing from async_fetch result"
 
 
@@ -956,14 +968,15 @@ async def test_async_fetch_multi_product_merges_by_station_id() -> None:
     premium_body = _rss_bytes(price="163.5")
     diesel_body = _rss_bytes(price="168.9")
     lpg_body = _rss_bytes(price="92.0")
-    e10_body = _rss_bytes(price="151.0")
+    premium_98_body = _rss_bytes(price="171.0")
 
+    # Fetch order follows _PRIMARY_PRODUCTS: ULP, PULP 95, 98 RON, diesel, LPG.
     session = _make_session(
         _make_mock_response(200, body=unleaded_body),
         _make_mock_response(200, body=premium_body),
+        _make_mock_response(200, body=premium_98_body),
         _make_mock_response(200, body=diesel_body),
         _make_mock_response(200, body=lpg_body),
-        _make_mock_response(200, body=e10_body),
     )
     provider = AuFuelwatchProvider(_STATION_ID)
     data = await provider.async_fetch(session, _STATION_ID)
@@ -972,7 +985,8 @@ async def test_async_fetch_multi_product_merges_by_station_id() -> None:
     assert data["premium_unleaded"] == pytest.approx(1.635)
     assert data["diesel"] == pytest.approx(1.689)
     assert data["lpg"] == pytest.approx(0.92)
-    assert data["e10"] == pytest.approx(1.51)
+    assert data["premium_unleaded_98"] == pytest.approx(1.71)
+    assert "e10" not in data
 
 
 # ---------------------------------------------------------------------------

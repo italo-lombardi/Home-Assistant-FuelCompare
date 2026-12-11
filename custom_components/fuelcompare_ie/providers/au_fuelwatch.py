@@ -14,7 +14,7 @@ Fuel product codes:
   2 = premium_unleaded (95)
   4 = diesel
   5 = lpg
-  6 = e10
+  6 = premium_unleaded_98 (98 RON; FuelWatch has no E10 product)
 
 Station merge key: composite (latitude, longitude) string — both fields are
 always present in the feed and use exactly 8 decimal places.
@@ -55,12 +55,17 @@ _PRODUCT_CODES: dict[str, int] = {
     "premium_unleaded": 2,
     "diesel": 4,
     "lpg": 5,
-    "e10": 6,
+    "premium_unleaded_98": 6,
 }
 
-# All products fetched when building a location overview (excludes lpg/e10 for
-# the primary 3-request merge; they are fetched on demand in async_fetch).
-_PRIMARY_PRODUCTS: list[str] = ["unleaded", "premium_unleaded", "diesel", "lpg", "e10"]
+# All products fetched when building a location overview.
+_PRIMARY_PRODUCTS: list[str] = [
+    "unleaded",
+    "premium_unleaded",
+    "premium_unleaded_98",
+    "diesel",
+    "lpg",
+]
 
 # Namespace-aware tag helpers for hyphenated names
 _TAG_TRADING_NAME = "trading-name"
@@ -94,7 +99,7 @@ class AuFuelwatchProvider(BaseProvider):
             "premium_unleaded",
             "diesel",
             "lpg",
-            "e10",
+            "premium_unleaded_98",
             "lastupdated",
             "name",
             "brand",
@@ -490,7 +495,7 @@ def _parse_station_base(
         "premium_unleaded": None,
         "diesel": None,
         "lpg": None,
-        "e10": None,
+        "premium_unleaded_98": None,
     }
 
 
@@ -522,9 +527,9 @@ def _build_display_label(data: StationData) -> str:
     for key, label in (
         ("unleaded", "ULP"),
         ("premium_unleaded", "Prem"),
+        ("premium_unleaded_98", "98"),
         ("diesel", "Diesel"),
         ("lpg", "LPG"),
-        ("e10", "E10"),
     ):
         price = data.get(key)  # type: ignore[literal-required]
         if price is not None:

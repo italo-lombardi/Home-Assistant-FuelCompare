@@ -57,7 +57,7 @@ The endpoint returns every Victorian station (~1 800) in one JSON object:
 Fuel type mapping
 -----------------
   U91 → unleaded, DSL → diesel, PDSL → premium_diesel, E10 → e10,
-  P95/P98 → premium_unleaded (lower price wins), LPG → lpg, E85 → e85.
+  P95 → premium_unleaded, P98 → premium_unleaded_98, LPG → lpg, E85 → e85.
   B20, LNG, CNG are skipped (no StationData key).
 
 Price unit: cents/litre (e.g. 185.9); converted to AUD/litre (1.859).
@@ -98,7 +98,7 @@ _FUELTYPE_MAP: dict[str, str] = {
     "PDSL": "premium_diesel",
     "E10": "e10",
     "P95": "premium_unleaded",
-    "P98": "premium_unleaded",  # 98 RON — lower price wins when both P95 and P98 present
+    "P98": "premium_unleaded_98",
     "LPG": "lpg",
     "E85": "e85",
 }
@@ -145,6 +145,7 @@ class AuVicProvider(BaseProvider):
             "premium_diesel",
             "e10",
             "premium_unleaded",
+            "premium_unleaded_98",
             "lpg",
             "e85",
             # Station identity
@@ -415,8 +416,8 @@ def _extract_prices(fuel_prices: list[dict]) -> dict[str, float]:
     The API reports cents/litre (e.g. 185.9, confirmed by tester logs in
     discussion #112); values are divided by 100 with no >10 guard.
     Entries that are unmapped (B20, LNG, CNG), unavailable, missing or
-    non-positive are skipped. When two fuel types share a StationData key
-    (P95 and P98 → ``premium_unleaded``) the lower price is kept.
+    non-positive are skipped. If a StationData key is reported more than
+    once for a station, the lower price is kept.
     """
     prices: dict[str, float] = {}
     for entry in fuel_prices:
@@ -483,6 +484,7 @@ def _build_station_data(entry: dict[str, Any]) -> StationData:
         "premium_diesel": prices.get("premium_diesel"),
         "e10": prices.get("e10"),
         "premium_unleaded": prices.get("premium_unleaded"),
+        "premium_unleaded_98": prices.get("premium_unleaded_98"),
         "lpg": prices.get("lpg"),
         "e85": prices.get("e85"),
         "name": fs.get("name") or None,
