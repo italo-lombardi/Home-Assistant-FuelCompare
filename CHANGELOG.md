@@ -14,7 +14,7 @@ New provider **Servo Saver VIC**, a new **Premium Unleaded 98** sensor for Austr
 - **Australia: Premium Unleaded is now 95 RON only.** At stations that sell only 98 RON, the price moves to Premium Unleaded 98 and Premium Unleaded becomes unavailable.
 
 ### Added
-- **Servo Saver VIC (Australia — Victoria)** — `au_vic`, official Service Victoria data, ~1 800 stations, with Phone, Opening Hours and Is Open. Needs a free API Consumer ID ([how to get it](https://github.com/italo-lombardi/Home-Assistant-FuelCompare#servo-saver-vic-api-key)); prices are published with a 24-hour delay. Tester-confirmed in [discussion #112](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/discussions/112).
+- **Servo Saver VIC (Australia — Victoria)** — `au_vic`, official Service Victoria data, ~1 800 stations, with Phone, Opening Hours and Is Open. Needs a free API Consumer ID ([how to get it](https://github.com/italo-lombardi/Home-Assistant-FuelCompare#servo-saver-vic-api-key)), approval takes up to 14 days; prices are published with a 24-hour delay. Tester-confirmed in [discussion #112](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/discussions/112).
 - **Premium Unleaded 98 sensor (Australia)** — Servo Saver VIC, FuelCheck NSW, FuelWatch WA, Fuel Prices QLD and SAFPIS report 98 RON separately instead of merging it with 95 RON. QLD and SA fuel ids are not yet confirmed live — testers with an API key welcome. European providers are unchanged (their one premium grade is 98).
 
 ### Fixed
