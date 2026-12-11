@@ -6,10 +6,10 @@ upstream maintenance windows). Skip them in the default pytest run.
 
 Enable with:
 
-    FUELCOMPARE_RUN_SMOKE=1 pytest smoke -p no:homeassistant -v
+    FUELCOMPARE_RUN_SMOKE=1 pytest smoke -p no:pytest_homeassistant -v
 
-`-p no:homeassistant` disables the pytest_homeassistant_custom_component
-plugin auto-loaded by tests/conftest.py (which installs a process-wide
+`-p no:pytest_homeassistant` disables the pytest-homeassistant
+plugin (auto-loaded via its pytest11 entry point; installs a process-wide
 socket block).
 """
 
@@ -47,7 +47,7 @@ def _allow_real_sockets():
     """Re-enable sockets for the duration of every smoke test.
 
     If pytest-socket has been activated by another plugin (e.g.
-    pytest_homeassistant_custom_component), unblock at the start of each
+    pytest-homeassistant), unblock at the start of each
     smoke test so the real network calls go through.
     """
     if _enable_socket is not None:
