@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.8.1] - 2026-12-09
+## [0.8.1] - 2026-12-11
 
 ### Added
 - **New provider: Servo Saver VIC (Australia — Victoria)** — `au_vic`, official Service Victoria Fair Fuel data, ~1 800 stations: Unleaded, Diesel, Premium Diesel, E10, Premium Unleaded, LPG and E85 prices, plus Phone, Opening Hours and Is Open. Needs a free API Consumer ID from Service Victoria — the README explains how to apply (manual review, up to 14 days); prices are published with Service Victoria's 24-hour delay. Tester-confirmed in the [Servo Saver VIC testing discussion](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/discussions/112) — thanks to the testers.
