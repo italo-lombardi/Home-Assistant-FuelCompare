@@ -122,13 +122,13 @@
         "name": "Benzină"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Motorină premium"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Fără plumb premium"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Fără plumb premium 98"
       },
       "unleaded_servito": {
         "name": "Fără plumb (cu deservire)"

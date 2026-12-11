@@ -122,13 +122,13 @@
         "name": "Benzinas"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Dyzelinas Premium"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Bešvinis Premium"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Bešvinis Premium 98"
       },
       "unleaded_servito": {
         "name": "Bešvinis (su aptarnavimu)"

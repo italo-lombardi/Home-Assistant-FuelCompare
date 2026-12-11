@@ -122,13 +122,13 @@
         "name": "Gasolina"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Diésel prémium"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Sin plomo prémium"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Sin plomo prémium 98"
       },
       "unleaded_servito": {
         "name": "Sin plomo (Servito)"

@@ -122,13 +122,13 @@
         "name": "Benzin"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Premium dizel"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Premium bezolovni"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Premium bezolovni 98"
       },
       "unleaded_servito": {
         "name": "Bezolovni (Servito)"

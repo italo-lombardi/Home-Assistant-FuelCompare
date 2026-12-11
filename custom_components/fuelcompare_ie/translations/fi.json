@@ -122,13 +122,13 @@
         "name": "Bensiini"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Premium-diesel"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Premium-lyijytön"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Premium-lyijytön 98"
       },
       "unleaded_servito": {
         "name": "Lyijytön (Servito)"

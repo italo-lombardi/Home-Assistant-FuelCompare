@@ -122,13 +122,13 @@
         "name": "Benzyna"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Olej napędowy premium"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Benzyna bezołowiowa premium"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Benzyna bezołowiowa premium 98"
       },
       "unleaded_servito": {
         "name": "Benzyna bezołowiowa (z obsługą)"

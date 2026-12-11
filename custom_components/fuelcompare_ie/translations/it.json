@@ -122,13 +122,13 @@
         "name": "Benzina"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Diesel premium"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Senza piombo premium"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Senza piombo premium 98"
       },
       "unleaded_servito": {
         "name": "Senza piombo (Servito)"

@@ -122,13 +122,13 @@
         "name": "Бензин"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Дизел премиум"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Безоловен премиум"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Безоловен премиум 98"
       },
       "unleaded_servito": {
         "name": "Безоловен (с обслужване)"

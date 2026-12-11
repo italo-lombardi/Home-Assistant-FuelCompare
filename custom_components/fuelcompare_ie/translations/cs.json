@@ -122,13 +122,13 @@
         "name": "Benzín"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Prémiová nafta"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Prémiový bezolovnatý"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Prémiový bezolovnatý 98"
       },
       "unleaded_servito": {
         "name": "Bezolovnatý (s obsluhou)"

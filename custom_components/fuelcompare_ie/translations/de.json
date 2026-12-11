@@ -122,13 +122,13 @@
         "name": "Benzin"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Premium-Diesel"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Premium-Bleifrei"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Premium-Bleifrei 98"
       },
       "unleaded_servito": {
         "name": "Bleifrei (Bedient)"
