@@ -55,7 +55,7 @@
         "data": {
           "latitude": "Breedtegraad",
           "longitude": "Lengtegraad",
-          "radius_km": "Radius (km)",
+          "radius_km": "Straal (km)",
           "postal_code": "Postcode"
         }
       }
@@ -122,13 +122,13 @@
         "name": "Benzine"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Premium diesel"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Premium loodvrij"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Premium loodvrij 98"
       },
       "unleaded_servito": {
         "name": "Loodvrij (bediening)"

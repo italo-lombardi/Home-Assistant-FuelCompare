@@ -101,7 +101,7 @@
         "name": "AdBlue"
       },
       "cng": {
-        "name": "CNG"
+        "name": "GNC"
       },
       "diesel": {
         "name": "Gasóleo"
@@ -116,19 +116,19 @@
         "name": "Querosene"
       },
       "lpg": {
-        "name": "LPG"
+        "name": "GPL"
       },
       "petrol": {
         "name": "Gasolina"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Gasóleo Premium"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Sem Chumbo Premium"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Sem Chumbo Premium 98"
       },
       "unleaded_servito": {
         "name": "Sem Chumbo (Com Serviço)"

@@ -55,7 +55,7 @@
         "data": {
           "latitude": "Latitud",
           "longitude": "Longitud",
-          "radius_km": "Radius (km)",
+          "radius_km": "Radie (km)",
           "postal_code": "Postnummer"
         }
       }
@@ -101,7 +101,7 @@
         "name": "AdBlue"
       },
       "cng": {
-        "name": "CNG"
+        "name": "Fordonsgas"
       },
       "diesel": {
         "name": "Diesel"
@@ -122,13 +122,13 @@
         "name": "Bensin"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Premiumdiesel"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Blyfri premium"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Blyfri premium 98"
       },
       "unleaded_servito": {
         "name": "Blyfri (betjäning)"

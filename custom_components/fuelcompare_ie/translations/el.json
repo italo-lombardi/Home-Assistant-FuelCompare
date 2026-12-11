@@ -116,19 +116,19 @@
         "name": "Κηροζίνη"
       },
       "lpg": {
-        "name": "LPG"
+        "name": "Υγραέριο"
       },
       "petrol": {
         "name": "Βενζίνη"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Ντίζελ Premium"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Αμόλυβδη Premium"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Αμόλυβδη Premium 98"
       },
       "unleaded_servito": {
         "name": "Αμόλυβδη (με εξυπηρέτηση)"

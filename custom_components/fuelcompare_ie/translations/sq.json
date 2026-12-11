@@ -128,7 +128,7 @@
         "name": "Vajguri"
       },
       "lpg": {
-        "name": "LPG"
+        "name": "Gaz"
       },
       "petrol": {
         "name": "Benzinë"
@@ -229,7 +229,7 @@
         "name": "Është i Hapur"
       },
       "has_atm": {
-        "name": "ATM"
+        "name": "Bankomat"
       },
       "has_car_wash": {
         "name": "Larje Makinash"

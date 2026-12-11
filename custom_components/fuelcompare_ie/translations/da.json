@@ -122,13 +122,13 @@
         "name": "Benzin"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Premium diesel"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Premium blyfri"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Premium blyfri 98"
       },
       "unleaded_servito": {
         "name": "Blyfri (med betjening)"

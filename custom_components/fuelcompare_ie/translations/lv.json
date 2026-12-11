@@ -116,19 +116,19 @@
         "name": "Petroleja"
       },
       "lpg": {
-        "name": "LPG"
+        "name": "Autogāze"
       },
       "petrol": {
         "name": "Benzīns"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Premium dīzeļdegviela"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Premium bezsvina"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Premium bezsvina 98"
       },
       "unleaded_servito": {
         "name": "Bezsvina (ar apkalpošanu)"

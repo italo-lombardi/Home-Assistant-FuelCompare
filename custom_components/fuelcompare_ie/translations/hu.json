@@ -122,13 +122,13 @@
         "name": "Benzin"
       },
       "premium_diesel": {
-        "name": "Premium Diesel"
+        "name": "Prémium dízel"
       },
       "premium_unleaded": {
-        "name": "Premium Unleaded"
+        "name": "Prémium ólommentes"
       },
       "premium_unleaded_98": {
-        "name": "Premium Unleaded 98"
+        "name": "Prémium ólommentes 98"
       },
       "unleaded_servito": {
         "name": "Ólommentes (kiszolgálással)"

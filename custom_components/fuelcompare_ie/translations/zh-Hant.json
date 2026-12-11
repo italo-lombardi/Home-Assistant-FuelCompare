@@ -113,7 +113,7 @@
         "name": "AdBlue"
       },
       "cng": {
-        "name": "CNG"
+        "name": "壓縮天然氣"
       },
       "diesel": {
         "name": "柴油"
@@ -128,7 +128,7 @@
         "name": "煤油"
       },
       "lpg": {
-        "name": "LPG"
+        "name": "液化石油氣"
       },
       "petrol": {
         "name": "汽油"
