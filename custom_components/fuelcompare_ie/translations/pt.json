@@ -101,7 +101,7 @@
         "name": "AdBlue"
       },
       "cng": {
-        "name": "CNG"
+        "name": "GNC"
       },
       "diesel": {
         "name": "Gasóleo"
@@ -116,7 +116,7 @@
         "name": "Querosene"
       },
       "lpg": {
-        "name": "LPG"
+        "name": "GPL"
       },
       "petrol": {
         "name": "Gasolina"

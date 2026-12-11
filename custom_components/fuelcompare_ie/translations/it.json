@@ -101,7 +101,7 @@
         "name": "AdBlue"
       },
       "cng": {
-        "name": "CNG"
+        "name": "Metano"
       },
       "diesel": {
         "name": "Diesel"
@@ -116,7 +116,7 @@
         "name": "Cherosene"
       },
       "lpg": {
-        "name": "LPG"
+        "name": "GPL"
       },
       "petrol": {
         "name": "Benzina"
