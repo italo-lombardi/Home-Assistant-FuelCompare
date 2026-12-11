@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Card:** Opening hours, station page, amenities and Italian Servito prices now show; tiny moves no longer show "▲ +0.00".
 - "Opening Hours (OSM)" is renamed to "Opening Hours", with clearer icons for CNG and Has Price.
 - **Translations:** Premium Unleaded, Premium Unleaded 98, Premium Diesel, LPG and CNG (e.g. GPL, Autogas, Metano) and a few setup labels were still in English in many languages; they are now translated.
+- **Card:** labels and text now follow the Home Assistant language (they were always English).
 
 ## [0.8.0] - 2026-12-07
 
