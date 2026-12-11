@@ -6,7 +6,7 @@ upstream maintenance windows). Skip them in the default pytest run.
 
 Enable with:
 
-    FUELCOMPARE_RUN_SMOKE=1 pytest smoke -p no:pytest_homeassistant -v
+    FUELCOMPARE_RUN_SMOKE=1 pytest smoke -p no:pytest_homeassistant -p no:respx --no-cov -v
 
 `-p no:pytest_homeassistant` disables the pytest-homeassistant
 plugin (auto-loaded via its pytest11 entry point; installs a process-wide

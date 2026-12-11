@@ -8,5 +8,5 @@ socket block that smoke tests need to bypass.
 
 Run with:
 
-    FUELCOMPARE_RUN_SMOKE=1 pytest smoke -p no:pytest_homeassistant -v
+    FUELCOMPARE_RUN_SMOKE=1 pytest smoke -p no:pytest_homeassistant -p no:respx --no-cov -v
 """
