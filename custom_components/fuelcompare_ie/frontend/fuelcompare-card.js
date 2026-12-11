@@ -1180,7 +1180,7 @@ class FuelCompareCard extends LitElement {
     // frontend may not have loaded them yet. HA re-renders with new hass.
     if (this.hass && !this._entityTrRequested) {
       this._entityTrRequested = true;
-      this.hass.loadBackendTranslation?.("entity", DOMAIN);
+      this.hass.loadBackendTranslation?.("entity", DOMAIN)?.catch(() => {});
     }
     if (this._config && this._config.show_history !== false) {
       this._maybeFetchHistory();
