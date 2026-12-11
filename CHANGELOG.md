@@ -7,26 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.1] - 2026-12-11
 
-New provider **Servo Saver VIC**, a new **Premium Unleaded 98** sensor for Australia, Is Open / Working Hours that follow each station's own hours and time zone, and card fixes.
+> 🙏 **Thank you, @BassTeQ and @maklyster!** Servo Saver VIC (Victoria) exists because of you: you volunteered to test without the project having its own API key, sent logs and screenshots for every beta, and caught the issues fixed in this release. Huge thanks!
+
+> 🧪 **Testers wanted: providers that need an API key.** Six providers ship **disabled** because the project has no key or subscriber token to test them: **Fuel Prices QLD**, **SAFPIS (South Australia)**, **Tankerkoenig (Germany)**, **Drivstoffpriser (Norway)**, **Opinet (South Korea)** and **mBenzin.cz (Czech Republic)**. QLD and SA also get the new Premium Unleaded 98 sensor, which needs a live check. They are hidden in setup until they're tested. If you have a key and are happy to test, [open a discussion](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/discussions) or [an issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues): I'll enable the provider in a beta release for you to try. That's exactly how Servo Saver VIC got to ✅ Tested.
+
+> 💡 **Know a fuel price source that isn't supported yet?** [Open a discussion](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/discussions) or [an issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) with a link to it, and I'll evaluate adding it.
 
 ### ⚠️ Upgrade notes
-- **FuelWatch (WA): the "E10" sensor is removed** — it always showed the 98 RON price (FuelWatch has no E10). That price is now in Premium Unleaded 98; delete the unavailable E10 entities.
+- **FuelWatch (WA): the "E10" sensor is removed.** It always showed the 98 RON price; that price is now in Premium Unleaded 98. Delete the unavailable E10 entities.
 - **Australia: Premium Unleaded is now 95 RON only.** At stations that sell only 98 RON, the price moves to Premium Unleaded 98 and Premium Unleaded becomes unavailable.
 
-### Added
-- **Servo Saver VIC (Australia — Victoria)** — `au_vic`, official Service Victoria data, ~1 800 stations, with Phone, Opening Hours and Is Open. Needs a free API Consumer ID ([how to get it](https://github.com/italo-lombardi/Home-Assistant-FuelCompare#servo-saver-vic-api-key)), approval takes up to 14 days; prices are published with a 24-hour delay. Tester-confirmed in [discussion #112](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/discussions/112).
-- **Premium Unleaded 98 sensor (Australia)** — Servo Saver VIC, FuelCheck NSW, FuelWatch WA, Fuel Prices QLD and SAFPIS report 98 RON separately instead of merging it with 95 RON. QLD and SA fuel ids are not yet confirmed live — testers with an API key welcome. European providers are unchanged (their one premium grade is 98).
+### What's new
+- **Servo Saver VIC (Victoria)**: ~1 800 stations, with opening hours and Is Open. Needs a free API Consumer ID ([how to get it](https://github.com/italo-lombardi/Home-Assistant-FuelCompare#servo-saver-vic-api-key)); approval takes up to 14 days.
+- **Premium Unleaded 98** for all Australian providers, separate from 95. European providers are unchanged (their one premium grade is already 98).
+- **FuelWatch (WA): new Opening Hours sensor**, parsed from the station's real hours. Is Open shows unavailable when a station lists no hours.
 
 ### Fixed
-- **Is Open** — re-checked every minute and read in the station's own time zone. Fuel Finder (UK) no longer shows always open; FuelWatch (WA) parses the real hours (new Opening Hours sensor) and shows unavailable when a station lists none.
-- **Working Hours** — shows today's hours (e.g. "06:30-19:30", "closed") for every provider with opening hours, rolling over at the station's midnight. Is Open's `today_hours` now shows only today.
-- **Opening Hours** — renamed from "Opening Hours (OSM)" (entity IDs unchanged); Fuel Finder (UK) no longer drops open-all-day days or windows starting at midnight.
-- **Price Change** — no fake ±0.0004 move after a restart (compared at 3-decimal precision), and an unchanged price keeps its last movement across a restart instead of showing "unchanged" for up to a week on weekly sources.
-- **Card** — sub-display moves show as unchanged instead of "▲ +0.00"; the Opening hours row, station page link, amenities and Italian Servito tiles now appear.
-- **Icons** — CNG uses a gas cylinder (not CO₂), Has Price a price tag (not €).
-
-### Changed
-- **Card editor** — every option is always shown, with a note that some depend on the provider's data.
+- **Is Open and Working Hours** follow each station's own hours and time zone, update every minute, and show today's hours. Fuel Finder (UK) Is Open now follows the station's hours (it was always on).
+- **Price Change** no longer shows a fake move after a restart, and keeps its last real move.
+- **Card:** Opening hours, station page, amenities and Italian Servito prices now show; tiny moves no longer show "▲ +0.00".
+- "Opening Hours (OSM)" is renamed to "Opening Hours", with clearer icons for CNG and Has Price.
 
 ## [0.8.0] - 2026-12-07
 
