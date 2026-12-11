@@ -13,7 +13,7 @@ import voluptuous as vol
 from homeassistant.const import CONF_OPTIONS
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers.trigger import Trigger, TriggerConfig
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.fuelcompare_ie import trigger as fc_trigger
 from custom_components.fuelcompare_ie.const import (

@@ -519,7 +519,7 @@ def test_base_provider_bad_station_page_url_template_raises() -> None:
 
 async def test_price_change_fires_event(hass: HomeAssistant) -> None:
     """A changed fuel price between polls fires one price-changed event."""
-    from pytest_homeassistant_custom_component.common import async_capture_events
+    from pytest_homeassistant.common import async_capture_events
 
     from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
 
@@ -542,7 +542,7 @@ async def test_price_change_fires_event(hass: HomeAssistant) -> None:
 
 
 async def test_no_event_when_prices_unchanged(hass: HomeAssistant) -> None:
-    from pytest_homeassistant_custom_component.common import async_capture_events
+    from pytest_homeassistant.common import async_capture_events
 
     from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
 
@@ -559,7 +559,7 @@ async def test_no_event_when_prices_unchanged(hass: HomeAssistant) -> None:
 
 async def test_no_event_on_none_prices(hass: HomeAssistant) -> None:
     """A fuel going to/from None is not treated as a price change."""
-    from pytest_homeassistant_custom_component.common import async_capture_events
+    from pytest_homeassistant.common import async_capture_events
 
     from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
 
@@ -576,7 +576,7 @@ async def test_no_event_on_none_prices(hass: HomeAssistant) -> None:
 
 async def test_no_event_on_first_poll(hass: HomeAssistant) -> None:
     """With no prior data, the first poll fires nothing and sets previous=None."""
-    from pytest_homeassistant_custom_component.common import async_capture_events
+    from pytest_homeassistant.common import async_capture_events
 
     from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
 
