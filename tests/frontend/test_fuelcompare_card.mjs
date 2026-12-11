@@ -9,6 +9,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync } from "node:fs";
 import { cardSource, extractMethods, extractFunction } from "./_cardsrc.mjs";
 
 const DOMAIN = "fuelcompare_ie";
@@ -29,6 +30,12 @@ globalThis.INFO_FIELDS = [
   { suffix: "website", label: "Website", kind: "url" },
   { suffix: "price_confidence", label: "Price confidence", kind: "text" },
 ];
+// Card-only text table + its two lookup helpers, taken from the shipped source.
+globalThis.CARD_STRINGS = JSON.parse(
+  cardSource.match(/const CARD_STRINGS = (\{[\s\S]*?\n\});/)[1],
+);
+globalThis.cardText = extractFunction("cardText");
+globalThis.entityLabel = extractFunction("entityLabel");
 globalThis.FACILITIES = [
   { suffix: "has_shop", label: "Shop", icon: "mdi:shopping" },
   { suffix: "has_toilet", label: "Toilet", icon: "mdi:toilet" },
@@ -516,8 +523,45 @@ test("editor _schema always offers every toggle, whatever the station has", () =
 });
 
 test("editor renders a note that some options depend on the provider", () => {
-  assert.match(cardSource, /<ha-alert alert-type="info">\$\{EDITOR_NOTE\}<\/ha-alert>/);
-  assert.match(cardSource, /const EDITOR_NOTE =[\s\S]*?may have no effect for every provider/);
+  assert.match(cardSource, /<ha-alert alert-type="info">\$\{cardText\(this\.hass, "ed_note"\)\}<\/ha-alert>/);
+  assert.match(CARD_STRINGS.en.ed_note, /may have no effect for every provider/);
+});
+
+// ── card text i18n ───────────────────────────────────────────────────────────
+
+test("card text exists for every integration language with the same keys", () => {
+  const dir = new URL("../../custom_components/fuelcompare_ie/translations/", import.meta.url);
+  const langs = readdirSync(dir).map((f) => f.replace(/\.json$/, "")).sort();
+  assert.deepEqual(Object.keys(CARD_STRINGS).sort(), langs);
+  const keys = Object.keys(CARD_STRINGS.en).sort();
+  for (const [lang, t] of Object.entries(CARD_STRINGS)) {
+    assert.deepEqual(Object.keys(t).sort(), keys, `${lang} keys`);
+    for (const [k, v] of Object.entries(t)) assert.ok(v, `${lang}.${k} empty`);
+    assert.ok(t.history_head.includes("{days}"), `${lang} history_head keeps {days}`);
+  }
+});
+
+test("cardText picks the HA language, then its base language, then English", () => {
+  assert.equal(cardText({ locale: { language: "de" } }, "open"), CARD_STRINGS.de.open);
+  assert.equal(cardText({ language: "zh-Hant" }, "open"), CARD_STRINGS["zh-Hant"].open);
+  assert.equal(cardText({ locale: { language: "pt-BR" } }, "closed"), CARD_STRINGS.pt.closed);
+  assert.equal(cardText({ language: "xx" }, "open"), "Open");
+  assert.equal(cardText(undefined, "invalid_config"), "Invalid configuration");
+});
+
+test("entityLabel uses the integration's translated entity name, else the fallback", () => {
+  const hass = {
+    localize: (k) => (k === "component.fuelcompare_ie.entity.sensor.diesel.name" ? "Dízel" : ""),
+  };
+  assert.equal(entityLabel(hass, "sensor", "diesel", "Diesel"), "Dízel");
+  assert.equal(entityLabel(hass, "sensor", "lpg", "LPG"), "LPG");
+  assert.equal(entityLabel(undefined, "sensor", "lpg", "LPG"), "LPG");
+});
+
+test("editor labels follow the HA language", () => {
+  const Stub = extractMethods(["_label"]);
+  const c = new Stub({ hass: { locale: { language: "fr" } } });
+  assert.equal(c._label({ name: "show_history" }), CARD_STRINGS.fr.ed_show_history);
 });
 
 // ── price history sparkline ──────────────────────────────────────────────────
