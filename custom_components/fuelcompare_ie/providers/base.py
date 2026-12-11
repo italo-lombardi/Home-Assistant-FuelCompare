@@ -85,6 +85,11 @@ class StationData(TypedDict, total=False):
     premium_unleaded: float | None
     """Super unleaded / premium petrol."""
 
+    premium_unleaded_98: float | None
+    """98 RON premium petrol, where a source sells it alongside 95 RON
+    premium (Australia). European sources publish one premium grade (98),
+    which stays in ``premium_unleaded``."""
+
     premium_diesel: float | None
     """Premium diesel (BP Ultimate, Shell V-Power Diesel, etc.)."""
 
@@ -201,6 +206,7 @@ FUEL_PRICE_KEYS: Final[frozenset[str]] = frozenset(
         "e10",
         "e85",
         "premium_unleaded",
+        "premium_unleaded_98",
         "premium_diesel",
         "unleaded_servito",
         "diesel_servito",

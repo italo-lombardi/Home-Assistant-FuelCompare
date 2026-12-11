@@ -362,8 +362,8 @@ async def test_async_fetch_fuelid8_maps_to_premium_unleaded() -> None:
     assert data["premium_unleaded"] == pytest.approx(1.899)
 
 
-async def test_async_fetch_fuelid8_wins_when_cheaper() -> None:
-    """FuelId=8 price wins when it is lower than FuelId=5."""
+async def test_async_fetch_fuelid5_and_8_are_separate() -> None:
+    """FuelId 5 (95 RON) and FuelId 8 (98 RON) land in separate keys."""
     prices_98_cheaper: list[dict] = [
         {"SiteId": int(_SITE_ID), "FuelId": 5, "Price": 1999},  # 199.9 c/L
         {"SiteId": int(_SITE_ID), "FuelId": 8, "Price": 1889},  # 188.9 c/L — cheaper
@@ -372,7 +372,8 @@ async def test_async_fetch_fuelid8_wins_when_cheaper() -> None:
     provider = AuQldProvider(_SITE_ID, api_key="tok")
     data = await provider.async_fetch(session, _SITE_ID)
 
-    assert data["premium_unleaded"] == pytest.approx(1.889)
+    assert data["premium_unleaded"] == pytest.approx(1.999)
+    assert data["premium_unleaded_98"] == pytest.approx(1.889)
 
 
 # ---------------------------------------------------------------------------
@@ -773,20 +774,20 @@ def test_build_index_skips_unparseable_prices() -> None:
 
 
 def test_build_index_keeps_lower_price_for_same_key() -> None:
-    """_build_index keeps the lower price when two FuelIds map to the same key."""
+    """_build_index keeps the lower price when a FuelId repeats for a site."""
     entries = [
         {"SiteId": int(_SITE_ID), "FuelId": 5, "Price": 1890},  # 189.0 c/L
-        {"SiteId": int(_SITE_ID), "FuelId": 8, "Price": 1990},  # 199.0 c/L
+        {"SiteId": int(_SITE_ID), "FuelId": 5, "Price": 1990},  # 199.0 c/L
     ]
     _, prices_map, _ts = _build_index([], entries)
     assert prices_map[_SITE_ID]["premium_unleaded"] == pytest.approx(1.890)
 
 
 def test_build_index_keeps_lower_price_when_second_is_cheaper() -> None:
-    """_build_index keeps the second price when it is lower."""
+    """_build_index keeps the second price when it is lower (same FuelId)."""
     entries = [
         {"SiteId": int(_SITE_ID), "FuelId": 5, "Price": 1990},  # 199.0 c/L
-        {"SiteId": int(_SITE_ID), "FuelId": 8, "Price": 1870},  # 187.0 c/L — cheaper
+        {"SiteId": int(_SITE_ID), "FuelId": 5, "Price": 1870},  # 187.0 c/L — cheaper
     ]
     _, prices_map, _ts = _build_index([], entries)
     assert prices_map[_SITE_ID]["premium_unleaded"] == pytest.approx(1.870)
@@ -923,8 +924,8 @@ def test_fuelid_map_premium_95() -> None:
 
 
 def test_fuelid_map_premium_98() -> None:
-    """FuelId 8 maps to 'premium_unleaded' (same key as 95 RON)."""
-    assert _FUELID_MAP[8] == "premium_unleaded"
+    """FuelId 8 (98 RON) maps to its own 'premium_unleaded_98' key."""
+    assert _FUELID_MAP[8] == "premium_unleaded_98"
 
 
 def test_fuelid_map_e10() -> None:

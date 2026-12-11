@@ -143,6 +143,7 @@ All fields are optional (`total=False`). Only populate what your source provides
 | `e10` | `float \| None` | `sensor._e10` (€/L) | |
 | `e85` | `float \| None` | `sensor._e85` (€/L) | |
 | `premium_unleaded` | `float \| None` | `sensor._premium_unleaded` | |
+| `premium_unleaded_98` | `float \| None` | `sensor._premium_unleaded_98` | 98 RON where a source also sells 95 RON premium (Australia) |
 | `premium_diesel` | `float \| None` | `sensor._premium_diesel` | |
 | `adblue` | `float \| None` | `sensor._adblue` | |
 | `lastupdated` | `str \| None` | `sensor._price_last_updated` | ISO 8601 string |

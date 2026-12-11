@@ -139,6 +139,9 @@
       "premium_unleaded": {
         "name": "고급휘발유"
       },
+      "premium_unleaded_98": {
+        "name": "고급휘발유 98"
+      },
       "unleaded_servito": {
         "name": "무연휘발유 (주유원)"
       },

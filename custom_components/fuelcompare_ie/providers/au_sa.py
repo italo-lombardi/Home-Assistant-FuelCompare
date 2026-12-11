@@ -37,7 +37,7 @@ Fuel type mapping (SAFPIS FuelId → StationData key)
   3  Diesel                  → diesel
   4  LPG                     → lpg
   5  Premium Unleaded 95     → premium_unleaded
-  8  Premium Unleaded 98     → premium_unleaded   (cheaper of 95/98 wins)
+  8  Premium Unleaded 98     → premium_unleaded_98
   12 e10                     → e10
   14 Premium Diesel          → premium_diesel
   19 E85                     → e85
@@ -72,8 +72,7 @@ _PRICE_UNAVAILABLE = 9999
 _PRICE_DIVISOR = 1000.0
 _DEFAULT_RADIUS_KM = 10.0
 
-# SAFPIS FuelId → StationData key. When two FuelIds map to one key (95/98 both
-# premium_unleaded), the cheaper price wins (see _build_station_data).
+# SAFPIS FuelId → StationData key (one key per FuelId; 95 and 98 RON separate).
 # ponytail: only ids 5 and 14 are confirmed against the published SAFPIS API
 # guide; 2/3/4/8/12/19 come from the scheme's documented fuel-id constants but
 # are unverified live (need GetCountryFuelTypes + a subscriber token to
@@ -84,7 +83,7 @@ _FUELID_MAP: dict[int, str] = {
     3: "diesel",
     4: "lpg",
     5: "premium_unleaded",
-    8: "premium_unleaded",
+    8: "premium_unleaded_98",
     12: "e10",
     14: "premium_diesel",
     19: "e85",
@@ -128,6 +127,7 @@ class AuSaProvider(BaseProvider):
             "diesel",
             "lpg",
             "premium_unleaded",
+            "premium_unleaded_98",
             "premium_diesel",
             "e10",
             "e85",
@@ -393,9 +393,9 @@ def _build_station_data(
 ) -> StationData:
     """Assemble a StationData dict from a site + its per-fuel prices.
 
-    When two FuelIds map to the same StationData key (95/98 → premium_unleaded)
-    the cheaper price wins. The most recent transaction timestamp across the
-    site's fuels is used for ``lastupdated``.
+    Each FuelId maps to its own key (95 and 98 RON are separate), so no
+    merge is needed. The most recent transaction timestamp across the site's
+    fuels is used for ``lastupdated``.
     """
     prices: dict[str, float] = {}
     latest_ts: str | None = None
@@ -406,9 +406,7 @@ def _build_station_data(
         val = _price_aud_per_litre(rec.get("price"))
         if val is None:
             continue
-        existing = prices.get(key)
-        if existing is None or val < existing:
-            prices[key] = val
+        prices[key] = val
         ts = rec.get("ts")
         if isinstance(ts, str) and (latest_ts is None or ts > latest_ts):
             latest_ts = ts
@@ -418,6 +416,7 @@ def _build_station_data(
         "diesel": prices.get("diesel"),
         "lpg": prices.get("lpg"),
         "premium_unleaded": prices.get("premium_unleaded"),
+        "premium_unleaded_98": prices.get("premium_unleaded_98"),
         "premium_diesel": prices.get("premium_diesel"),
         "e10": prices.get("e10"),
         "e85": prices.get("e85"),

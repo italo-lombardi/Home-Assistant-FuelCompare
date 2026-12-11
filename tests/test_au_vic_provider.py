@@ -1124,21 +1124,12 @@ def test_extract_prices_skips_zero_price() -> None:
 
 
 def test_extract_prices_lower_price_wins_for_same_key() -> None:
-    """When P95 and P98 both map to premium_unleaded, the lower price is kept."""
+    """A fuel type reported more than once keeps its lowest price."""
     prices = _extract_prices(
         [
-            {
-                "fuelType": "P95",
-                "price": 189.9,
-                "isAvailable": True,
-                "updatedAt": "2026-06-13T06:00:00.000Z",
-            },
-            {
-                "fuelType": "P98",
-                "price": 199.9,
-                "isAvailable": True,
-                "updatedAt": "2026-06-13T06:00:00.000Z",
-            },
+            {"fuelType": "P95", "price": 199.9, "isAvailable": True},
+            {"fuelType": "P95", "price": 189.9, "isAvailable": True},
+            {"fuelType": "P95", "price": 209.9, "isAvailable": True},
         ]
     )
     assert prices["premium_unleaded"] == pytest.approx(1.899)
@@ -1273,8 +1264,8 @@ def test_fueltype_map_p95_mapping() -> None:
 
 
 def test_fueltype_map_p98_mapping() -> None:
-    """P98 maps to 'premium_unleaded'."""
-    assert _FUELTYPE_MAP["P98"] == "premium_unleaded"
+    """P98 maps to its own 'premium_unleaded_98' key, not premium_unleaded."""
+    assert _FUELTYPE_MAP["P98"] == "premium_unleaded_98"
 
 
 def test_fueltype_map_lpg_mapping() -> None:
@@ -1438,7 +1429,8 @@ async def test_async_fetch_real_api_sample() -> None:
         "diesel": pytest.approx(2.359),
         "premium_diesel": None,
         "e10": None,
-        "premium_unleaded": pytest.approx(1.989),  # P95 1.989 beats P98 2.119
+        "premium_unleaded": pytest.approx(1.989),  # P95
+        "premium_unleaded_98": pytest.approx(2.119),  # P98, its own sensor
         "lpg": None,
         "e85": None,
         "name": "SHELL FUEL STATION DRYSDALE",

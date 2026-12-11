@@ -139,6 +139,9 @@
       "premium_unleaded": {
         "name": "高级无铅"
       },
+      "premium_unleaded_98": {
+        "name": "高级无铅 98"
+      },
       "unleaded_servito": {
         "name": "无铅（有人服务）"
       },

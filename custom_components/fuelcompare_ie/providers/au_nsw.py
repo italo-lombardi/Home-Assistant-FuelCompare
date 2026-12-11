@@ -57,7 +57,7 @@ Fuel type mapping (live API fueltype values → StationData keys):
   E10  → e10               (E10 ethanol blend)
   U91  → unleaded          (standard 91 RON unleaded)
   P95  → premium_unleaded  (premium 95 RON; task brief said U95 but live API uses P95)
-  P98  → premium_unleaded  (premium 98 RON; mapped to same key — highest premium wins)
+  P98  → premium_unleaded_98  (premium 98 RON)
   DL   → diesel            (standard diesel)
   PDL  → premium_diesel    (premium diesel)
   E85  → e85               (85% ethanol flex-fuel)
@@ -105,7 +105,7 @@ _FUELTYPE_MAP: dict[str, str] = {
     "E10": "e10",
     "U91": "unleaded",
     "P95": "premium_unleaded",
-    "P98": "premium_unleaded",  # 98 RON also maps to premium_unleaded
+    "P98": "premium_unleaded_98",
     "DL": "diesel",
     "PDL": "premium_diesel",
     "E85": "e85",
@@ -149,6 +149,7 @@ class AuNswProvider(BaseProvider):
             "e10",
             "unleaded",
             "premium_unleaded",
+            "premium_unleaded_98",
             "diesel",
             "premium_diesel",
             "e85",
@@ -381,9 +382,9 @@ def _build_index(
 
     The prices_map stores the RAW price values (in cents/litre) as returned
     by the API. The StationData normalisation rule (>10 → /100) converts
-    them to dollars automatically in the coordinator. When multiple prices
-    exist for the same fueltype→StationData key (e.g. P95 and P98 both map
-    to premium_unleaded), the lower (cheaper) value is kept.
+    them to dollars automatically in the coordinator. If a StationData key
+    is reported more than once for a station, the lower (cheaper) value is
+    kept.
     """
     stations: list[dict] = raw.get("stations") or []
     prices: list[dict] = raw.get("prices") or []
@@ -417,8 +418,7 @@ def _build_index(
             continue
 
         station_prices = prices_map.setdefault(code, {})
-        # When two fueltypes map to the same StationData key (P95 + P98 →
-        # premium_unleaded), keep the lower price (better for the user).
+        # If a StationData key repeats for a station, keep the lower price.
         existing = station_prices.get(data_key)
         if existing is None or price < existing:
             station_prices[data_key] = price
@@ -541,6 +541,7 @@ def _build_station_data(
         "e10": _normalise_price(prices.get("e10")),
         "unleaded": _normalise_price(prices.get("unleaded")),
         "premium_unleaded": _normalise_price(prices.get("premium_unleaded")),
+        "premium_unleaded_98": _normalise_price(prices.get("premium_unleaded_98")),
         "diesel": _normalise_price(prices.get("diesel")),
         "premium_diesel": _normalise_price(prices.get("premium_diesel")),
         "e85": _normalise_price(prices.get("e85")),
