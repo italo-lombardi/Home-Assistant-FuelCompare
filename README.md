@@ -77,7 +77,7 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 | goriva.si (Slovenia) | 🇸🇮 Slovenia | Unleaded, Diesel, Premium, LPG | Location + picker | — | ✅ Tested |
 | Opinet (South Korea) | 🇰🇷 South Korea | Unleaded, Premium, Diesel, Kerosene, LPG | National average | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
 | MINETUR (Spain) | 🇪🇸 Spain | Unleaded, Diesel, Premium, LPG | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
-| Bensinpriser.nu (Sweden) | 🇸🇪 Sweden | Unleaded, Diesel, E85 | Location + picker | — | 🤖 Smoke-tested |
+| Bensinpriser.nu (Sweden) | 🇸🇪 Sweden | Unleaded, Premium, Diesel, E85 | Location + picker | — | 🤖 Smoke-tested |
 | TCS Benzinpreis-Radar (Switzerland) | 🇨🇭 Switzerland | Unleaded, Diesel, Premium | Location + picker | — | ✅ Tested |
 | Fuel Finder (UK) | 🇬🇧 United Kingdom | Unleaded, Diesel, Premium, Opening Hours | Location + picker | — | ✅ Tested |
 

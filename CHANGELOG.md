@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### What's new
+- **UK (Fuel Finder): Phone and Amenities** sensors. Amenities shows whether the station is a motorway or supermarket service station.
+- **Sweden (Bensinpriser.nu): Premium Unleaded (98 E5)** price and **Price Last Updated**, from the report date shown next to each price.
+- **Portugal (DGEG): Premium Diesel** (Gasóleo especial).
+
+### Fixed
+- **Portugal:** a failed station search during setup is now logged as a warning instead of only showing an empty list.
+- **Docs:** FuelCheck NSW covers NSW and some ACT stations, not Tasmania. Bensinpriser.nu shows prices for 3 days, not 7.
+
 ## [0.8.2] - 2026-12-14
 
 ### ⚠️ Upgrade notes
