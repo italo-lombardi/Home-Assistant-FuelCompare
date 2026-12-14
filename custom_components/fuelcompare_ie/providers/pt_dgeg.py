@@ -5,7 +5,9 @@ Mandatory fuel price disclosure under Portuguese law.
 Endpoint: GET https://precoscombustiveis.dgeg.gov.pt/api/PrecoComb/GetDadosPosto
   ?id={station_id}&idioma=pt
 
-All stations (discovery): GET PesquisarPostos with district filter.
+All stations (discovery): GET PesquisarPostos filtered to the four mapped
+fuel types (idsTiposComb) with one large page (qtdPorPagina). Unfiltered,
+the endpoint defaults to 50 GPL-only rows nationwide.
 
 Fuel type mapping (TipoCombustivel field):
   'Gasóleo simples'    → diesel
@@ -69,6 +71,10 @@ _FUEL_NAME_MAP: dict[str, str] = {
     "GPL Auto": "lpg",
 }
 
+# DGEG fuel type IDs (GetTiposCombustiveis) for the _FUEL_NAME_MAP fuels:
+# Gasóleo simples, Gasolina simples 95, Gasolina 98, GPL Auto.
+_FUEL_TYPE_IDS = "2101,3201,3400,1120"
+
 
 def _parse_price(raw: str | None) -> float | None:
     """Parse a Portuguese price string to a float (EUR/litre).
@@ -101,7 +107,6 @@ class PtDgegProvider(BaseProvider):
 
     COUNTRY = "PT"
     PROVIDER_KEY = "pt_dgeg"
-    DISABLED = True  # 0.7.0: upstream broken — disable until fixed
     LABEL = "DGEG (Portugal)"
     CONFIG_MODE = "location"
     STATION_LOOKUP_MODE = "location_search"
@@ -172,7 +177,10 @@ class PtDgegProvider(BaseProvider):
                 f"DGEG: unexpected response shape for station {station_id}"
             )
 
-        return _parse_station(station_id, resultado)
+        station = _parse_station(station_id, resultado)
+        if all(station[key] is None for key in _FUEL_NAME_MAP.values()):
+            raise ProviderError(f"DGEG: no fuel prices for station {station_id}")
+        return station
 
     async def async_fetch_station_name(
         self,
@@ -199,8 +207,8 @@ class PtDgegProvider(BaseProvider):
     ) -> list[tuple[str, str]]:
         """Return (station_id, display_label) sorted alphabetically by label.
 
-        Searches PesquisarPostos across all districts, collecting up to
-        qtd=5000 results, then filters by geographic proximity when lat/lng
+        Searches PesquisarPostos nationwide for the mapped fuel types in a
+        single page of up to qtdPorPagina=20000 rows, then filters by geographic proximity when lat/lng
         are available.
 
         Label format: "{brand/name}, {address} (#{station_id[:8]})"
@@ -224,7 +232,9 @@ class PtDgegProvider(BaseProvider):
         )
 
         params: dict[str, Any] = {
-            "qtd": 5000,
+            "idsTiposComb": _FUEL_TYPE_IDS,
+            "qtdPorPagina": 20000,
+            "pagina": 1,
             "idioma": "pt",
             "asc": "true",
             "ordem": 1,

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import sys
+import threading
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -366,6 +367,40 @@ async def test_async_fetch_returns_bulletin_date_as_lastupdated() -> None:
         data = await provider.async_fetch(MagicMock(), "MT")
     assert data["lastupdated"] == "2026-12-07 00:00:00"
     assert "bulletin_date" not in data
+
+
+async def test_parse_malta_row_runs_load_and_row_parse_off_loop_thread() -> None:
+    """Workbook load AND the lazy iter_rows parse both run off the loop thread.
+
+    read_only openpyxl parses sheet XML inside iter_rows, so threading only the
+    load would leave the row loop (and _parse_price_cell) on the event loop.
+    """
+    from custom_components.fuelcompare_ie.providers import mt_fuel
+
+    openpyxl = pytest.importorskip("openpyxl")
+    loop_thread = threading.get_ident()
+    seen: dict[str, set[int]] = {"load": set(), "row": set()}
+    real_load = openpyxl.load_workbook
+    real_parse = mt_fuel._parse_price_cell
+
+    def _load(*args, **kwargs):
+        seen["load"].add(threading.get_ident())
+        return real_load(*args, **kwargs)
+
+    def _parse(value):
+        seen["row"].add(threading.get_ident())
+        return real_parse(value)
+
+    with (
+        patch.object(openpyxl, "load_workbook", _load),
+        patch.object(mt_fuel, "_parse_price_cell", _parse),
+    ):
+        result = await _parse_malta_row(_malta_xlsx())
+
+    assert result is not None
+    assert result["petrol_95"] == pytest.approx(1.34)
+    assert seen["load"] and loop_thread not in seen["load"]
+    assert seen["row"] and loop_thread not in seen["row"]
 
 
 # ---------------------------------------------------------------------------

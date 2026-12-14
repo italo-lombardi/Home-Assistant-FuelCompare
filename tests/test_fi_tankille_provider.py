@@ -22,26 +22,26 @@ from custom_components.fuelcompare_ie.providers.fi_tankille import (
 # Fixture data — minimal JSON-stat2 response from Statistics Finland
 # ---------------------------------------------------------------------------
 
-# Commodity codes: A=95E10, B=Diesel, D=LightFuelOil, E=RenewableDiesel
+# Commodity codes: A=95E10, B=Diesel, C=LightFuelOil, E=RenewableDiesel
 # Time dimension: two months (2026M01, 2026M02) to test "most recent" logic.
 _JSONSTAT2_RESPONSE: dict[str, Any] = {
     "dataset": {
-        "id": ["energia_22_20200205", "Tiedot", "timeperiod_m"],
+        "id": ["energia_22_20200205", "contentscode", "timeperiod_m"],
         "size": [4, 1, 2],
         "dimension": {
             "energia_22_20200205": {
                 "label": "Commodity",
                 "category": {
-                    "index": {"A": 0, "B": 1, "D": 2, "E": 3},
+                    "index": {"A": 0, "B": 1, "C": 2, "E": 3},
                     "label": {
                         "A": "Motor petrol 95 E10",
                         "B": "Diesel",
-                        "D": "Light fuel oil",
+                        "C": "Light fuel oil",
                         "E": "Renewable diesel",
                     },
                 },
             },
-            "Tiedot": {
+            "contentscode": {
                 "label": "Data",
                 "category": {
                     "index": {"hinta": 0},
@@ -64,7 +64,7 @@ _JSONSTAT2_RESPONSE: dict[str, Any] = {
             1.830,
             1.845,  # B: Diesel Jan=1.830, Feb=1.845
             1.200,
-            1.215,  # D: LightFuelOil Jan=1.200, Feb=1.215
+            1.215,  # C: LightFuelOil Jan=1.200, Feb=1.215
             1.900,
             1.920,  # E: RenewableDiesel Jan=1.900, Feb=1.920
         ],
@@ -82,7 +82,7 @@ _JSONSTAT2_NULL_LATEST: dict[str, Any] = {
             1.830,
             1.845,  # B: both present
             None,
-            None,  # D: all null → None result
+            None,  # C: all null → None result
             1.900,
             1.920,
         ],
@@ -92,22 +92,22 @@ _JSONSTAT2_NULL_LATEST: dict[str, Any] = {
 # Single time period (simpler payload for basic tests)
 _JSONSTAT2_SINGLE_PERIOD: dict[str, Any] = {
     "dataset": {
-        "id": ["energia_22_20200205", "Tiedot", "timeperiod_m"],
+        "id": ["energia_22_20200205", "contentscode", "timeperiod_m"],
         "size": [4, 1, 1],
         "dimension": {
             "energia_22_20200205": {
                 "label": "Commodity",
                 "category": {
-                    "index": {"A": 0, "B": 1, "D": 2, "E": 3},
+                    "index": {"A": 0, "B": 1, "C": 2, "E": 3},
                     "label": {
                         "A": "Motor petrol 95 E10",
                         "B": "Diesel",
-                        "D": "Light fuel oil",
+                        "C": "Light fuel oil",
                         "E": "Renewable diesel",
                     },
                 },
             },
-            "Tiedot": {
+            "contentscode": {
                 "label": "Data",
                 "category": {
                     "index": {"hinta": 0},
@@ -122,7 +122,7 @@ _JSONSTAT2_SINGLE_PERIOD: dict[str, Any] = {
                 },
             },
         },
-        "value": [1.712, 1.845, 1.215, 1.920],  # A, B, D, E
+        "value": [1.712, 1.845, 1.215, 1.920],  # A, B, C, E
     }
 }
 
@@ -366,9 +366,9 @@ def test_extract_prices_returns_diesel() -> None:
 
 
 def test_extract_prices_returns_light_fuel_oil() -> None:
-    """_extract_prices_from_jsonstat2 extracts light fuel oil (code D)."""
+    """_extract_prices_from_jsonstat2 extracts light fuel oil (code C)."""
     prices = _extract_prices_from_jsonstat2(_JSONSTAT2_RESPONSE)
-    assert prices.get("D") == pytest.approx(1.215)
+    assert prices.get("C") == pytest.approx(1.215)
 
 
 def test_extract_prices_returns_renewable_diesel() -> None:
@@ -382,8 +382,8 @@ def test_extract_prices_picks_most_recent_non_null() -> None:
     prices = _extract_prices_from_jsonstat2(_JSONSTAT2_NULL_LATEST)
     # A: latest (Feb) is null, should return Jan value
     assert prices.get("A") == pytest.approx(1.700)
-    # D: both null, should return None
-    assert prices.get("D") is None
+    # C: both null, should return None
+    assert prices.get("C") is None
 
 
 def test_extract_prices_single_period() -> None:
@@ -409,13 +409,13 @@ def test_extract_prices_skips_out_of_range_flat_index() -> None:
     """
     payload = {
         "dataset": {
-            "id": ["energia_22_20200205", "Tiedot", "timeperiod_m"],
+            "id": ["energia_22_20200205", "contentscode", "timeperiod_m"],
             "size": [1, 1, 3],  # 1 commodity, 3 time periods claimed
             "dimension": {
                 "energia_22_20200205": {
                     "category": {"index": {"A": 0}, "label": {"A": "95E10"}},
                 },
-                "Tiedot": {"category": {"index": {"hinta": 0}}},
+                "contentscode": {"category": {"index": {"hinta": 0}}},
                 "timeperiod_m": {
                     "category": {
                         "index": {"2026M01": 0, "2026M02": 1, "2026M03": 2},
@@ -480,7 +480,7 @@ async def test_async_fetch_diesel_price() -> None:
 
 
 async def test_async_fetch_kerosene_price() -> None:
-    """async_fetch maps light fuel oil (code D) to 'kerosene'."""
+    """async_fetch maps light fuel oil (code C) to 'kerosene'."""
     resp = _make_mock_post_response(200, json_data=_JSONSTAT2_RESPONSE)
     session = _make_session(resp)
 
@@ -562,6 +562,66 @@ async def test_async_fetch_includes_json_body() -> None:
     call_kwargs = session.post.call_args.kwargs
     body = call_kwargs.get("json", {})
     assert "query" in body
+
+
+async def test_async_fetch_query_uses_live_dimension_codes() -> None:
+    """Query names the live dimensions and requests C (fuel oil c/l), never D (EUR/MWh)."""
+    resp = _make_mock_post_response(200, json_data=_JSONSTAT2_RESPONSE)
+    session = _make_session(resp)
+
+    await _make_provider().async_fetch(session, _NATIONAL_STATION_ID)
+
+    query = {
+        q["code"]: q["selection"]["values"]
+        for q in session.post.call_args.kwargs["json"]["query"]
+    }
+    assert query == {
+        "energia_22_20200205": ["A", "B", "C", "E"],
+        "contentscode": ["hinta"],
+    }
+
+
+def test_provider_is_enabled() -> None:
+    """fi_tankille is re-enabled after the 0.7.0 HTTP 400 fix."""
+    assert FiTankilleProvider.DISABLED is False
+
+
+async def test_async_fetch_live_shaped_response() -> None:
+    """Live shape: top-level dataset, time-major ids, cents/litre, updated stamp."""
+    payload = {
+        "class": "dataset",
+        "updated": "2026-12-10T06:00:00Z",
+        "id": ["timeperiod_m", "energia_22_20200205", "contentscode"],
+        "size": [2, 4, 1],
+        "dimension": {
+            "timeperiod_m": {"category": {"index": {"2026M08": 0, "2026M09": 1}}},
+            "energia_22_20200205": {
+                "category": {"index": {"A": 0, "B": 1, "C": 2, "E": 3}}
+            },
+            "contentscode": {"category": {"index": {"hinta": 0}}},
+        },
+        "value": [209, 225, 178, 250.7, 225, 243, 202, 250.7],
+    }
+    session = _make_session(_make_mock_post_response(200, json_data=payload))
+
+    data = await _make_provider().async_fetch(session, _NATIONAL_STATION_ID)
+
+    assert data["e10"] == pytest.approx(2.25)
+    assert data["diesel"] == pytest.approx(2.43)
+    assert data["kerosene"] == pytest.approx(2.02)
+    assert data["premium_diesel"] == pytest.approx(2.507)
+    assert data["lastupdated"] == "2026-12-10T06:00:00Z"
+
+
+async def test_async_fetch_lastupdated_none_without_updated() -> None:
+    """lastupdated is None when the payload carries no 'updated' stamp."""
+    session = _make_session(
+        _make_mock_post_response(200, json_data=_JSONSTAT2_RESPONSE)
+    )
+
+    data = await _make_provider().async_fetch(session, _NATIONAL_STATION_ID)
+
+    assert data["lastupdated"] is None
 
 
 # ---------------------------------------------------------------------------
@@ -782,7 +842,7 @@ def test_extract_prices_skips_missing_commodity_code() -> None:
     """_extract_prices_from_jsonstat2 skips commodity positions with no mapped code."""
     payload: dict = {
         "dataset": {
-            "id": ["energia_22_20200205", "Tiedot", "timeperiod_m"],
+            "id": ["energia_22_20200205", "contentscode", "timeperiod_m"],
             "size": [3, 1, 1],
             "dimension": {
                 "energia_22_20200205": {
@@ -793,7 +853,7 @@ def test_extract_prices_skips_missing_commodity_code() -> None:
                         "label": {"A": "Motor petrol 95 E10", "B": "Diesel"},
                     },
                 },
-                "Tiedot": {
+                "contentscode": {
                     "label": "Data",
                     "category": {"index": {"hinta": 0}, "label": {"hinta": "Price"}},
                 },

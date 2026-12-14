@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saurida (Lithuania): the Premium Diesel sensor is removed.** It never had a value: the column it was meant for is marked farm diesel, not a premium grade. Delete the unavailable entity.
 
 ### What's new
+- **Back: Finland (Statistics Finland), Portugal (DGEG) and carbu.com Luxembourg**, disabled since 0.7.0. Their sources changed and the providers are updated to match. Finland now shows E10, diesel, renewable diesel (as Premium Diesel) and light fuel oil per litre, plus a real Last Updated.
 - **Italy (MIMIT): one sensor per extra product** a station sells (e.g. HiQ Perform+, HVO), named as MIMIT publishes it. New products appear on their own; products the station stops selling go unavailable.
 - **Italy: Premium Diesel** sensor (Blue Diesel, Hi-Q Diesel, Supreme Diesel, …).
 - **Italy: Opening Hours, Working Hours and Is Open**, from the hours the station reports to MIMIT. Many stations don't report them; those sensors stay unknown.
@@ -29,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Croatia: the station picker** no longer matches counties by partial name.
 - **Mexico:** reading the national station list no longer briefly freezes Home Assistant.
 - **Malta and Moldova: Last Updated** now shows the source's publication date; it was always unknown.
+- **Portugal:** a station with no prices now shows as a failed update instead of silent empty sensors.
+- **carbu.com (Belgium, Luxembourg):** accented names and addresses show correctly (e.g. "Rue de Trèves", not "Rue de Tr ves").
+- **Malta:** reading the EC bulletin no longer briefly freezes Home Assistant.
 
 ## [0.8.1] - 2026-12-11
 
