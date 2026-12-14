@@ -131,7 +131,7 @@ class HRMzoeProvider(BaseProvider):
         Args:
             county: Croatian county name (e.g. 'Grad Zagreb') or 'croatia' for all.
         """
-        county_filter = str(kwargs.get("county", "croatia")).lower()
+        county_filter = str(kwargs.get("county", "croatia")).lower().replace(" ", "_")
         try:
             raw = await self._fetch_raw(session)
         except Exception as err:
@@ -149,16 +149,15 @@ class HRMzoeProvider(BaseProvider):
             if not sid:
                 continue
 
-            # County filter — compare normalized (lowercase, underscores→spaces).
-            # A station whose county can't be resolved is kept (shown everywhere).
+            # County filter — exact match on normalized names (lowercase,
+            # spaces→underscores). A station whose county can't be resolved is
+            # kept in every county list: the setup form has no all-Croatia
+            # option, so skipping it would make it impossible to pick.
             if county_filter != "croatia":
-                station_county = (
-                    (_station_county(station, places) or "").lower().replace(" ", "_")
-                )
-                if county_filter.replace(
-                    " ", "_"
-                ) not in station_county and station_county not in county_filter.replace(
-                    " ", "_"
+                station_county = _station_county(station, places)
+                if (
+                    station_county is not None
+                    and station_county.lower().replace(" ", "_") != county_filter
                 ):
                     continue
 

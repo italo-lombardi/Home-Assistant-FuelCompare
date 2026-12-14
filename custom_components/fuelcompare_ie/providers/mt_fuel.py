@@ -28,6 +28,8 @@ Approach
      F: Fuel oil (high S) (EUR/1000L)
      G: LPG (EUR/1000L)
    Divide each value by 1000 to obtain EUR/litre.
+6. Row 2, column A holds the bulletin date (a datetime); it is returned as
+   ``lastupdated`` in the same string form EuOilBulletinProvider uses.
 
 Station level: False.  No station-level data source exists for Malta.
 The single "station" returned has station_id = "MT" (country code).
@@ -61,6 +63,7 @@ import functools
 import io
 import logging
 import re
+from datetime import datetime
 from typing import Any, ClassVar
 from urllib.parse import urlparse
 
@@ -219,7 +222,8 @@ class MtFuelProvider(BaseProvider):
             "name": "Malta — national average",
             "county": "Malta",
             "source_station_id": "MT",
-            "lastupdated": None,  # bulletin does not provide a per-row timestamp
+            # Bulletin date from Sheet1 row 2 col A, as EuOilBulletinProvider
+            "lastupdated": prices.pop("bulletin_date"),
         }
 
         # Map prices to StationData keys.
@@ -469,7 +473,7 @@ def _parse_price_cell(cell_value: Any) -> float | None:
     return round(val / 1000.0, 4)
 
 
-async def _parse_malta_row(xlsx_bytes: bytes) -> dict[str, float | None] | None:
+async def _parse_malta_row(xlsx_bytes: bytes) -> dict[str, Any] | None:
     """Parse the EU Oil Bulletin XLSX and extract Malta's fuel prices.
 
     Opens the XLSX in read-only mode (no chart evaluation), iterates rows
@@ -488,8 +492,9 @@ async def _parse_malta_row(xlsx_bytes: bytes) -> dict[str, float | None] | None:
         xlsx_bytes: Raw XLSX file content.
 
     Returns:
-        Dict with keys petrol_95, diesel, lpg, heating_oil (EUR/litre),
-        or None if the Malta row was not found.
+        Dict with keys petrol_95, diesel, lpg, heating_oil (EUR/litre) and
+        bulletin_date (row 2 col A datetime as a string, or None), or None if the
+        Malta row was not found.
 
     Raises:
         ImportError: openpyxl is not installed.
@@ -518,15 +523,19 @@ async def _parse_malta_row(xlsx_bytes: bytes) -> dict[str, float | None] | None:
         # Use the first sheet; bulletins typically have one data sheet.
         ws = wb.worksheets[0]
 
-        for row in ws.iter_rows(values_only=True):
+        bulletin_date: str | None = None
+        for row_idx, row in enumerate(ws.iter_rows(values_only=True), start=1):
             if not row:
                 continue
+            if row_idx == 2 and isinstance(row[0], datetime):
+                bulletin_date = str(row[0])  # e.g. "2026-12-07 00:00:00"
             country_cell = row[_COL_COUNTRY]
             if country_cell is None:
                 continue
             country_str = str(country_cell).strip()
             if country_str.startswith(_MALTA_LABEL):
                 return {
+                    "bulletin_date": bulletin_date,
                     "petrol_95": _parse_price_cell(
                         row[_COL_PETROL95] if len(row) > _COL_PETROL95 else None
                     ),

@@ -489,7 +489,8 @@ def test_parse_station_unknown_place_or_bad_chain_has_no_county() -> None:
 
 @pytest.mark.asyncio
 async def test_async_list_stations_county_filter_uses_resolved_county() -> None:
-    """A Split filter excludes Zagreb stations; an unresolved station is kept."""
+    """A county filter lists only that county's resolved stations, plus the
+    unresolved ones (kept so they stay pickable: no all-Croatia option)."""
     raw = {
         **_RAW,
         "postajas": [
@@ -504,7 +505,20 @@ async def test_async_list_stations_county_filter_uses_resolved_county() -> None:
         ],
     }
     provider = _make_provider()
+    for county in ("splitsko-dalmatinska", "grad_zagreb", "Grad Zagreb"):
+        results = await provider.async_list_stations(_make_session(raw), county=county)
+        assert "7" in [sid for sid, _ in results]
     results = await provider.async_list_stations(
-        _make_session(raw), county="splitsko-dalmatinska"
+        _make_session(raw), county="Grad Zagreb"
     )
-    assert [sid for sid, _ in results] == ["7"]
+    assert sorted(sid for sid, _ in results) == ["42", "7", "99"]
+    results = await provider.async_list_stations(_make_session(raw), county="croatia")
+    assert "7" in [sid for sid, _ in results]
+
+
+@pytest.mark.asyncio
+async def test_async_list_stations_county_filter_is_exact_not_substring() -> None:
+    """A partial county name must not match ("zagreb" is not "grad_zagreb")."""
+    provider = _make_provider()
+    for county in ("zagreb", "grad_zagreb_x"):
+        assert await provider.async_list_stations(_make_session(), county=county) == []
