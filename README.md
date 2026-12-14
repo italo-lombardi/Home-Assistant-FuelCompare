@@ -73,14 +73,14 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 | PompWijzer (Netherlands) | 🇳🇱 Netherlands | Unleaded, Premium, Diesel | Location + picker | — | ✅ Tested |
 | Drivstoffpriser (Norway) | 🇳🇴 Norway | Unleaded, Diesel, Premium | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
 | ORLEN Wholesale (Poland) | 🇵🇱 Poland | Unleaded, Diesel, E85, LPG, Kerosene | Country picker | — | ✅ Tested |
-| DGEG (Portugal) | 🇵🇹 Portugal | Unleaded, Diesel, LPG | Location + picker | — | 🤖 Smoke-tested |
+| DGEG (Portugal) | 🇵🇹 Portugal | Unleaded, Premium, Diesel, Premium Diesel, LPG | Location + picker | — | 🤖 Smoke-tested |
 | Monitorul Prețurilor (Romania) | 🇷🇴 Romania | Unleaded, Premium, Diesel, Premium diesel, LPG | Locality + picker | — | ✅ Tested |
 | goriva.si (Slovenia) | 🇸🇮 Slovenia | Unleaded, Diesel, Premium, LPG | Location + picker | — | ✅ Tested |
 | Opinet (South Korea) | 🇰🇷 South Korea | Unleaded, Premium, Diesel, Kerosene, LPG | National average | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
 | MINETUR (Spain) | 🇪🇸 Spain | Unleaded, Diesel, Premium, LPG | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
-| Bensinpriser.nu (Sweden) | 🇸🇪 Sweden | Unleaded, Diesel, E85 | Location + picker | — | 🤖 Smoke-tested |
+| Bensinpriser.nu (Sweden) | 🇸🇪 Sweden | Unleaded, Premium, Diesel, E85 | Location + picker | — | 🤖 Smoke-tested |
 | TCS Benzinpreis-Radar (Switzerland) | 🇨🇭 Switzerland | Unleaded, Diesel, Premium | Location + picker | — | ✅ Tested |
-| Fuel Finder (UK) | 🇬🇧 United Kingdom | Unleaded, Diesel, Premium, Opening Hours | Location + picker | — | ✅ Tested |
+| Fuel Finder (UK) | 🇬🇧 United Kingdom | Unleaded, Diesel, Premium, Premium Diesel, Opening Hours, Phone | Location + picker | — | ✅ Tested |
 
 **Status legend:**
 - ✅ **Tested** — running in Home Assistant with live upstream data, and verified correct: either on a production install over multiple polls, or with prices, fuel mapping and units checked station-by-station against the upstream source.
