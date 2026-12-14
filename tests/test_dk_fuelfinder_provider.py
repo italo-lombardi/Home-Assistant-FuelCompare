@@ -205,7 +205,7 @@ def test_listprices_url_points_to_fuelfinder_dk() -> None:
 
 
 def test_headers_include_user_agent() -> None:
-    """_HEADERS includes a Chrome-like User-Agent to bypass the WAF."""
+    """_HEADERS sends a Chrome-like User-Agent string."""
     ua = _HEADERS.get("User-Agent", "")
     assert "Mozilla" in ua or "Chrome" in ua
 
