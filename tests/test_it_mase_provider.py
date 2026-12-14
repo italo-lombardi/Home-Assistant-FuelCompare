@@ -1996,3 +1996,41 @@ async def test_async_fetch_csv_wins_when_newer_than_last_live() -> None:
     await provider.async_fetch(session, "3464")
     data = await provider.async_fetch(session, "3464")
     assert data["unleaded"] == pytest.approx(1.829)  # CSV 2026-06-13 is newer
+
+
+async def test_async_fetch_retries_first_detail_lookup_once(monkeypatch) -> None:
+    """Prod: after a restart there is no cached detail, so a failed first lookup
+    left phone/amenities unavailable for a whole poll. It is retried once."""
+    sleeps: list[float] = []
+
+    async def _sleep(delay):
+        sleeps.append(delay)
+
+    monkeypatch.setattr(
+        "custom_components.fuelcompare_ie.providers.it_mase.asyncio.sleep", _sleep
+    )
+    session = _session_by_url(
+        [_make_mock_response(status=500), _make_mock_response(json_data=_DETAIL_30896)]
+    )
+    data = await ItMaseProvider("3464").async_fetch(session, "3464")
+    assert sleeps == [2.0]
+    assert data["phone"] == "3385443202"
+
+
+async def test_async_fetch_no_retry_when_detail_cached(monkeypatch) -> None:
+    """With a cached detail payload, a failed lookup is not retried."""
+    sleeps: list[float] = []
+
+    async def _sleep(delay):
+        sleeps.append(delay)
+
+    monkeypatch.setattr(
+        "custom_components.fuelcompare_ie.providers.it_mase.asyncio.sleep", _sleep
+    )
+    session = _session_by_url(
+        [_make_mock_response(json_data=_DETAIL_30896), _make_mock_response(status=500)]
+    )
+    provider = ItMaseProvider("3464")
+    await provider.async_fetch(session, "3464")
+    await provider.async_fetch(session, "3464")
+    assert sleeps == []

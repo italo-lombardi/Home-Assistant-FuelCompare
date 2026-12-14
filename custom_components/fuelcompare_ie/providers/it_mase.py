@@ -68,6 +68,9 @@ _META_URL = "https://www.mimit.gov.it/images/exportCSV/anagrafica_impianti_attiv
 # enrichment only — a failure here must never break the price fetch.
 _DETAIL_URL = "https://carburanti.mise.gov.it/ospzApi/registry/servicearea/{station_id}"
 
+# Delay before the single retry of a failed first detail lookup.
+_DETAIL_RETRY_DELAY = 2.0
+
 # ── HTTP settings ─────────────────────────────────────────────────────────────
 
 _HEADERS: dict[str, str] = {
@@ -644,6 +647,12 @@ class ItMaseProvider(BaseProvider):
         # Never let it break the fetch — on failure the daily CSV prices are
         # used and the last good enrichment is kept.
         detail = await self._fetch_station_detail(session, station_id)
+        if detail is None and self._last_detail is None:
+            # Nothing to fall back on yet (first lookup since start, when many
+            # entries download the big CSVs at once): retry once so phone /
+            # website / amenities don't stay unavailable for a whole poll.
+            await asyncio.sleep(_DETAIL_RETRY_DELAY)
+            detail = await self._fetch_station_detail(session, station_id)
         if detail is not None:
             self._last_detail = detail
         live_prices, live_updated = (
