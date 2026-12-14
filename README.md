@@ -90,6 +90,8 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 
 > **Disabled provider for your country?** If you have an API key, want to volunteer testing time, or already verified one of these against your real upstream — please [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues/new) and I will re-enable it. Most disabled rows are one polling round of confirmation away from going green.
 
+**Data attribution:** Malaysia prices are from the Ministry of Finance Malaysia via [data.gov.my](https://data.gov.my/data-catalogue/fuelprice) (CC BY 4.0).
+
 ---
 
 ## Installation
