@@ -235,6 +235,10 @@ class IEFuelFinderProvider(BaseProvider):
         self._cached_county: str | None = county.lower() if county else None
         # Slug cache populated by async_list_stations; maps station UUID → slug.
         self._slug_cache: dict[str, str] = {}
+        # Last good per-fuel station record, and the fuels whose latest request
+        # failed (for one WARNING per failure streak).
+        self._last_records: dict[str, dict] = {}
+        self._failing_fuels: set[str] = set()
 
     # ── Public interface ──────────────────────────────────────────────────────
 
@@ -267,53 +271,46 @@ class IEFuelFinderProvider(BaseProvider):
         # the response payload small; fall back to national on first run.
         city = self._cached_county or _NATIONAL_CITY
 
-        # Fan out: one request per fuel type.  Use gather so the four
-        # requests run concurrently (they hit different cache keys on
-        # Vercel's CDN).  The /stations endpoint is no-store so these all
-        # hit origin, but four parallel requests on a 30-min interval is
-        # well within the observed rate-limit threshold.
-        tasks = [
-            self._fetch_stations(session, city=city, fuel=fuel) for fuel in _FUEL_TYPES
-        ]
-        results: list[list[dict] | None] = list(await asyncio.gather(*tasks))
-
-        # If the cached county returned no match (station moved county or
-        # cache went stale), retry with a national search.
-        found_in: dict[str, dict] = {}  # fuel_type -> station record
-        station_meta: dict | None = None
-
-        for fuel, stations in zip(_FUEL_TYPES, results):
-            if not stations:
-                continue
-            record = _find_station(stations, station_id)
-            if record is not None:
-                found_in[fuel] = record
-                if station_meta is None:
-                    station_meta = record
-
-        if station_meta is None and city != _NATIONAL_CITY:
+        found_in, failed = await self._scan(session, city, station_id)
+        if not found_in and city != _NATIONAL_CITY:
             # County cache is stale — retry nationally and refresh cache.
             _LOGGER.debug(
                 "Station %s not found in county '%s'; retrying with national search",
                 station_id,
                 city,
             )
-            retry_tasks = [
-                self._fetch_stations(session, city=_NATIONAL_CITY, fuel=fuel)
-                for fuel in _FUEL_TYPES
-            ]
-            retry_results: list[list[dict] | None] = list(
-                await asyncio.gather(*retry_tasks)
-            )
-            for fuel, stations in zip(_FUEL_TYPES, retry_results):
-                if not stations:
-                    continue
-                record = _find_station(stations, station_id)
-                if record is not None:
-                    found_in[fuel] = record
-                    if station_meta is None:
-                        station_meta = record
+            found_in, failed = await self._scan(session, _NATIONAL_CITY, station_id)
 
+        # A fuel whose request failed keeps its last good record (price and
+        # fields) until a successful response says otherwise; a fuel the
+        # station is genuinely absent from in a successful list is cleared.
+        for fuel in _FUEL_TYPES:
+            if fuel in failed:
+                last = self._last_records.get(fuel)
+                if last is not None:
+                    found_in[fuel] = last
+                if fuel not in self._failing_fuels:
+                    self._failing_fuels.add(fuel)
+                    _LOGGER.warning(
+                        "FuelFinder.ie request for %s failed; keeping the last "
+                        "known price until it succeeds again",
+                        fuel,
+                    )
+                continue
+            self._failing_fuels.discard(fuel)
+            if fuel in found_in:
+                self._last_records[fuel] = found_in[fuel]
+            else:
+                self._last_records.pop(fuel, None)
+
+        if len(failed) == len(_FUEL_TYPES):
+            # Every request failed: surface it (stale nudge) rather than
+            # presenting retained records as a fresh successful poll.
+            raise ProviderError("FuelFinder.ie request failed for every fuel type")
+
+        station_meta = next(
+            (found_in[fuel] for fuel in _FUEL_TYPES if fuel in found_in), None
+        )
         if station_meta is None:
             raise ProviderError(
                 f"Station UUID '{station_id}' not found in FuelFinder.ie "
@@ -464,6 +461,29 @@ class IEFuelFinderProvider(BaseProvider):
         return url
 
     # ── Internal helpers ──────────────────────────────────────────────────────
+
+    async def _scan(
+        self, session: ClientSession, city: str, station_id: str
+    ) -> tuple[dict[str, dict], set[str]]:
+        """Fetch every fuel for ``city``; return (station record per fuel, failed fuels).
+
+        One request per fuel type, run concurrently (they hit different cache
+        keys on Vercel's CDN; four parallel requests on a 30-min interval is
+        well within the observed rate-limit threshold).
+        """
+        results = await asyncio.gather(
+            *(self._fetch_stations(session, city=city, fuel=f) for f in _FUEL_TYPES)
+        )
+        found_in: dict[str, dict] = {}
+        failed: set[str] = set()
+        for fuel, stations in zip(_FUEL_TYPES, results):
+            if stations is None:
+                failed.add(fuel)
+                continue
+            record = _find_station(stations, station_id)
+            if record is not None:
+                found_in[fuel] = record
+        return found_in, failed
 
     async def _fetch_stations(
         self,

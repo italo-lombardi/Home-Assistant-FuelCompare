@@ -59,10 +59,6 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
         # quiet but a provider that is persistently broken in the field prompts
         # the user to report it.
         self._fail_streak = 0
-        # Previous poll's StationData, kept so price sensors can expose a
-        # delta/direction and so we only fire price-changed events on a real
-        # change. None until the second successful poll.
-        self.previous_data: StationData | None = None
 
     @property
     def provider_capabilities(self) -> frozenset[str]:
@@ -115,12 +111,10 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
             self._note_success()
             # self.data still holds the prior poll's result here (the base class
             # assigns the return value afterwards). Fire a price-changed event
-            # per fuel whose value actually moved, then remember it for the
-            # sensors' delta attributes.
+            # per fuel whose value actually moved.
             previous = self.data
             if previous is not None:
                 self._fire_price_changes(previous, data)
-            self.previous_data = previous
             return data
         except ClientError as err:
             _LOGGER.warning(

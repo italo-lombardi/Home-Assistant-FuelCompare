@@ -8,7 +8,6 @@ import re
 from datetime import datetime, timezone
 from typing import Any
 
-import homeassistant.util.dt as dt_util
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -260,10 +259,11 @@ class FuelPriceSensor(
 
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_has_entity_name = True
-    # Movement baseline restored from HA state at startup (class default so the
-    # attribute always exists even if a test constructs without __init__).
-    _restored_price: float | None = None
-    _restored_previous: float | None = None
+    # Movement tracking (class defaults so the attributes always exist even if
+    # a test constructs without __init__): the last price seen, and the price
+    # before the most recent real change.
+    _last_price: float | None = None
+    _move_previous: float | None = None
 
     def __init__(
         self,
@@ -276,14 +276,11 @@ class FuelPriceSensor(
     ) -> None:
         """Initialize the sensor."""
         super().__init__(coordinator)
-        # Last price restored from HA state at startup, used as the movement
-        # baseline until the coordinator has its own in-memory previous_data
-        # (which resets on every restart/reload). None when unavailable/stale.
-        self._restored_price: float | None = None
-        # The pre-restart price_previous attribute: lets an unchanged price keep
-        # its last real movement across a restart (weekly feeds would otherwise
-        # read "unchanged" until the next publication).
-        self._restored_previous: float | None = None
+        # Last price seen + the price before its most recent real change. The
+        # movement attrs keep showing that change until the price moves again,
+        # across polls and (via RestoreEntity) restarts.
+        self._last_price: float | None = None
+        self._move_previous: float | None = None
         self._attr_native_unit_of_measurement = coordinator.provider_currency
         self._station_id = station_id
         self._fuel_type = fuel_type
@@ -295,36 +292,42 @@ class FuelPriceSensor(
         )
 
     async def async_added_to_hass(self) -> None:
-        """Restore the last recorded price as a movement baseline.
+        """Restore the last price + its previous price, then seed from live data.
 
-        The coordinator's in-memory ``previous_data`` is None after every
-        restart/reload, so price-movement would otherwise stay blank until a
-        second live poll. The recorder keeps the last state across restarts —
-        restore it here so movement shows on the first post-restart poll.
+        The movement baseline lives in memory, so it is restored from the last
+        HA state after every restart/reload: an unchanged price keeps its last
+        real movement, a price that moved while HA was down compares against the
+        restored price.
         """
         await super().async_added_to_hass()
         last = await self.async_get_last_state()
-        if last is None:
+        if last is not None:
+            # A non-numeric restored state ("unknown"/"unavailable"/"") must
+            # not become a bogus baseline.
+            try:
+                price = round(float(last.state), 3)
+            except (ValueError, TypeError):
+                price = 0
+            if price > 0:
+                self._last_price = price
+                prev = last.attributes.get("price_previous")
+                if isinstance(prev, (int, float)) and prev > 0:
+                    self._move_previous = round(float(prev), 3)
+        self._track_movement()
+
+    def _track_movement(self) -> None:
+        """Remember the price before the latest real change (3-dp, as displayed)."""
+        current = self.native_value
+        if current is None:
             return
-        # Guard 1: a non-numeric restored state ("unknown"/"unavailable"/"")
-        # must not become a bogus previous price.
-        try:
-            price = round(float(last.state), 3)
-        except (ValueError, TypeError):
-            return
-        if price <= 0:
-            return
-        # Guard 2: skip a stale baseline from a long downtime — a week-old price
-        # is not a meaningful "previous poll" to show movement against.
-        last_changed = getattr(last, "last_changed", None)
-        if last_changed is not None:
-            age = dt_util.utcnow() - last_changed
-            if age.total_seconds() > 7 * 24 * 3600:
-                return
-        self._restored_price = price
-        prev = last.attributes.get("price_previous")
-        if isinstance(prev, (int, float)) and prev > 0:
-            self._restored_previous = round(float(prev), 3)
+        if self._last_price is not None and current != self._last_price:
+            self._move_previous = self._last_price
+        self._last_price = current
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._track_movement()
+        super()._handle_coordinator_update()
 
     @property
     def native_value(self) -> float | None:
@@ -361,41 +364,11 @@ class FuelPriceSensor(
                 if parsed is not None:
                     attrs["price_last_updated"] = parsed.isoformat()
 
-        # Price movement vs the previous poll + a staleness flag. The
-        # coordinator's previous_data is None until the second poll of this HA
-        # run (and after every restart/reload). When it is absent, fall back to
-        # the price restored from HA state at startup so movement shows on the
-        # first post-restart poll instead of being blank for ~2 polls.
-        current = (
-            self.coordinator.data.get(self._fuel_type)
-            if self.coordinator.data
-            else None
-        )
-        previous = (
-            self.coordinator.previous_data.get(self._fuel_type)
-            if self.coordinator.previous_data
-            else None
-        )
-        if not isinstance(previous, (int, float)):
-            # Guard 3: only use the restored baseline while there is no live
-            # previous_data — never override a real previous poll.
-            previous = self._restored_price
-            # Price unchanged since before the restart: keep showing the last
-            # real movement instead of resetting it to "unchanged".
-            if (
-                self._restored_previous is not None
-                and isinstance(current, (int, float))
-                and round(current, 3) == previous
-            ):
-                previous = self._restored_previous
-        if isinstance(current, (int, float)) and isinstance(previous, (int, float)):
-            # Compare at the state's 3-dp precision: the restored baseline is
-            # the rounded state, so a raw 4-dp current (e.g. EC Bulletin
-            # 1.8274 vs restored 1.827) would otherwise fake a move after
-            # every restart.
-            previous = round(previous, 3)
-            delta = round(round(current, 3) - previous, 3)
-            attrs["price_previous"] = previous
+        # Last real price movement (kept until the price moves again).
+        current = self.native_value
+        if current is not None and self._move_previous is not None:
+            delta = round(current - self._move_previous, 3)
+            attrs["price_previous"] = self._move_previous
             attrs["price_change"] = delta
             attrs["price_direction"] = (
                 "up" if delta > 0 else "down" if delta < 0 else "unchanged"

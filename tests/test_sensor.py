@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
@@ -1137,109 +1137,117 @@ def test_simple_float_sensor_native_value_none_when_value_none() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _fuel_sensor_with_prev(current, previous, is_stale=False):
-    """A FuelPriceSensor whose coordinator has previous_data + is_stale set."""
-    sensor = _make_fuel_sensor("unleaded", data={"unleaded": current})
-    object.__setattr__(sensor.coordinator, "previous_data", {"unleaded": previous})
+def _fuel_sensor(fuel: str = "unleaded", is_stale: bool = False, **data):
+    """A FuelPriceSensor over a mocked coordinator, tracking seeded from data."""
+    sensor = _make_fuel_sensor(fuel, data=data)
     object.__setattr__(sensor.coordinator, "is_stale", is_stale)
+    sensor._track_movement()
     return sensor
 
 
+def _poll(sensor, price) -> None:
+    """Simulate a coordinator poll delivering `price` for the sensor's fuel."""
+    sensor.coordinator.data[sensor._fuel_type] = price
+    sensor._track_movement()
+
+
 def test_price_direction_up() -> None:
-    attrs = _fuel_sensor_with_prev(1.90, 1.85).extra_state_attributes
+    sensor = _fuel_sensor(unleaded=1.85)
+    _poll(sensor, 1.90)
+    attrs = sensor.extra_state_attributes
     assert attrs["price_previous"] == 1.85
     assert attrs["price_change"] == 0.05
     assert attrs["price_direction"] == "up"
 
 
 def test_price_direction_down() -> None:
-    attrs = _fuel_sensor_with_prev(1.80, 1.85).extra_state_attributes
+    sensor = _fuel_sensor(unleaded=1.85)
+    _poll(sensor, 1.80)
+    attrs = sensor.extra_state_attributes
     assert attrs["price_change"] == -0.05
     assert attrs["price_direction"] == "down"
 
 
-def test_price_direction_unchanged() -> None:
-    attrs = _fuel_sensor_with_prev(1.85, 1.85).extra_state_attributes
-    assert attrs["price_direction"] == "unchanged"
+def test_price_movement_kept_across_unchanged_polls() -> None:
+    """Regression: the arrow must not reset to "unchanged" one poll after a
+    real change (prod: Q8 diesel -0.02 at 08:28, unchanged at 09:28)."""
+    sensor = _fuel_sensor(unleaded=1.85)
+    _poll(sensor, 1.83)
+    for _ in range(3):
+        _poll(sensor, 1.83)
+        attrs = sensor.extra_state_attributes
+        assert attrs["price_previous"] == 1.85
+        assert attrs["price_change"] == -0.02
+        assert attrs["price_direction"] == "down"
 
 
-def test_price_delta_ignores_sub_display_precision_after_restore() -> None:
-    """Raw 4-dp price vs restored 3-dp state must not fake a movement."""
-    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.8274})
-    object.__setattr__(sensor.coordinator, "previous_data", None)
-    object.__setattr__(sensor.coordinator, "is_stale", False)
-    sensor._restored_price = 1.827
+def test_price_movement_replaced_by_next_change() -> None:
+    sensor = _fuel_sensor(unleaded=1.85)
+    _poll(sensor, 1.83)
+    _poll(sensor, 1.83)
+    _poll(sensor, 1.90)
     attrs = sensor.extra_state_attributes
-    assert attrs["price_previous"] == 1.827
-    assert attrs["price_change"] == 0
-    assert attrs["price_direction"] == "unchanged"
+    assert attrs["price_previous"] == 1.83
+    assert attrs["price_direction"] == "up"
 
 
-def test_price_delta_compares_raw_polls_at_display_precision() -> None:
-    """Two raw polls differing only past the 3rd decimal are unchanged."""
-    attrs = _fuel_sensor_with_prev(1.3488, 1.3491).extra_state_attributes
-    assert attrs["price_previous"] == 1.349
-    assert attrs["price_change"] == 0
-    assert attrs["price_direction"] == "unchanged"
+def test_price_movement_kept_when_fuel_briefly_missing() -> None:
+    """A None poll neither clears nor fakes a movement."""
+    sensor = _fuel_sensor(unleaded=1.85)
+    _poll(sensor, 1.83)
+    _poll(sensor, None)
+    _poll(sensor, 1.83)
+    assert sensor.extra_state_attributes["price_previous"] == 1.85
 
 
-def test_price_delta_absent_without_previous() -> None:
-    """No previous_data and no restored baseline → no delta attrs."""
-    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
-    object.__setattr__(sensor.coordinator, "previous_data", None)
-    object.__setattr__(sensor.coordinator, "is_stale", False)
-    attrs = sensor.extra_state_attributes
+def test_price_delta_ignores_sub_display_precision() -> None:
+    """Raw polls differing only past the 3rd decimal are not a movement."""
+    sensor = _fuel_sensor(unleaded=1.3491)
+    _poll(sensor, 1.3488)
+    assert "price_change" not in sensor.extra_state_attributes
+
+
+def test_price_delta_absent_without_movement() -> None:
+    """A first poll with no restored baseline → no delta attrs."""
+    attrs = _fuel_sensor(unleaded=1.85).extra_state_attributes
     assert "price_change" not in attrs
     assert attrs["price_is_stale"] is False
 
 
-def test_price_delta_uses_restored_price_when_no_previous() -> None:
-    """After a restart previous_data is None; the restored baseline drives
-    movement so the arrow shows on the first post-restart poll."""
-    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
-    object.__setattr__(sensor.coordinator, "previous_data", None)
-    object.__setattr__(sensor.coordinator, "is_stale", False)
-    sensor._restored_price = 1.80
-    attrs = sensor.extra_state_attributes
-    assert attrs["price_previous"] == 1.80
-    assert attrs["price_change"] == pytest.approx(0.05)
-    assert attrs["price_direction"] == "up"
-
-
-def test_restored_price_not_used_when_previous_data_exists() -> None:
-    """A live previous_data wins over the restored baseline (guard 3)."""
-    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
-    object.__setattr__(sensor.coordinator, "previous_data", {"unleaded": 1.90})
-    object.__setattr__(sensor.coordinator, "is_stale", False)
-    sensor._restored_price = 1.00  # must be ignored
-    attrs = sensor.extra_state_attributes
-    assert attrs["price_previous"] == 1.90
-    assert attrs["price_direction"] == "down"
-
-
 def test_price_delta_absent_when_current_none() -> None:
-    sensor = _make_fuel_sensor("unleaded", data={"unleaded": None})
-    object.__setattr__(sensor.coordinator, "previous_data", {"unleaded": 1.85})
-    object.__setattr__(sensor.coordinator, "is_stale", False)
-    attrs = sensor.extra_state_attributes
+    attrs = _fuel_sensor(unleaded=None).extra_state_attributes
     assert "price_change" not in attrs
 
 
 def test_price_is_stale_true() -> None:
-    attrs = _fuel_sensor_with_prev(1.85, 1.80, is_stale=True).extra_state_attributes
-    assert attrs["price_is_stale"] is True
+    assert (
+        _fuel_sensor(is_stale=True, unleaded=1.85).extra_state_attributes[
+            "price_is_stale"
+        ]
+        is True
+    )
+
+
+def test_handle_coordinator_update_tracks_movement() -> None:
+    """The coordinator-update hook feeds the tracker before writing state."""
+    sensor = _fuel_sensor(unleaded=1.85)
+    sensor.coordinator.data["unleaded"] = 1.90
+    with patch(
+        "custom_components.fuelcompare_ie.sensor.CoordinatorEntity._handle_coordinator_update"
+    ) as write_state:
+        sensor._handle_coordinator_update()
+    write_state.assert_called_once()
+    assert sensor.extra_state_attributes["price_direction"] == "up"
 
 
 # ── RestoreEntity movement baseline (survives restart) ───────────────────────
 
 
-def _fake_last_state(state: str, age_seconds: float = 0.0):
-    """A stand-in for HA's restored State with .state + .last_changed."""
-    import homeassistant.util.dt as dt_util
-
+def _fake_last_state(state: str, **attributes):
+    """A stand-in for HA's restored State with .state + .attributes."""
     s = MagicMock()
     s.state = state
-    s.last_changed = dt_util.utcnow() - timedelta(seconds=age_seconds)
+    s.attributes = attributes
     return s
 
 
@@ -1259,70 +1267,61 @@ async def _run_restore(sensor, last_state) -> None:
         await sensor.async_added_to_hass()
 
 
-async def test_restore_sets_baseline_from_numeric_state() -> None:
+async def test_restore_moved_price_compares_against_restored_price() -> None:
     sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
     await _run_restore(sensor, _fake_last_state("1.80"))
-    assert sensor._restored_price == 1.80
+    attrs = sensor.extra_state_attributes
+    assert attrs["price_previous"] == 1.80
+    assert attrs["price_change"] == pytest.approx(0.05)
+    assert attrs["price_direction"] == "up"
+
+
+async def test_restore_unchanged_price_without_previous_has_no_movement() -> None:
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
+    await _run_restore(sensor, _fake_last_state("1.85"))
+    assert "price_change" not in sensor.extra_state_attributes
+
+
+async def test_restore_ignores_sub_display_precision() -> None:
+    """Raw 4-dp price vs restored 3-dp state must not fake a movement."""
+    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.8274})
+    await _run_restore(sensor, _fake_last_state("1.827"))
+    assert "price_change" not in sensor.extra_state_attributes
 
 
 async def test_restore_ignores_unknown_state() -> None:
     sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
     await _run_restore(sensor, _fake_last_state("unknown"))
-    assert sensor._restored_price is None
+    assert "price_change" not in sensor.extra_state_attributes
 
 
 async def test_restore_ignores_none_last_state() -> None:
     sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
     await _run_restore(sensor, None)
-    assert sensor._restored_price is None
-
-
-async def test_restore_ignores_stale_baseline() -> None:
-    """A price older than a week is not a meaningful movement baseline."""
-    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
-    await _run_restore(sensor, _fake_last_state("1.80", age_seconds=8 * 24 * 3600))
-    assert sensor._restored_price is None
+    assert "price_change" not in sensor.extra_state_attributes
 
 
 async def test_restore_ignores_nonpositive_state() -> None:
     sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
     await _run_restore(sensor, _fake_last_state("0"))
-    assert sensor._restored_price is None
-
-
-async def test_restore_accepts_state_with_no_last_changed() -> None:
-    """A restored state lacking last_changed still sets the baseline (the age
-    guard is skipped when there is no timestamp to check)."""
-    sensor = _make_fuel_sensor("unleaded", data={"unleaded": 1.85})
-    last = _fake_last_state("1.80")
-    last.last_changed = None
-    await _run_restore(sensor, last)
-    assert sensor._restored_price == 1.80
+    assert "price_change" not in sensor.extra_state_attributes
 
 
 async def test_restore_keeps_last_movement_when_price_unchanged() -> None:
-    """Weekly feed restarted between publications: the pre-restart movement
-    (2.014 -> 1.961, down) survives instead of resetting to unchanged."""
+    """Restart between price changes: the pre-restart movement
+    (2.014 -> 1.961, down) survives, however old the last state is."""
     sensor = _make_fuel_sensor("diesel", data={"diesel": 1.961})
-    object.__setattr__(sensor.coordinator, "previous_data", None)
-    object.__setattr__(sensor.coordinator, "is_stale", False)
-    last = _fake_last_state("1.961")
-    last.attributes = {"price_previous": 2.014}
-    await _run_restore(sensor, last)
+    await _run_restore(sensor, _fake_last_state("1.961", price_previous=2.014))
     attrs = sensor.extra_state_attributes
     assert attrs["price_previous"] == 2.014
     assert attrs["price_change"] == -0.053
     assert attrs["price_direction"] == "down"
 
 
-async def test_restore_previous_ignored_when_price_moved() -> None:
+async def test_restore_previous_replaced_when_price_moved() -> None:
     """A new price after restart compares against the restored price."""
     sensor = _make_fuel_sensor("diesel", data={"diesel": 1.95})
-    object.__setattr__(sensor.coordinator, "previous_data", None)
-    object.__setattr__(sensor.coordinator, "is_stale", False)
-    last = _fake_last_state("1.961")
-    last.attributes = {"price_previous": 2.014}
-    await _run_restore(sensor, last)
+    await _run_restore(sensor, _fake_last_state("1.961", price_previous=2.014))
     attrs = sensor.extra_state_attributes
     assert attrs["price_previous"] == 1.961
     assert attrs["price_direction"] == "down"
@@ -1331,10 +1330,8 @@ async def test_restore_previous_ignored_when_price_moved() -> None:
 
 async def test_restore_ignores_non_numeric_price_previous() -> None:
     sensor = _make_fuel_sensor("diesel", data={"diesel": 1.961})
-    last = _fake_last_state("1.961")
-    last.attributes = {"price_previous": "bogus"}
-    await _run_restore(sensor, last)
-    assert sensor._restored_previous is None
+    await _run_restore(sensor, _fake_last_state("1.961", price_previous="bogus"))
+    assert "price_change" not in sensor.extra_state_attributes
 
 
 async def test_setup_entry_creates_working_hours_from_opening_hours_cap() -> None:

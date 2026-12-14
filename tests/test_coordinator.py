@@ -513,7 +513,7 @@ def test_base_provider_bad_station_page_url_template_raises() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Price-change events + staleness + previous_data
+# Price-change events + staleness
 # ---------------------------------------------------------------------------
 
 
@@ -538,7 +538,6 @@ async def test_price_change_fires_event(hass: HomeAssistant) -> None:
     assert payload["station_name"] == "Shell X"
     assert payload["old_price"] == 1.85
     assert payload["new_price"] == 1.90
-    assert coordinator.previous_data == {"unleaded": 1.85, "diesel": 1.75}
 
 
 async def test_no_event_when_prices_unchanged(hass: HomeAssistant) -> None:
@@ -575,7 +574,7 @@ async def test_no_event_on_none_prices(hass: HomeAssistant) -> None:
 
 
 async def test_no_event_on_first_poll(hass: HomeAssistant) -> None:
-    """With no prior data, the first poll fires nothing and sets previous=None."""
+    """With no prior data, the first poll fires nothing."""
     from pytest_homeassistant.common import async_capture_events
 
     from custom_components.fuelcompare_ie.const import EVENT_PRICE_CHANGED
@@ -586,7 +585,6 @@ async def test_no_event_on_first_poll(hass: HomeAssistant) -> None:
         await coordinator._async_update_data()
     await hass.async_block_till_done()
     assert events == []
-    assert coordinator.previous_data is None
 
 
 async def test_is_stale_false_before_first_fetch(hass: HomeAssistant) -> None:
