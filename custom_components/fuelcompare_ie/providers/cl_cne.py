@@ -73,6 +73,11 @@ _CODE_KEYS: dict[str, str] = {
 }
 
 _CACHE_TTL = 3600
+# Shared by every CNE entry whatever its credentials: the data is the same
+# national list for all accounts. Side effect: an entry with a bad password or
+# expired token is served the cache and only reports its auth failure when it
+# is the one that refreshes it. No fail-fast cache on errors here, so one
+# entry's bad credentials never block another entry's download.
 _cache: tuple[float, dict[str, StationData]] | None = None
 _lock = asyncio.Lock()
 

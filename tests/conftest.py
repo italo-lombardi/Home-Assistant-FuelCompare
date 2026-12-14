@@ -58,6 +58,8 @@ def _clear_cl_caches():
     for mod in (cl_cne, cl_copec):
         mod._cache = None
         mod._lock = asyncio.Lock()
+    cl_copec._failed_at = None
     yield
     for mod in (cl_cne, cl_copec):
         mod._cache = None
+    cl_copec._failed_at = None

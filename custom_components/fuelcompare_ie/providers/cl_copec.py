@@ -13,7 +13,9 @@ SHELL, ARAMCO, unbranded, ...) as a JSON list, ~1.5 MB::
       "Prices": [{"CodPro": "1", "Producto": "Gasolina 93",
                   "Precio": "1638", "Fecha": "2026-12-14"}, ...], ...}, ...]
 
-Prices are whole Chilean pesos (CLP) per litre — no cents conversion.
+Prices are whole Chilean pesos (CLP) per litre — no cents conversion. Values
+outside 300-5000 CLP/L are placeholders (1, 100000, ...) and are dropped.
+``Fecha`` is a date only; it is reported as midnight Chile time.
 
 Fuel mapping (``CodPro``), shared with cl_cne:
   1  Gasolina 93 → unleaded           (base grade)
@@ -39,9 +41,11 @@ import asyncio
 import json
 import logging
 import time
+from datetime import datetime
 from typing import Any, ClassVar
+from zoneinfo import ZoneInfo
 
-from aiohttp import ClientResponseError, ClientSession, ClientTimeout
+from aiohttp import ClientError, ClientResponseError, ClientSession, ClientTimeout
 
 from ..const import API_TIMEOUT, UA_HEADER
 from ._geo import filter_within_radius
@@ -53,6 +57,12 @@ _URL = "https://integracion.copec.cl/stations"
 _PARAMS = {"codEs": "-1", "company": "-1", "region": "-1", "comuna": "-1"}
 _HEADERS = {"User-Agent": UA_HEADER, "Accept": "application/json"}
 _TIMEOUT = ClientTimeout(total=API_TIMEOUT * 3)  # ~1.5 MB body
+_TZ = ZoneInfo("America/Santiago")
+
+# Plausible CLP-per-litre range. The feed carries placeholder prices (1, 2,
+# 183, 10970, 100000) at some stations; those must not become sensor values.
+_PRICE_MIN = 300.0
+_PRICE_MAX = 5000.0
 
 # Product name for the mid grade, shared with cl_cne so both name it the same.
 GASOLINA_95 = "Gasolina 95"
@@ -69,15 +79,27 @@ _CODPRO_KEYS: dict[str, str] = {
 _CACHE_TTL = 3600
 _cache: tuple[float, dict[str, StationData]] | None = None
 _lock = asyncio.Lock()
+# Monotonic time of the last failed download: while recent, callers fail fast
+# instead of each queueing on _lock for another full request timeout.
+_failed_at: float | None = None
+_FAIL_FAST_SECONDS = 300
 
 
 def parse_price(raw: Any) -> float | None:
-    """Parse a CLP-per-litre price string to a positive float, or None."""
+    """Parse a CLP-per-litre price string to a float, or None if implausible."""
     try:
         value = float(raw)
     except (TypeError, ValueError):
         return None
-    return value if value > 0 else None
+    return value if _PRICE_MIN <= value <= _PRICE_MAX else None
+
+
+def _chile_midnight(raw: Any) -> str | None:
+    """'2026-12-14' → ISO timestamp of that day's midnight in Chile, or None."""
+    try:
+        return datetime.fromisoformat(raw).replace(tzinfo=_TZ).isoformat()
+    except (TypeError, ValueError):
+        return None
 
 
 def parse_coord(raw: Any) -> float | None:
@@ -135,14 +157,17 @@ def _parse(raw: bytes) -> dict[str, StationData]:
             continue
         prices: dict[str, float] = {}
         dates: list[str] = []
-        for item in row.get("Prices") or []:
+        items = row.get("Prices")
+        for item in items if isinstance(items, list) else []:
+            if not isinstance(item, dict):
+                continue
             key = _CODPRO_KEYS.get(str(item.get("CodPro")))
             price = parse_price(item.get("Precio"))
             if key is None or price is None:
                 continue
             prices[key] = price
-            if item.get("Fecha"):
-                dates.append(item["Fecha"])
+            if stamp := _chile_midnight(item.get("Fecha")):
+                dates.append(stamp)
         sid = str(row["CodEs"])
         stations[sid] = station_data(
             _CODPRO_KEYS,
@@ -178,21 +203,29 @@ def stations_near(
 
 async def _stations(session: ClientSession) -> dict[str, StationData]:
     """Return the parsed feed, downloading it at most once per _CACHE_TTL."""
-    global _cache
+    global _cache, _failed_at
     async with _lock:
-        if _cache is not None and time.monotonic() - _cache[0] < _CACHE_TTL:
+        now = time.monotonic()
+        if _cache is not None and now - _cache[0] < _CACHE_TTL:
             return _cache[1]
+        if _failed_at is not None and now - _failed_at < _FAIL_FAST_SECONDS:
+            raise ProviderError("Copec station feed unavailable (recent failure).")
         try:
             async with session.get(
                 _URL, params=_PARAMS, headers=_HEADERS, timeout=_TIMEOUT
             ) as resp:
                 resp.raise_for_status()
                 raw = await resp.read()
+            stations = await asyncio.to_thread(_parse, raw)
         except ClientResponseError as err:
+            _failed_at = time.monotonic()
             raise ProviderError(
                 f"Copec station feed returned HTTP {err.status}."
             ) from err
-        stations = await asyncio.to_thread(_parse, raw)
+        except (ClientError, TimeoutError, ProviderError):
+            _failed_at = time.monotonic()
+            raise
+        _failed_at = None
         _cache = (time.monotonic(), stations)
         return stations
 

@@ -130,13 +130,19 @@ def test_identity() -> None:
 # ── parse helpers ─────────────────────────────────────────────────────────────
 
 
-@pytest.mark.parametrize("raw", [None, "", "abc", "0", "-1"])
+@pytest.mark.parametrize(
+    "raw", [None, "", "abc", "0", "-1", "1", "1.0", "183", "10970", "100000"]
+)
 def test_parse_price_invalid(raw) -> None:
+    # Includes the live feed's placeholder prices (1, 183, 10970, 100000).
     assert parse_price(raw) is None
 
 
-def test_parse_price_valid() -> None:
-    assert parse_price("1556") == 1556.0
+@pytest.mark.parametrize(
+    ("raw", "value"), [("1556", 1556.0), ("300", 300.0), ("5000", 5000.0)]
+)
+def test_parse_price_valid(raw, value) -> None:
+    assert parse_price(raw) == value
 
 
 @pytest.mark.parametrize("raw", [None, "x"])
@@ -157,9 +163,47 @@ def test_parse_maps_fuels_and_metadata() -> None:
     assert st["address"] == "Av. Blanco Encalada 1899"
     assert st["county"] == "Santiago"
     assert st["latitude"] == pytest.approx(-33.45)
-    assert st["lastupdated"] == "2026-12-14"
+    # Date-only Fecha → midnight in Chile (UTC-3 in December), not UTC.
+    assert st["lastupdated"] == "2026-12-14T00:00:00-03:00"
     assert st["source_station_id"] == "60054"
     assert "cng" not in st and "lpg" not in st
+
+
+def test_lastupdated_chile_winter_offset_and_bad_dates() -> None:
+    feed = [
+        {
+            "CodEs": "1",
+            "Prices": [
+                {"CodPro": "1", "Precio": "1500", "Fecha": "2026-07-01"},
+                {"CodPro": "3", "Precio": "1400", "Fecha": "01-08-2026"},
+                {"CodPro": "2", "Precio": "1600", "Fecha": 20260901},
+            ],
+        }
+    ]
+    st = _parse(_body(feed))["1"]
+    assert st["lastupdated"] == "2026-07-01T00:00:00-04:00"
+    assert st["diesel"] == 1400.0
+
+
+def test_parse_skips_placeholder_prices() -> None:
+    feed = [
+        {
+            "CodEs": "71312",
+            "Prices": [
+                {"CodPro": "1", "Precio": "100000", "Fecha": "2026-12-14"},
+                {"CodPro": "3", "Precio": "1.0", "Fecha": "2026-12-14"},
+            ],
+        }
+    ]
+    st = _parse(_body(feed))["71312"]
+    assert st["unleaded"] is None and st["diesel"] is None
+    assert st["lastupdated"] is None
+
+
+@pytest.mark.parametrize("prices", [{"CodPro": "1"}, ["junk", None, 3]])
+def test_parse_ignores_malformed_prices(prices) -> None:
+    st = _parse(_body([{"CodEs": "1", "Prices": prices}]))["1"]
+    assert st["unleaded"] is None
 
 
 def test_parse_station_without_prices() -> None:
@@ -239,6 +283,34 @@ async def test_fetch_network_error_propagates() -> None:
     session = _session(_resp(exc=ClientConnectionError("down")))
     with pytest.raises(ClientConnectionError):
         await _provider().async_fetch(session, "60054")
+
+
+@pytest.mark.parametrize(
+    "first", [_resp(exc=ClientConnectionError("down")), _resp(b"<html>")]
+)
+async def test_recent_failure_fails_fast_then_retries(first) -> None:
+    session = _session(first, _resp(_body()))
+    with pytest.raises((ClientConnectionError, ProviderError)):
+        await _provider().async_fetch(session, "60054")
+    # Within the backoff window: no new request.
+    with pytest.raises(ProviderError, match="recent failure"):
+        await _provider().async_fetch(session, "60054")
+    assert session.get.call_count == 1
+    # After it: download again, and success clears the failure.
+    later = cl_copec.time.monotonic() + cl_copec._FAIL_FAST_SECONDS + 1
+    with patch.object(cl_copec.time, "monotonic", return_value=later):
+        assert (await _provider().async_fetch(session, "60054"))["diesel"] == 1489.0
+    assert cl_copec._failed_at is None
+    assert session.get.call_count == 2
+
+
+async def test_http_error_also_fails_fast() -> None:
+    session = _session(_resp(exc=_http_error(503)))
+    with pytest.raises(ProviderError, match="HTTP 503"):
+        await _provider().async_fetch(session, "60054")
+    with pytest.raises(ProviderError, match="recent failure"):
+        await _provider().async_fetch(session, "60054")
+    assert session.get.call_count == 1
 
 
 # ── station name ──────────────────────────────────────────────────────────────
