@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### ⚠️ Upgrade notes
+- **carbu.com Luxembourg: entries created before 0.7.0 must be added again.** Their station IDs no longer exist on carbu.com. Delete the old entry and its unavailable entities (including Brand and Last Updated), then run the location search.
 - **Saurida (Lithuania): the Premium Diesel sensor is removed.** It never had a value: the column it was meant for is marked farm diesel, not a premium grade. Delete the unavailable entity.
 
 ### What's new

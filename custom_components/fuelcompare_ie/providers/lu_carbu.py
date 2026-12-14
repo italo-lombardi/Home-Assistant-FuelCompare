@@ -170,6 +170,11 @@ class LuCarbuProvider(BaseProvider):
                 prices[fuel_key] = record["price"]
                 meta = meta or record
 
+        if not any(results):
+            raise ProviderError(
+                "carbu.com Luxembourg returned no stations for any fuel; the "
+                "site may be down."
+            )
         if meta is None:
             raise ProviderError(
                 f"Station ID '{station_id}' not found in carbu.com Luxembourg "

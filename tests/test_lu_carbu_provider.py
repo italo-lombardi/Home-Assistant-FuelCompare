@@ -172,9 +172,11 @@ async def test_async_fetch_station_not_found() -> None:
         await prov.async_fetch(_session(), "1")
 
 
-async def test_async_fetch_listing_errors_raise_not_found() -> None:
+async def test_async_fetch_listing_errors_raise_site_down() -> None:
+    """Every listing failing is reported as the site being down, not as a
+    wrong station ID."""
     prov = LuCarbuProvider("4373", latitude=_LAT, longitude=_LNG)
-    with pytest.raises(ProviderError, match="not found"):
+    with pytest.raises(ProviderError, match="site may be down"):
         await prov.async_fetch(_session(listing_error=ClientError()), "4373")
 
 
