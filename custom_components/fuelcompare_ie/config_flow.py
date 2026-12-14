@@ -86,6 +86,7 @@ _COUNTRY_NAMES: dict[str, str] = {
     # Americas
     "CA": "Canada",
     # Asia
+    "MY": "Malaysia",
     "KR": "South Korea",
     # Cross-country / aggregated
     "EU": "European Union (Oil Bulletin)",
@@ -354,6 +355,9 @@ _COUNTY_OPTIONS_BY_COUNTRY: dict[str, dict[str, str]] = {
     },
     "CA": {
         "quebec": "Québec",
+    },
+    "MY": {
+        "malaysia": "Malaysia (all)",
     },
     "EU": {
         "eu": "European Union (all member states)",

@@ -65,6 +65,7 @@ from custom_components.fuelcompare_ie.providers.md_fuel import MdFuelProvider
 from custom_components.fuelcompare_ie.providers.me_fuel import MeFuelProvider
 from custom_components.fuelcompare_ie.providers.mt_fuel import MtFuelProvider
 from custom_components.fuelcompare_ie.providers.mx_cre import MxCreProvider
+from custom_components.fuelcompare_ie.providers.my_datagovmy import MyDatagovmyProvider
 from custom_components.fuelcompare_ie.providers.nl_anwb import NlAnwbProvider
 from custom_components.fuelcompare_ie.providers.nl_pompwijzer import (
     NlPompwijzerProvider,
@@ -845,6 +846,19 @@ async def test_mt_fuel_national(session) -> None:
     assert row_threads and threading.get_ident() not in row_threads, (
         "MT fuel: XLSX row parse ran on the event loop thread"
     )
+
+
+# ── MY: data.gov.my MOF weekly level prices, Peninsular + East ──────────────
+@pytest.mark.parametrize("station_id", ["MY", "MY-EAST"])
+async def test_my_datagovmy_national(session, station_id) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    data = await MyDatagovmyProvider().async_fetch(session, station_id)
+    for key in ("unleaded", "premium_unleaded", "diesel"):
+        assert 1 < (data[key] or 0) < 10, f"MY {station_id}: bad {key} ({data})"
+    # Weekly Thursday publication: the newest level row is < 14 days old.
+    age = datetime.now(UTC) - datetime.fromisoformat(data["lastupdated"])
+    assert timedelta(0) <= age < timedelta(days=14), f"MY stale ({data})"
 
 
 # ── PL: benzyna.pl national average ─────────────────────────────────────────

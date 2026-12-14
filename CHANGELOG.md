@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Saurida (Lithuania): the Premium Diesel sensor is removed.** It never had a value: the column it was meant for is marked farm diesel, not a premium grade. Delete the unavailable entity.
 
 ### What's new
+- **New: Malaysia (data.gov.my, Ministry of Finance)** — official weekly RON95, RON97 and diesel prices, for Peninsular and East Malaysia.
 - **Back: Finland (Statistics Finland), Portugal (DGEG) and carbu.com Luxembourg**, disabled since 0.7.0. Their sources changed and the providers are updated to match. Finland now shows E10, diesel, renewable diesel (as Premium Diesel) and light fuel oil per litre, plus a real Last Updated.
 - **Italy (MIMIT): one sensor per extra product** a station sells (e.g. HiQ Perform+, HVO), named as MIMIT publishes it. New products appear on their own; products the station stops selling go unavailable.
 - **Italy: Premium Diesel** sensor (Blue Diesel, Hi-Q Diesel, Supreme Diesel, …).
