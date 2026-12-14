@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### What's new
+- **New: Chile (Copec station feed)** — per-station prices for ~1,900 stations of every brand (Copec, Shell, Aramco, unbranded, …): 93, 95, 97, diesel, kerosene and AdBlue, in pesos per litre. No API key. Find stations with the location search.
+- **New: Chile (CNE Bencina en Línea, official)** — the Comisión Nacional de Energía API. Needs a free api.cne.cl account; enter `email:password` (or a token) as the API key. Disabled until a tester confirms it — see [CNE Chile API key](https://github.com/italo-lombardi/Home-Assistant-FuelCompare#cne-chile-api-key).
+
 ## [0.8.2] - 2026-12-14
 
 ### ⚠️ Upgrade notes
