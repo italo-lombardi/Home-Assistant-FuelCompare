@@ -29,6 +29,7 @@ from custom_components.fuelcompare_ie.providers.au_fuelwatch import AuFuelwatchP
 from custom_components.fuelcompare_ie.providers.au_nsw import AuNswProvider
 from custom_components.fuelcompare_ie.providers.au_qld import AuQldProvider
 from custom_components.fuelcompare_ie.providers.au_sa import AuSaProvider
+from custom_components.fuelcompare_ie.providers.au_tas import AuTasProvider
 from custom_components.fuelcompare_ie.providers.au_vic import AuVicProvider
 from custom_components.fuelcompare_ie.providers.ba_fuel import BaFuelProvider
 from custom_components.fuelcompare_ie.providers.be_carbu import BeCarbuProvider
@@ -446,6 +447,27 @@ async def test_au_nsw_sydney(session) -> None:
         stations,
         "AU NSW FuelCheck: no priced station among first 5 Sydney results",
     )
+
+
+# ── AU TAS: FuelCheck TAS — Hobart ──────────────────────────────────────────
+async def test_au_tas_hobart(session) -> None:
+    prov = AuTasProvider("", latitude=-42.8821, longitude=147.3272, radius_km=5.0)
+    stations = await prov.async_list_stations(
+        session, lat=-42.8821, lng=147.3272, radius_km=5.0
+    )
+    assert stations, "AU TAS FuelCheck: no Hobart stations"
+    data = await _first_priced(
+        prov,
+        session,
+        stations,
+        "AU TAS FuelCheck: no priced station among first 5 Hobart results",
+    )
+    osm = data.get("opening_hours")
+    assert osm and any(today_hours(osm, d) is not None for d in range(7)), (
+        f"AU TAS FuelCheck: opening hours not parsed ({osm!r})"
+    )
+    # Second poll of the same station is served by a single-fuel request.
+    assert data["source_station_id"] in prov._probe_fuel
 
 
 # ── BE: carbu.com Belgium — Brussels (postal code 1000) ─────────────────────

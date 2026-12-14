@@ -1,8 +1,8 @@
 """SEBensinpriserProvider — Swedish fuel prices from Bensinpriser.nu.
 
 Bensinpriser.nu is a community-driven fuel price tracker for Sweden.
-Prices are crowd-sourced and shown for a maximum of 7 days per station;
-after 7 days with no new reports the price is removed.
+Prices are crowd-sourced and shown for a maximum of 3 days per station;
+after 3 days with no new reports the price is removed.
 
 Endpoint
 --------
@@ -67,6 +67,7 @@ price). The real prices are published on each station's detail page under a
     <section aria-labelledby="current-prices-h2">
       <ul>
         <li><span>95 (E10)</span><strong>18,09 kr/l</strong><small>7/12</small></li>
+        <li><span>98 (E5)</span> <strong>19,29 kr/l</strong><small>7/12</small></li>
         <li><span>Diesel</span>  <strong>22,54 kr/l</strong><small>7/12</small></li>
         <li><span>Etanol</span>  <strong>15,14 kr/l</strong><small>7/12</small></li>
       </ul>
@@ -83,7 +84,15 @@ Price normalisation
 Bensinpriser.nu prices are already in SEK/litre (e.g. 17.54).  No cents
 conversion is applied.  Swedish uses a comma decimal separator ("18,09"), so
 the detail-page parser converts "," → "." before float().  "95 (E10)" maps to
-'unleaded', "Diesel" to 'diesel', "Etanol" to 'e85'.
+'unleaded', "98 (E5)" to 'premium_unleaded', "Diesel" to 'diesel', "Etanol"
+to 'e85'.
+
+Report date
+-----------
+Each price carries a ``<small>DD/MM</small>`` report date (no year, no time).
+The most recent one becomes ``lastupdated`` as local midnight
+(Europe/Stockholm). The year is the current one unless that would put the
+date in the future (a December date read in January is last year's).
 
 POLL_INTERVAL_SECONDS = 3600
     STATION_PAGE_URL: ClassVar[str] = "https://bensinpriser.nu"
@@ -93,8 +102,10 @@ from __future__ import annotations
 
 import logging
 import re
+from datetime import date, datetime
 from typing import Any, ClassVar
 from urllib.parse import urlparse
+from zoneinfo import ZoneInfo
 
 from aiohttp import ClientSession, ClientTimeout
 
@@ -130,6 +141,7 @@ _TIMEOUT = ClientTimeout(total=API_TIMEOUT)
 # lowercased substring so "95 (E10)" → unleaded, "Diesel" → diesel, etc.
 _FUEL_LABEL_KEYS: tuple[tuple[str, str], ...] = (
     ("95", "unleaded"),
+    ("98", "premium_unleaded"),
     ("diesel", "diesel"),
     ("etanol", "e85"),
     ("e85", "e85"),
@@ -140,6 +152,42 @@ _PRICE_LI_RE = re.compile(
     r"<span>(?P<label>[^<]+)</span>\s*<strong>\s*(?P<price>[\d]+[.,]\d+)\s*kr",
     re.IGNORECASE,
 )
+
+
+_STOCKHOLM_TZ = ZoneInfo("Europe/Stockholm")
+
+# Per-price report date "<small ...>DD/MM</small>" inside the price section.
+_REPORT_DATE_RE = re.compile(r"<small[^>]*>\s*(\d{1,2})/(\d{1,2})\s*</small>")
+
+
+def _parse_report_date(html: str, today: date | None = None) -> str | None:
+    """Return the newest price report date in the price section as ISO 8601.
+
+    The page gives DD/MM only; the year is ``today``'s unless that lands in
+    the future, then the previous year. Returns None when no date is found.
+    """
+    start = html.find("current-prices-h2")
+    if start < 0:
+        return None
+    end = html.find("</section>", start)
+    section = html[start : end if end >= 0 else None]
+    today = today or datetime.now(_STOCKHOLM_TZ).date()
+    newest: date | None = None
+    for m in _REPORT_DATE_RE.finditer(section):
+        day, month = int(m.group(1)), int(m.group(2))
+        for year in (today.year, today.year - 1):
+            try:
+                found = date(year, month, day)
+            except ValueError:
+                continue
+            if found <= today:
+                newest = max(newest or found, found)
+                break
+    if newest is None:
+        return None
+    return datetime(
+        newest.year, newest.month, newest.day, tzinfo=_STOCKHOLM_TZ
+    ).isoformat()
 
 
 def _price_key_for_label(label: str) -> str | None:
@@ -246,6 +294,7 @@ def _parse_station(station: dict[str, Any]) -> StationData:
         # Prices are no longer in /karta/data (always null there now); they are
         # filled in from the station detail page by async_fetch. Start as None.
         "unleaded": None,
+        "premium_unleaded": None,
         "diesel": None,
         "e85": None,
         "name": station.get("company") or None,
@@ -290,8 +339,10 @@ class SEBensinpriserProvider(BaseProvider):
         {
             # Fuel prices
             "unleaded",
+            "premium_unleaded",
             "diesel",
             "e85",
+            "lastupdated",
             # Station identity
             "name",
             "brand",
@@ -374,9 +425,10 @@ class SEBensinpriserProvider(BaseProvider):
         # priceless page leaves prices None, a failed request raises.
         link = station.get("link")
         if link:
-            prices = await self._fetch_detail_prices(session, str(link))
-            for key, value in prices.items():
+            html = await self._fetch_detail_html(session, str(link))
+            for key, value in _parse_detail_prices(html).items():
                 data[key] = value  # type: ignore[literal-required]
+            data["lastupdated"] = _parse_report_date(html)
 
         _LOGGER.debug(
             "Bensinpriser.nu parsed data for station %s: unleaded=%s diesel=%s e85=%s",
@@ -388,10 +440,8 @@ class SEBensinpriserProvider(BaseProvider):
 
         return data
 
-    async def _fetch_detail_prices(
-        self, session: ClientSession, link: str
-    ) -> dict[str, float]:
-        """Fetch one station detail page and return its parsed prices.
+    async def _fetch_detail_html(self, session: ClientSession, link: str) -> str:
+        """Fetch one station detail page and return its HTML.
 
         A reachable page with no fresh crowd-sourced price parses to {} (prices
         stay None, which is the truth). A failed request (network error, HTTP
@@ -411,7 +461,7 @@ class SEBensinpriserProvider(BaseProvider):
                 "(SSRF guard); station loads without prices",
                 parsed.netloc,
             )
-            return {}
+            return ""
         try:
             async with session.get(
                 url, headers=_HTML_HEADERS, timeout=_TIMEOUT
@@ -422,7 +472,7 @@ class SEBensinpriserProvider(BaseProvider):
             raise ProviderError(
                 f"Bensinpriser.nu detail page fetch failed for {url}: {err}"
             ) from err
-        return _parse_detail_prices(html)
+        return html
 
     async def async_fetch_station_name(
         self,

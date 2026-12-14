@@ -9,6 +9,7 @@ from .au_fuelwatch import AuFuelwatchProvider
 from .au_nsw import AuNswProvider
 from .au_qld import AuQldProvider
 from .au_sa import AuSaProvider
+from .au_tas import AuTasProvider
 from .au_vic import AuVicProvider
 from .ba_fuel import BaFuelProvider
 from .base import ALL_SENSOR_KEYS, BaseProvider, ProviderError, StationData
@@ -95,6 +96,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     AuNswProvider.PROVIDER_KEY: AuNswProvider,
     AuQldProvider.PROVIDER_KEY: AuQldProvider,
     AuSaProvider.PROVIDER_KEY: AuSaProvider,
+    AuTasProvider.PROVIDER_KEY: AuTasProvider,
     AuVicProvider.PROVIDER_KEY: AuVicProvider,
     # ── Americas ──────────────────────────────────────────────────────────────
     CaQcProvider.PROVIDER_KEY: CaQcProvider,
@@ -152,6 +154,7 @@ _all_provider_keys = [
     AuNswProvider.PROVIDER_KEY,
     AuQldProvider.PROVIDER_KEY,
     AuSaProvider.PROVIDER_KEY,
+    AuTasProvider.PROVIDER_KEY,
     AuVicProvider.PROVIDER_KEY,
     CaQcProvider.PROVIDER_KEY,
     ClCneProvider.PROVIDER_KEY,

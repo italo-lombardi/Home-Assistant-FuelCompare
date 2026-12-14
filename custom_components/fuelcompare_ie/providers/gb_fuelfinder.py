@@ -42,6 +42,10 @@ Fuel mapping
   B7S  → diesel            (standard diesel B7)
   B7P  → premium_diesel    (premium diesel, e.g. Shell V-Power Diesel)
 
+Station details
+---------------
+  public_phone_number             → phone
+
 Price units
 -----------
 Raw CSV values are pence per litre (e.g. "169.9000").  This provider
@@ -177,6 +181,7 @@ class GbFuelfinderProvider(BaseProvider):
             "longitude",
             "is_open",
             "opening_hours",
+            "phone",
         }
     )
 
@@ -549,5 +554,6 @@ def _parse_row(row: dict[str, str]) -> StationData:
         # None lets the opening hours decide; async_fetch sets False on closure.
         "is_open": None,
         "opening_hours": _parse_opening_hours(row),
+        "phone": (row.get("forecourts.public_phone_number") or "").strip() or None,
         "source_station_id": node_id,
     }

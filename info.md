@@ -1,6 +1,6 @@
 # Fuel Compare for Home Assistant
 
-Live fuel prices from 47 providers across 36 countries (plus EU) — Ireland, UK, Germany, France, Italy, Australia, Mexico, and more — straight into your Home Assistant dashboard. Covers unleaded, diesel, E10, LPG, and premium grades where available. No YAML required.
+Live fuel prices from 48 providers across 36 countries (plus EU) — Ireland, UK, Germany, France, Italy, Australia, Mexico, and more — straight into your Home Assistant dashboard. Covers unleaded, diesel, E10, LPG, and premium grades where available. No YAML required.
 
 ![Sensors](assets/sensors.png)
 

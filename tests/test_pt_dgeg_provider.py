@@ -13,6 +13,7 @@ from custom_components.fuelcompare_ie.providers._geo import (
 from custom_components.fuelcompare_ie.providers.base import ProviderError
 from custom_components.fuelcompare_ie.providers.pt_dgeg import (
     _FUEL_NAME_MAP,
+    _FUEL_TYPE_IDS,
     _GET_POSTO_URL,
     _SEARCH_URL,
     PtDgegProvider,
@@ -332,9 +333,11 @@ def test_fuel_name_map_lpg() -> None:
     assert _FUEL_NAME_MAP["GPL Auto"] == "lpg"
 
 
-def test_fuel_name_map_ignores_gasóleo_especial() -> None:
-    """'Gasóleo especial' (premium diesel) is NOT in the map."""
-    assert "Gasóleo especial" not in _FUEL_NAME_MAP
+def test_fuel_name_map_premium_diesel() -> None:
+    """'Gasóleo especial' maps to 'premium_diesel'."""
+    assert _FUEL_NAME_MAP["Gasóleo especial"] == "premium_diesel"
+    assert "premium_diesel" in PtDgegProvider.CAPABILITIES
+    assert "2105" in _FUEL_TYPE_IDS.split(",")
 
 
 def test_fuel_name_map_ignores_gasolina_especial_95() -> None:
@@ -493,7 +496,7 @@ def test_parse_station_ignores_unknown_fuel_types() -> None:
     """_parse_station silently ignores fuel types not in _FUEL_NAME_MAP."""
     combustiveis = [
         {
-            "TipoCombustivel": "Gasóleo especial",
+            "TipoCombustivel": "Gasolina especial 95",
             "Preco": "2,099 €/litro",
             "DataAtualizacao": None,
         },
@@ -506,8 +509,21 @@ def test_parse_station_ignores_unknown_fuel_types() -> None:
     resultado = {**_RESULTADO, "Combustiveis": combustiveis}
     result = _parse_station(_STATION_ID, resultado)
     assert result["diesel"] == pytest.approx(1.953)
-    # premium_diesel is not in CAPABILITIES — should not appear
-    assert "premium_diesel" not in result or result.get("premium_diesel") is None
+    assert result["premium_diesel"] is None  # Gasolina especial 95 is unmapped
+
+
+def test_parse_station_maps_gasoleo_especial() -> None:
+    """'Gasóleo especial' fills premium_diesel."""
+    combustiveis = [
+        {
+            "TipoCombustivel": "Gasóleo especial",
+            "Preco": "1,799 €/litro",
+            "DataAtualizacao": "2026-12-14 15:40",
+        },
+    ]
+    resultado = {**_RESULTADO, "Combustiveis": combustiveis}
+    result = _parse_station(_STATION_ID, resultado)
+    assert result["premium_diesel"] == pytest.approx(1.799)
 
 
 def test_parse_station_none_price_skipped() -> None:
@@ -731,7 +747,7 @@ async def test_async_fetch_raises_when_no_price_parsed() -> None:
     resultado = {
         **_RESULTADO,
         "Combustiveis": [
-            {"TipoCombustivel": "Gasóleo especial", "Preco": "1,999 €/litro"},
+            {"TipoCombustivel": "Gasolina especial 95", "Preco": "1,999 €/litro"},
             {"TipoCombustivel": "Gasóleo simples", "Preco": None},
         ],
     }
@@ -978,7 +994,7 @@ async def test_async_list_stations_sends_fuel_filter_and_page_size() -> None:
     await provider.async_list_stations(session)
 
     params = session.get.call_args[1]["params"]
-    assert params["idsTiposComb"] == "2101,3201,3400,1120"
+    assert params["idsTiposComb"] == "2101,2105,3201,3400,1120"
     assert params["qtdPorPagina"] == 20000
     assert params["pagina"] == 1
     assert "qtd" not in params
@@ -1172,6 +1188,19 @@ async def test_async_list_stations_price_labels_all_four_fuels() -> None:
 # ---------------------------------------------------------------------------
 # async_list_stations — error paths
 # ---------------------------------------------------------------------------
+
+
+async def test_async_list_stations_timeout_logs_warning(caplog) -> None:
+    """A discovery timeout is logged at warning with the error type."""
+    session = MagicMock()
+    session.get = MagicMock(side_effect=TimeoutError())
+
+    provider = PtDgegProvider(_STATION_ID)
+    with caplog.at_level("WARNING"):
+        result = await provider.async_list_stations(session)
+
+    assert result == []
+    assert "station search failed (TimeoutError)" in caplog.text
 
 
 async def test_async_list_stations_returns_empty_on_client_error() -> None:
@@ -1385,7 +1414,7 @@ async def test_async_list_stations_skips_row_with_unmapped_fuel() -> None:
     """
     row_unmapped = {
         **_SEARCH_ROW_DIESEL,
-        "Combustivel": "Gasóleo especial",  # deliberately unmapped
+        "Combustivel": "Gasolina especial 95",  # deliberately unmapped
         "Preco": "1,999 €",
     }
     search_data = {"resultado": [row_unmapped]}
