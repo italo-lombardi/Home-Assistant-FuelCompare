@@ -235,9 +235,7 @@ class IEFuelFinderProvider(BaseProvider):
         self._cached_county: str | None = county.lower() if county else None
         # Slug cache populated by async_list_stations; maps station UUID → slug.
         self._slug_cache: dict[str, str] = {}
-        # Last good per-fuel station record, and the fuels whose latest request
-        # failed (for one WARNING per failure streak).
-        self._last_records: dict[str, dict] = {}
+        # Fuels whose latest request failed (one WARNING per failure streak).
         self._failing_fuels: set[str] = set()
 
     # ── Public interface ──────────────────────────────────────────────────────
@@ -281,31 +279,18 @@ class IEFuelFinderProvider(BaseProvider):
             )
             found_in, failed = await self._scan(session, _NATIONAL_CITY, station_id)
 
-        # A fuel whose request failed keeps its last good record (price and
-        # fields) until a successful response says otherwise; a fuel the
-        # station is genuinely absent from in a successful list is cleared.
+        # A failed fuel is returned as None (the coordinator holds its last
+        # value); warn once per failure streak per fuel.
         for fuel in _FUEL_TYPES:
-            if fuel in failed:
-                last = self._last_records.get(fuel)
-                if last is not None:
-                    found_in[fuel] = last
-                if fuel not in self._failing_fuels:
-                    self._failing_fuels.add(fuel)
-                    _LOGGER.warning(
-                        "FuelFinder.ie request for %s failed; keeping the last "
-                        "known price until it succeeds again",
-                        fuel,
-                    )
-                continue
-            self._failing_fuels.discard(fuel)
-            if fuel in found_in:
-                self._last_records[fuel] = found_in[fuel]
-            else:
-                self._last_records.pop(fuel, None)
+            if fuel not in failed:
+                self._failing_fuels.discard(fuel)
+            elif fuel not in self._failing_fuels:
+                self._failing_fuels.add(fuel)
+                _LOGGER.warning("FuelFinder.ie request for %s failed", fuel)
 
         if len(failed) == len(_FUEL_TYPES):
             # Every request failed: surface it (stale nudge) rather than
-            # presenting retained records as a fresh successful poll.
+            # presenting an all-None result as a successful poll.
             raise ProviderError("FuelFinder.ie request failed for every fuel type")
 
         station_meta = next(
