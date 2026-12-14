@@ -12,7 +12,7 @@
 [![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=italo-lombardi&repository=Home-Assistant-FuelCompare&category=integration)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuelcompare_ie)
 
-> ⚠️ **Early multi-country release — testers welcome.** 27 providers are verified in Home Assistant against live upstream data (✅ Tested), 9 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 11 are currently disabled because their upstream is broken (4) or requires an API key or account the project lacks (7: Fuel Prices QLD, Tankerkoenig, Drivstoffpriser, **SAFPIS SA**, **Opinet (South Korea)**, **mBenzin.cz**, **CNE (Chile)**) (⚠️ Disabled). The former fuelcompare.ie provider was removed after its site shut down on 30 June 2026 — switch affected entries to FuelFinder.ie. **If you hold a subscriber token / API key (or, for CNE, a free api.cne.cl account) for any key-gated provider and can test it, please [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) or discussion — disabled providers are hidden in setup, so I'll enable it in a beta release for you to try.** See the [status legend](#supported-data-sources) below. Please install, try it out, and open an issue for any bug, missing data point, or improvement idea.
+> ⚠️ **Early multi-country release — testers welcome.** 29 providers are verified in Home Assistant against live upstream data (✅ Tested), 8 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 10 are currently disabled because their upstream is broken (4) or requires an API key the project lacks (6: Fuel Prices QLD, Tankerkoenig, Drivstoffpriser, **SAFPIS SA**, **Opinet (South Korea)**, **mBenzin.cz**) (⚠️ Disabled). The former fuelcompare.ie provider was removed after its site shut down on 30 June 2026 — switch affected entries to FuelFinder.ie. **If you hold a subscriber token / API key for any key-gated provider and can test it, please [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) or discussion — disabled providers are hidden in setup, so I'll enable it in a beta release for you to try.** See the [status legend](#supported-data-sources) below. Please install, try it out, and open an issue for any bug, missing data point, or improvement idea.
 
 > **Disclaimer:** This is an independent, unofficial custom integration. It is not affiliated with, endorsed by, or connected to any of the data providers it accesses. All provider names, websites, and trademarks are the property of their respective owners. This project reads publicly available data for personal, non-commercial use only.
 
@@ -46,8 +46,8 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 | Heating oil max price (Belgium) | 🇧🇪 Belgium | Kerosene (heating oil) | National | — | ✅ Tested |
 | cijenegoriva.ba (Bosnia and Herzegovina) | 🇧🇦 Bosnia & Herzegovina | Diesel, LPG | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
 | Régie de l'énergie (Canada — QC) | 🇨🇦 Canada | Unleaded, Diesel, Premium | Location + picker | — | ✅ Tested |
-| CNE Bencina en Línea (Chile) | 🇨🇱 Chile | Unleaded (93), Gasolina 95, Premium (97), Diesel | Location + picker | 🔑 Account ([how to get it](#cne-chile-account)) | ⚠️ Disabled (account required — testers welcome) |
-| Copec station feed (Chile) | 🇨🇱 Chile | Unleaded (93), Gasolina 95, Premium (97), Diesel, Kerosene, AdBlue | Location + picker | — | 🤖 Smoke-tested |
+| CNE Bencina en Línea (Chile) | 🇨🇱 Chile | Unleaded (93), Gasolina 95, Premium (97), Diesel | Location + picker | 🔑 Account ([how to get it](#cne-chile-account)) | ✅ Tested |
+| Copec station feed (Chile) | 🇨🇱 Chile | Unleaded (93), Gasolina 95, Premium (97), Diesel, Kerosene, AdBlue | Location + picker | — | ✅ Tested |
 | MINGOR (Croatia) | 🇭🇷 Croatia | Unleaded, Diesel, LPG | County picker → station | — | ✅ Tested |
 | MF ČR Price Caps (Czech Republic) | 🇨🇿 Czech Republic | Unleaded, Diesel | Country picker | — | 🤖 Smoke-tested |
 | mBenzin.cz (Czech Republic) | 🇨🇿 Czech Republic | Unleaded, Premium, Diesel, Diesel Plus, LPG, CNG, AdBlue | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
@@ -144,7 +144,7 @@ Good to know:
 
 ### CNE Chile account
 
-The CNE provider (Chile, official Comisión Nacional de Energía data) needs a free account. It is disabled until a tester confirms it works — see the call-out above.
+The CNE provider (Chile, official Comisión Nacional de Energía data) needs a free account.
 
 1. Register at [api.cne.cl/register](https://api.cne.cl/register).
 2. In Fuel Compare, pick **Chile → CNE Bencina en Línea**. The **CNE account** step asks for the email and password of that account and checks them by logging in. The integration then renews its login token by itself.

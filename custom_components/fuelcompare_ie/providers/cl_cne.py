@@ -17,8 +17,7 @@ answers a missing/invalid token with HTTP 200 and ``{"status": "Token is
 Invalid"}`` (or "Authorization Token not found"), not a 401, so a bare
 ``status`` object is treated as an auth failure.
 
-DISABLED until someone with an account confirms it (built from the documented
-shape, untested live).
+Verified live in Home Assistant with a real account (2026-12-14).
 
 Endpoint
 --------
@@ -158,10 +157,10 @@ class ClCneProvider(BaseProvider):
     PROVIDER_KEY = "cl_cne"
     LABEL = "CNE Bencina en Línea (Chile)"
     # Keyed, no account yet to verify it — built but hidden until tested.
-    DISABLED: ClassVar[bool] = True
+    DISABLED: ClassVar[bool] = False
     CONFIG_MODE = "station_id"
     STATION_LOOKUP_MODE = "location_search"
-    STATION_PAGE_URL: ClassVar[str] = "https://www.bencinaenlinea.cl"
+    STATION_PAGE_URL: ClassVar[str] = "https://bencinaenlinea.cl"
     POLL_INTERVAL_SECONDS = _CACHE_TTL
     CURRENCY: ClassVar[str] = "$"
     REQUIRES_LOGIN: ClassVar[bool] = True

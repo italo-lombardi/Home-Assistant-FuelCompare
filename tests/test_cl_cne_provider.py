@@ -109,7 +109,7 @@ _INVALID = {"status": "Token is Invalid"}
 def test_identity() -> None:
     assert ClCneProvider.COUNTRY == "CL"
     assert ClCneProvider.PROVIDER_KEY == "cl_cne"
-    assert ClCneProvider.DISABLED is True
+    assert ClCneProvider.DISABLED is False
     assert ClCneProvider.REQUIRES_LOGIN is True
     assert ClCneProvider.REQUIRES_API_KEY is False
     assert ClCneProvider.API_KEY_REGISTRATION_URL == "https://api.cne.cl/register"
