@@ -59,7 +59,7 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 | FuelFinder.ie | 🇮🇪 Ireland | Diesel, Petrol, Kerosene, CNG | County picker → station | — | ✅ Tested |
 | fuelcompare.ie | 🇮🇪 Ireland | Unleaded, Diesel | Numeric station ID | — | ⚠️ Disabled (site shut down on 30 June 2026 — use FuelFinder.ie) |
 | pumps.ie | 🇮🇪 Ireland | Unleaded, Diesel, Petrol | Location + picker | — | ⚠️ Disabled (domain stopped resolving, December 2026) |
-| MIMIT/MASE (Italy) | 🇮🇹 Italy | Unleaded, Diesel, LPG, CNG | Location + picker | — | ✅ Tested |
+| MIMIT/MASE (Italy) | 🇮🇹 Italy | Unleaded, Diesel, LPG, CNG, Premium, Premium Diesel, Servito, every other product by name | Location + picker | — | ✅ Tested |
 | Saurida (Lithuania) | 🇱🇹 Lithuania | Unleaded, Diesel, Premium, LPG | Location + picker | — | ✅ Tested |
 | carbu.com Luxembourg | 🇱🇺 Luxembourg | Unleaded, Diesel, LPG, CNG | Location + picker | — | ⚠️ Disabled (upstream unavailable — use petrol.lu) |
 | petrol.lu official max prices | 🇱🇺 Luxembourg | Unleaded, Premium, Diesel, Kerosene | Country picker | — | 🤖 Smoke-tested |

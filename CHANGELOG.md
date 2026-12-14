@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### What's new
+- **Italy (MIMIT): one sensor per extra product** a station sells (e.g. HiQ Perform+, HVO), named as MIMIT publishes it. New products appear on their own; products the station stops selling go unavailable.
+- **Italy: Premium Diesel** sensor (Blue Diesel, Hi-Q Diesel, Supreme Diesel, …).
+
+### Fixed
+- **Italy: prices are live.** They now come from MIMIT's per-station data instead of the daily file, which lagged up to ~32 hours.
+- **Italy: Premium Unleaded** now fills (Blue Super, HiQ Perform+, Shell V-Power, …); it was always unavailable.
+- **Italy: Amenities** now shows the station's services; it was always unavailable.
+- **Italy: Price Last Updated** was 1 hour late in winter and 2 hours in summer.
+- **Italy: Phone, Website and Amenities** no longer flicker to unavailable when MIMIT's station lookup briefly fails.
+- **Price Change** now keeps the last real move until the price moves again; it used to reset to "unchanged" on the next poll.
+- **EC Weekly Oil Bulletin** checks for a new bulletin every 6 hours; it could be up to 7 days late.
+- **FuelFinder.ie** keeps a fuel's last price when one request fails, instead of briefly showing it as unavailable.
+
 ## [0.8.1] - 2026-12-11
 
 > 🙏 **Thank you, @BassTeQ and @maklyster!** Servo Saver VIC (Victoria) exists because of you: you volunteered to test without the project having its own API key, sent logs and screenshots for every beta, and caught the issues fixed in this release. Huge thanks!
