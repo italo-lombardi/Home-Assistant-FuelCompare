@@ -45,6 +45,10 @@ class ProviderError(Exception):
     """
 
 
+class ProviderAuthError(ProviderError):
+    """Raised when the upstream rejects the account credentials (bad login)."""
+
+
 class StationData(TypedDict, total=False):
     """Normalised station data dict returned by every provider.
 
@@ -335,6 +339,15 @@ class BaseProvider(ABC):
     The config flow uses this flag to conditionally show the API key input step.
     """
 
+    REQUIRES_LOGIN: ClassVar[bool] = False
+    """Whether this provider needs an account email + password.
+
+    The config flow then shows an Account step (email + password) instead of
+    the API key step and checks the login via ``async_validate_login``. The
+    provider receives the credentials as ``api_key="<email>:<password>"``
+    (split on the first ``:``); users never see or type that form.
+    """
+
     NEEDS_POSTAL_CODE: ClassVar[bool] = False
     """Whether this provider requires a postal code for location-based lookups.
 
@@ -357,10 +370,10 @@ class BaseProvider(ABC):
     """
 
     API_KEY_REGISTRATION_URL: ClassVar[str] = ""
-    """URL where the user can register for an API key.
+    """URL where the user can register for an API key or account.
 
-    Only meaningful when REQUIRES_API_KEY is True. Shown in the config flow
-    to guide the user to the correct registration page.
+    Only meaningful when REQUIRES_API_KEY or REQUIRES_LOGIN is True. Shown in
+    the config flow to guide the user to the correct registration page.
     """
 
     STATION_PAGE_URL: ClassVar[str] = ""

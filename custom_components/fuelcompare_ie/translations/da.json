@@ -41,6 +41,14 @@
           "api_key": "API-nøgle"
         }
       },
+      "account": {
+        "title": "CNE-konto",
+        "description": "Log ind med din gratis api.cne.cl-konto. [Opret en her]({registration_url}), hvis du ikke har en.",
+        "data": {
+          "email": "E-mail",
+          "password": "Adgangskode"
+        }
+      },
       "station_picker": {
         "title": "Vælg station",
         "description": "Vælg en station, region eller et land fra listen nedenfor.",
@@ -66,7 +74,10 @@
       "invalid_location": "Ugyldige koordinater. Indtast gyldige værdier for bredde- og længdegrad.",
       "no_stations_found": "Ingen stationer fundet i dette amt. Prøv et andet amt.",
       "no_stations_found_location": "Ingen stationer fundet i nærheden af disse koordinater. Prøv at justere placeringen eller øge søgeradius.",
-      "no_stations_found_global": "Kunne ikke indlæse udbyderens liste. Kilden kan være nede, eller en påkrævet afhængighed mangler. Se Home Assistant-loggen for detaljer."
+      "no_stations_found_global": "Kunne ikke indlæse udbyderens liste. Kilden kan være nede, eller en påkrævet afhængighed mangler. Se Home Assistant-loggen for detaljer.",
+      "missing_login": "Indtast både e-mail og adgangskode.",
+      "invalid_auth": "Login mislykkedes. Kontrollér e-mail og adgangskode.",
+      "cannot_connect": "Kunne ikke oprette forbindelse til tjenesten. Prøv igen senere."
     },
     "abort": {
       "already_configured": "Denne station er allerede konfigureret.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API-nøgle",
           "radius_km": "Søgeradius (km)",
-          "show_on_map": "Vis station på kortet"
+          "show_on_map": "Vis station på kortet",
+          "email": "E-mail",
+          "password": "Adgangskode"
         }
       }
+    },
+    "error": {
+      "missing_login": "Indtast både e-mail og adgangskode.",
+      "invalid_auth": "Login mislykkedes. Kontrollér e-mail og adgangskode.",
+      "cannot_connect": "Kunne ikke oprette forbindelse til tjenesten. Prøv igen senere."
     }
   },
   "triggers": {

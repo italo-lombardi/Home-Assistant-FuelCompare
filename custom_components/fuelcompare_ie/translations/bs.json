@@ -27,6 +27,14 @@
           "api_key": "API Ključ"
         }
       },
+      "account": {
+        "title": "CNE račun",
+        "description": "Prijavite se svojim besplatnim api.cne.cl računom. [Registrujte se ovdje]({registration_url}) ako ga nemate.",
+        "data": {
+          "email": "E-mail",
+          "password": "Lozinka"
+        }
+      },
       "station": {
         "title": "Dodajte Stanicu",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Nisu pronađene stanice za ovu županiju. Pokušajte s drugom županijom.",
       "no_stations_found_location": "Nisu pronađene stanice u blizini ovih koordinata. Pokušajte prilagoditi lokaciju ili povećati polumjer pretrage.",
       "invalid_api_key": "API ključ ne može biti prazan.",
-      "no_stations_found_global": "Nije moguće učitati listu pružatelja. Izvor možda ne radi ili nedostaje potrebna zavisnost. Provjerite Home Assistant zapisnike za detalje."
+      "no_stations_found_global": "Nije moguće učitati listu pružatelja. Izvor možda ne radi ili nedostaje potrebna zavisnost. Provjerite Home Assistant zapisnike za detalje.",
+      "missing_login": "Unesite i e-mail i lozinku.",
+      "invalid_auth": "Prijava nije uspjela. Provjerite e-mail i lozinku.",
+      "cannot_connect": "Povezivanje s uslugom nije uspjelo. Pokušajte ponovo kasnije."
     },
     "abort": {
       "already_configured": "Ova stanica je već konfigurirana.",
@@ -269,9 +280,16 @@
         "data": {
           "api_key": "API ključ",
           "radius_km": "Polumjer pretraživanja (km)",
-          "show_on_map": "Prikaži stanicu na karti"
+          "show_on_map": "Prikaži stanicu na karti",
+          "email": "E-mail",
+          "password": "Lozinka"
         }
       }
+    },
+    "error": {
+      "missing_login": "Unesite i e-mail i lozinku.",
+      "invalid_auth": "Prijava nije uspjela. Provjerite e-mail i lozinku.",
+      "cannot_connect": "Povezivanje s uslugom nije uspjelo. Pokušajte ponovo kasnije."
     }
   }
 }

@@ -36,6 +36,8 @@ from custom_components.fuelcompare_ie.providers.be_carbu import BeCarbuProvider
 from custom_components.fuelcompare_ie.providers.be_mazout import BeMazoutProvider
 from custom_components.fuelcompare_ie.providers.ca_qc import CaQcProvider
 from custom_components.fuelcompare_ie.providers.ch_tcs import ChTcsProvider
+from custom_components.fuelcompare_ie.providers.cl_cne import ClCneProvider
+from custom_components.fuelcompare_ie.providers.cl_copec import ClCopecProvider
 from custom_components.fuelcompare_ie.providers.cz_ccs import CzCcsProvider
 from custom_components.fuelcompare_ie.providers.cz_mbenzin import CzMbenzinProvider
 from custom_components.fuelcompare_ie.providers.de_tankerkoenig import (
@@ -319,6 +321,24 @@ async def test_cz_mbenzin_prague(session) -> None:
         session, lat=50.0875, lng=14.4213, radius_km=10.0
     )
     assert stations, "CZ mBenzin: no Prague stations"
+
+
+# ── CL: CNE — Santiago (requires a free api.cne.cl account) ─────────────────
+async def test_cl_cne_santiago(session) -> None:
+    email = os.environ.get("CL_CNE_EMAIL")
+    password = os.environ.get("CL_CNE_PASSWORD")
+    if not email or not password:
+        pytest.skip("Set CL_CNE_EMAIL and CL_CNE_PASSWORD to smoke-test this provider.")
+    prov = ClCneProvider("", api_key=f"{email}:{password}")
+    await prov.async_validate_login(session)
+    stations = await prov.async_list_stations(
+        session, lat=-33.4489, lng=-70.6693, radius_km=5.0
+    )
+    assert stations, "CL CNE: no Santiago stations"
+    data = await prov.async_fetch(session, stations[0][0])
+    assert any(data.get(k) for k in ("unleaded", "premium_unleaded", "diesel")), (
+        "CL CNE: station has no prices"
+    )
 
 
 # ── location_search multi-station providers (affected by #44 unique_id fix) ─
@@ -729,6 +749,22 @@ async def test_mx_cre_mexico_city(session) -> None:
     assert any(
         data.get(k) is not None for k in ("unleaded", "premium_unleaded", "diesel")
     ), "MX CRE: station has no prices"
+
+
+# ── CL: Copec station feed — Santiago ────────────────────────────────────────
+async def test_cl_copec_santiago(session) -> None:
+    prov = ClCopecProvider("")
+    stations = await prov.async_list_stations(
+        session, lat=-33.4489, lng=-70.6693, radius_km=5.0
+    )
+    assert stations, "CL Copec: no Santiago stations"
+    for sid, _ in stations[:10]:
+        data = await prov.async_fetch(session, sid)
+        if data.get("unleaded") or data.get("diesel"):
+            # Whole pesos per litre; reject a cents/thousands mix-up.
+            assert 500 < (data.get("unleaded") or data["diesel"]) < 5000
+            return
+    pytest.fail("CL Copec: no priced station among nearest 10 in Santiago")
 
 
 # ── AD: Govern d'Andorra — national list ─────────────────────────────────────

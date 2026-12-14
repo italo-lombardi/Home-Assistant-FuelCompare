@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### What's new
+- **New: Chile (Copec station feed)** — per-station prices for ~1,900 stations of every brand (Copec, Shell, Aramco, unbranded, …): 93, 95, 97, diesel, kerosene and AdBlue, in pesos per litre. No API key. Find stations with the location search.
+- **New: Chile (CNE Bencina en Línea, official)** — the Comisión Nacional de Energía API. Needs a free api.cne.cl account: setup asks for its email and password and checks the login. See [CNE Chile account](https://github.com/italo-lombardi/Home-Assistant-FuelCompare#cne-chile-account).
 - **New: Tasmania (FuelCheck TAS)** — official per-station prices for about 290 Tasmanian stations: unleaded, E10, premium 95 and 98, diesel, premium diesel, E85 and LPG, plus opening hours. No API key. A regular poll is one request.
 - **UK (Fuel Finder): Phone** sensor with the station's public phone number.
 - **Sweden (Bensinpriser.nu): Premium Unleaded (98 E5)** price and **Price Last Updated**, from the report date shown next to each price.

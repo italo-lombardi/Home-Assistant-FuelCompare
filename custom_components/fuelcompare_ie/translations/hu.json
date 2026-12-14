@@ -41,6 +41,14 @@
           "api_key": "API kulcs"
         }
       },
+      "account": {
+        "title": "CNE-fiók",
+        "description": "Jelentkezzen be ingyenes api.cne.cl-fiókjával. Ha még nincs fiókja, [regisztráljon itt]({registration_url}).",
+        "data": {
+          "email": "E-mail-cím",
+          "password": "Jelszó"
+        }
+      },
       "station_picker": {
         "title": "Válasszon állomást",
         "description": "Válassz egy állomást, régiót vagy országot az alábbi listából.",
@@ -66,7 +74,10 @@
       "invalid_location": "Érvénytelen koordináták. Adjon meg érvényes szélességi és hosszúsági fokot.",
       "no_stations_found": "Nem találhatók állomások ebben a megyében. Próbáljon másik megyét.",
       "no_stations_found_location": "Nem találhatók állomások ezen koordináták közelében. Módosítsa a helyszínt, vagy növelje a keresési sugarat.",
-      "no_stations_found_global": "A szolgáltató listáját nem sikerült betölteni. A forrás elérhetetlen lehet, vagy egy szükséges függőség hiányzik. A részletekért nézd meg a Home Assistant naplóit."
+      "no_stations_found_global": "A szolgáltató listáját nem sikerült betölteni. A forrás elérhetetlen lehet, vagy egy szükséges függőség hiányzik. A részletekért nézd meg a Home Assistant naplóit.",
+      "missing_login": "Adja meg az e-mail-címet és a jelszót is.",
+      "invalid_auth": "A bejelentkezés sikertelen. Ellenőrizze az e-mail-címet és a jelszót.",
+      "cannot_connect": "Nem sikerült csatlakozni a szolgáltatáshoz. Próbálja újra később."
     },
     "abort": {
       "already_configured": "Ez az állomás már konfigurálva van.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API-kulcs",
           "radius_km": "Keresési sugár (km)",
-          "show_on_map": "Állomás megjelenítése a térképen"
+          "show_on_map": "Állomás megjelenítése a térképen",
+          "email": "E-mail-cím",
+          "password": "Jelszó"
         }
       }
+    },
+    "error": {
+      "missing_login": "Adja meg az e-mail-címet és a jelszót is.",
+      "invalid_auth": "A bejelentkezés sikertelen. Ellenőrizze az e-mail-címet és a jelszót.",
+      "cannot_connect": "Nem sikerült csatlakozni a szolgáltatáshoz. Próbálja újra később."
     }
   },
   "triggers": {

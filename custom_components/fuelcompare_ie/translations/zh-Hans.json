@@ -27,6 +27,14 @@
           "api_key": "API 密钥"
         }
       },
+      "account": {
+        "title": "CNE 账户",
+        "description": "使用您的免费 api.cne.cl 账户登录。如果还没有账户，请[在此注册]({registration_url})。",
+        "data": {
+          "email": "电子邮件",
+          "password": "密码"
+        }
+      },
       "station": {
         "title": "添加加油站",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "该县未找到加油站。请尝试其他县。",
       "no_stations_found_location": "附近坐标处未找到加油站。请尝试调整位置或扩大搜索半径。",
       "invalid_api_key": "API 密钥不能为空。",
-      "no_stations_found_global": "无法加载提供商列表。上游服务可能已停止，或缺少必要的依赖项。请查看 Home Assistant 日志获取详情。"
+      "no_stations_found_global": "无法加载提供商列表。上游服务可能已停止，或缺少必要的依赖项。请查看 Home Assistant 日志获取详情。",
+      "missing_login": "请同时输入电子邮件和密码。",
+      "invalid_auth": "登录失败。请检查电子邮件和密码。",
+      "cannot_connect": "无法连接到服务。请稍后重试。"
     },
     "abort": {
       "already_configured": "该加油站已配置。",
@@ -84,9 +95,16 @@
         "data": {
           "api_key": "API 密钥",
           "radius_km": "搜索半径（公里）",
-          "show_on_map": "在地图上显示加油站"
+          "show_on_map": "在地图上显示加油站",
+          "email": "电子邮件",
+          "password": "密码"
         }
       }
+    },
+    "error": {
+      "missing_login": "请同时输入电子邮件和密码。",
+      "invalid_auth": "登录失败。请检查电子邮件和密码。",
+      "cannot_connect": "无法连接到服务。请稍后重试。"
     }
   },
   "issues": {

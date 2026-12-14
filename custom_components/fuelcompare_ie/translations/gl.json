@@ -27,6 +27,14 @@
           "api_key": "Clave de API"
         }
       },
+      "account": {
+        "title": "Conta da CNE",
+        "description": "Inicie sesión coa súa conta gratuíta de api.cne.cl. [Rexístrese aquí]({registration_url}) se aínda non ten ningunha.",
+        "data": {
+          "email": "Correo electrónico",
+          "password": "Contrasinal"
+        }
+      },
       "station": {
         "title": "Engadir estación",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Non se atoparon estacións para este condado. Probe con outro condado.",
       "no_stations_found_location": "Non se atoparon estacións preto destas coordenadas. Probe a axustar a localización ou a aumentar o radio de busca.",
       "invalid_api_key": "A clave de API non pode estar baleira.",
-      "no_stations_found_global": "Non se puido cargar a lista do provedor. É posible que o servizo non estea dispoñible ou que falte unha dependencia obrigatoria. Consulta os rexistros de Home Assistant para máis detalles."
+      "no_stations_found_global": "Non se puido cargar a lista do provedor. É posible que o servizo non estea dispoñible ou que falte unha dependencia obrigatoria. Consulta os rexistros de Home Assistant para máis detalles.",
+      "missing_login": "Introduza o correo electrónico e o contrasinal.",
+      "invalid_auth": "Non se puido iniciar sesión. Comprobe o correo electrónico e o contrasinal.",
+      "cannot_connect": "Non se puido conectar co servizo. Ténteo de novo máis tarde."
     },
     "abort": {
       "already_configured": "Esta estación xa está configurada.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Clave API",
           "radius_km": "Radio de busca (km)",
-          "show_on_map": "Mostrar a estación no mapa"
+          "show_on_map": "Mostrar a estación no mapa",
+          "email": "Correo electrónico",
+          "password": "Contrasinal"
         }
       }
+    },
+    "error": {
+      "missing_login": "Introduza o correo electrónico e o contrasinal.",
+      "invalid_auth": "Non se puido iniciar sesión. Comprobe o correo electrónico e o contrasinal.",
+      "cannot_connect": "Non se puido conectar co servizo. Ténteo de novo máis tarde."
     }
   },
   "triggers": {

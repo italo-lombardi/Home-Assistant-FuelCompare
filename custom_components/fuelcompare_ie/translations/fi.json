@@ -27,6 +27,14 @@
           "api_key": "API-avain"
         }
       },
+      "account": {
+        "title": "CNE-tili",
+        "description": "Kirjaudu sisään maksuttomalla api.cne.cl-tililläsi. [Rekisteröidy täällä]({registration_url}), jos sinulla ei ole tiliä.",
+        "data": {
+          "email": "Sähköposti",
+          "password": "Salasana"
+        }
+      },
       "station": {
         "title": "Lisää asema",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "invalid_location": "Virheelliset koordinaatit. Syötä kelvolliset leveysaste- ja pituusastearvot.",
       "no_stations_found": "Tältä lääniltä ei löydy asemia. Kokeile eri lääniä.",
       "no_stations_found_location": "Näiden koordinaattien läheltä ei löydy asemia. Kokeile muuttaa sijaintia tai kasvata hakusädettä.",
-      "no_stations_found_global": "Toimittajan luetteloa ei voitu ladata. Lähde voi olla poissa käytöstä tai vaadittu riippuvuus puuttuu. Katso lisätietoja Home Assistantin lokeista."
+      "no_stations_found_global": "Toimittajan luetteloa ei voitu ladata. Lähde voi olla poissa käytöstä tai vaadittu riippuvuus puuttuu. Katso lisätietoja Home Assistantin lokeista.",
+      "missing_login": "Syötä sekä sähköpostiosoite että salasana.",
+      "invalid_auth": "Kirjautuminen epäonnistui. Tarkista sähköpostiosoite ja salasana.",
+      "cannot_connect": "Palveluun ei saatu yhteyttä. Yritä myöhemmin uudelleen."
     },
     "abort": {
       "already_configured": "Tämä asema on jo määritetty.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API-avain",
           "radius_km": "Hakusäde (km)",
-          "show_on_map": "Näytä asema kartalla"
+          "show_on_map": "Näytä asema kartalla",
+          "email": "Sähköposti",
+          "password": "Salasana"
         }
       }
+    },
+    "error": {
+      "missing_login": "Syötä sekä sähköpostiosoite että salasana.",
+      "invalid_auth": "Kirjautuminen epäonnistui. Tarkista sähköpostiosoite ja salasana.",
+      "cannot_connect": "Palveluun ei saatu yhteyttä. Yritä myöhemmin uudelleen."
     }
   },
   "triggers": {

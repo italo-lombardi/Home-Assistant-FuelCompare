@@ -260,7 +260,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryNotReady(f"Unknown provider {provider_key!r}")
 
     # Pass county to providers that support county_search mode.
-    # Pass api_key to providers that require authentication.
+    # Pass api_key to providers that require authentication (key or login).
     # Pass lat/lng/radius to providers that support geo-filtering.
     # Use inspect to avoid TypeError on providers whose __init__ doesn't accept these params.
     county = entry.data.get(CONF_STATION_COUNTY)
@@ -320,7 +320,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 )
     # Use is-not-None check: empty string ("") is a deliberate key clear and
     # must still be passed through rather than silently skipped.
-    if api_key is not None and getattr(provider_cls, "REQUIRES_API_KEY", False):
+    if api_key is not None and (
+        getattr(provider_cls, "REQUIRES_API_KEY", False)
+        or getattr(provider_cls, "REQUIRES_LOGIN", False)
+    ):
         kwargs["api_key"] = api_key
     if latitude is not None and (has_var_kwargs or "latitude" in sig.parameters):
         kwargs["latitude"] = latitude

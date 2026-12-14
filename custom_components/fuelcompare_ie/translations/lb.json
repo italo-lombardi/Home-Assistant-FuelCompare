@@ -27,6 +27,14 @@
           "api_key": "API-Schlëssel"
         }
       },
+      "account": {
+        "title": "CNE-Kont",
+        "description": "Mellt Iech mat ärem gratis api.cne.cl-Kont un. [Registréiert Iech hei]({registration_url}), wann Dir nach keen hutt.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwuert"
+        }
+      },
       "station": {
         "title": "Statioun derbäisetzen",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Keng Statiounen fir dëse Kanton fonnt. Probéiert en anere Kanton.",
       "no_stations_found_location": "Keng Statiounen an der Géigend vun dëse Koordinate fonnt. Probéiert de Standuert unzepassen oder de Sichradius ze vergréisseren.",
       "invalid_api_key": "API-Schlëssel dierf net eidel sinn.",
-      "no_stations_found_global": "D'Lëscht vum Ubidder konnt net gelueden ginn. D'Quell ass vläicht net erreechbar oder eng erfuerderlech Ofhängegkeet feelt. Kuckt d'Home-Assistant-Logbicher fir Detailer."
+      "no_stations_found_global": "D'Lëscht vum Ubidder konnt net gelueden ginn. D'Quell ass vläicht net erreechbar oder eng erfuerderlech Ofhängegkeet feelt. Kuckt d'Home-Assistant-Logbicher fir Detailer.",
+      "missing_login": "Gitt souwuel d'E-Mail-Adress wéi och d'Passwuert an.",
+      "invalid_auth": "Umeldung feelgeschloen. Kontrolléiert d'E-Mail-Adress an d'Passwuert.",
+      "cannot_connect": "Konnt keng Verbindung mam Service hierstellen. Probéiert et méi spéit nach eng Kéier."
     },
     "abort": {
       "already_configured": "Dës Statioun ass schon configuréiert.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API-Schlëssel",
           "radius_km": "Sichradius (km)",
-          "show_on_map": "Statioun op der Kaart weisen"
+          "show_on_map": "Statioun op der Kaart weisen",
+          "email": "E-Mail",
+          "password": "Passwuert"
         }
       }
+    },
+    "error": {
+      "missing_login": "Gitt souwuel d'E-Mail-Adress wéi och d'Passwuert an.",
+      "invalid_auth": "Umeldung feelgeschloen. Kontrolléiert d'E-Mail-Adress an d'Passwuert.",
+      "cannot_connect": "Konnt keng Verbindung mam Service hierstellen. Probéiert et méi spéit nach eng Kéier."
     }
   },
   "triggers": {

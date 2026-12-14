@@ -41,6 +41,14 @@
           "api_key": "API võti"
         }
       },
+      "account": {
+        "title": "CNE konto",
+        "description": "Logi sisse oma tasuta api.cne.cl kontoga. Kui sul seda pole, [registreeru siin]({registration_url}).",
+        "data": {
+          "email": "E-post",
+          "password": "Parool"
+        }
+      },
       "station_picker": {
         "title": "Vali tankla",
         "description": "Vali allolevast loendist tankla, piirkond või riik.",
@@ -66,7 +74,10 @@
       "invalid_location": "Vigased koordinaadid. Sisesta kehtivad laiuskraadi ja pikkuskraadi väärtused.",
       "no_stations_found": "Sellest maakonnast ei leitud ühtegi tanklat. Proovi teist maakonda.",
       "no_stations_found_location": "Nende koordinaatide lähedalt ei leitud ühtegi tanklat. Proovi asukohta muuta või suurenda otsinguraadiust.",
-      "no_stations_found_global": "Pakkuja loendi laadimine ebaõnnestus. Allikas võib olla maas või on nõutav sõltuvus puudu. Üksikasjade jaoks vaata Home Assistanti logisid."
+      "no_stations_found_global": "Pakkuja loendi laadimine ebaõnnestus. Allikas võib olla maas või on nõutav sõltuvus puudu. Üksikasjade jaoks vaata Home Assistanti logisid.",
+      "missing_login": "Sisesta nii e-posti aadress kui ka parool.",
+      "invalid_auth": "Sisselogimine ebaõnnestus. Kontrolli e-posti aadressi ja parooli.",
+      "cannot_connect": "Teenusega ei õnnestunud ühendust luua. Proovi hiljem uuesti."
     },
     "abort": {
       "already_configured": "See jaam on juba seadistatud.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API võti",
           "radius_km": "Otsinguraadius (km)",
-          "show_on_map": "Näita tanklat kaardil"
+          "show_on_map": "Näita tanklat kaardil",
+          "email": "E-post",
+          "password": "Parool"
         }
       }
+    },
+    "error": {
+      "missing_login": "Sisesta nii e-posti aadress kui ka parool.",
+      "invalid_auth": "Sisselogimine ebaõnnestus. Kontrolli e-posti aadressi ja parooli.",
+      "cannot_connect": "Teenusega ei õnnestunud ühendust luua. Proovi hiljem uuesti."
     }
   },
   "triggers": {

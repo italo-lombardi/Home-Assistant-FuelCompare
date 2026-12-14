@@ -27,6 +27,14 @@
           "api_key": "Clau d'API"
         }
       },
+      "account": {
+        "title": "Compte de la CNE",
+        "description": "Inicieu la sessió amb el vostre compte gratuït d'api.cne.cl. [Registreu-vos aquí]({registration_url}) si no en teniu cap.",
+        "data": {
+          "email": "Correu electrònic",
+          "password": "Contrasenya"
+        }
+      },
       "station": {
         "title": "Afegiu una estació",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "No s'han trobat estacions per a aquest comtat. Proveu amb un comtat diferent.",
       "no_stations_found_location": "No s'han trobat estacions properes a aquestes coordenades. Proveu d'ajustar la ubicació o d'augmentar el radi de cerca.",
       "invalid_api_key": "La clau d'API no pot estar buida.",
-      "no_stations_found_global": "No s'ha pogut carregar la llista del proveïdor. És possible que el servei no estigui disponible o que falti una dependència necessària. Consulteu els registres de Home Assistant per a més detalls."
+      "no_stations_found_global": "No s'ha pogut carregar la llista del proveïdor. És possible que el servei no estigui disponible o que falti una dependència necessària. Consulteu els registres de Home Assistant per a més detalls.",
+      "missing_login": "Introduïu el correu electrònic i la contrasenya.",
+      "invalid_auth": "No s'ha pogut iniciar la sessió. Comproveu el correu electrònic i la contrasenya.",
+      "cannot_connect": "No s'ha pogut connectar amb el servei. Torneu-ho a provar més tard."
     },
     "abort": {
       "already_configured": "Aquesta estació ja està configurada.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Clau d'API",
           "radius_km": "Radi de cerca (km)",
-          "show_on_map": "Mostra l'estació al mapa"
+          "show_on_map": "Mostra l'estació al mapa",
+          "email": "Correu electrònic",
+          "password": "Contrasenya"
         }
       }
+    },
+    "error": {
+      "missing_login": "Introduïu el correu electrònic i la contrasenya.",
+      "invalid_auth": "No s'ha pogut iniciar la sessió. Comproveu el correu electrònic i la contrasenya.",
+      "cannot_connect": "No s'ha pogut connectar amb el servei. Torneu-ho a provar més tard."
     }
   },
   "triggers": {

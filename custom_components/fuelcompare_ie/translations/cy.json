@@ -27,6 +27,14 @@
           "api_key": "Allwedd API"
         }
       },
+      "account": {
+        "title": "Cyfrif CNE",
+        "description": "Mewngofnodwch gyda'ch cyfrif api.cne.cl am ddim. [Cofrestrwch yma]({registration_url}) os nad oes gennych un.",
+        "data": {
+          "email": "E-bost",
+          "password": "Cyfrinair"
+        }
+      },
       "station": {
         "title": "Ychwanegu Gorsaf",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Ni chanfuwyd gorsafoedd ar gyfer y sir hon. Rhowch gynnig ar sir wahanol.",
       "no_stations_found_location": "Ni chanfuwyd gorsafoedd yn agos at y cyfesurynnau hyn. Rhowch gynnig ar addasu'r lleoliad neu gynyddu'r radiws chwilio.",
       "invalid_api_key": "Ni all yr allwedd API fod yn wag.",
-      "no_stations_found_global": "Methwyd llwytho rhestr y darparwr. Efallai bod y ffynhonnell i lawr neu fod dibyniaeth ofynnol ar goll. Edrychwch ar logiau Home Assistant am fanylion."
+      "no_stations_found_global": "Methwyd llwytho rhestr y darparwr. Efallai bod y ffynhonnell i lawr neu fod dibyniaeth ofynnol ar goll. Edrychwch ar logiau Home Assistant am fanylion.",
+      "missing_login": "Rhowch yr e-bost a'r cyfrinair.",
+      "invalid_auth": "Methwyd mewngofnodi. Gwiriwch yr e-bost a'r cyfrinair.",
+      "cannot_connect": "Methwyd cysylltu â'r gwasanaeth. Rhowch gynnig arall arni yn nes ymlaen."
     },
     "abort": {
       "already_configured": "Mae'r orsaf hon eisoes wedi'i ffurfweddu.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Allwedd API",
           "radius_km": "Radiws chwilio (km)",
-          "show_on_map": "Dangos yr orsaf ar y map"
+          "show_on_map": "Dangos yr orsaf ar y map",
+          "email": "E-bost",
+          "password": "Cyfrinair"
         }
       }
+    },
+    "error": {
+      "missing_login": "Rhowch yr e-bost a'r cyfrinair.",
+      "invalid_auth": "Methwyd mewngofnodi. Gwiriwch yr e-bost a'r cyfrinair.",
+      "cannot_connect": "Methwyd cysylltu â'r gwasanaeth. Rhowch gynnig arall arni yn nes ymlaen."
     }
   },
   "triggers": {

@@ -27,6 +27,14 @@
           "api_key": "API Key"
         }
       },
+      "account": {
+        "title": "CNE account",
+        "description": "Log in with your free api.cne.cl account. [Register here]({registration_url}) if you don't have one.",
+        "data": {
+          "email": "Email",
+          "password": "Password"
+        }
+      },
       "station": {
         "title": "Add Station",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "No stations found for this county. Try a different county.",
       "no_stations_found_location": "No stations found near these coordinates. Try adjusting the location or increasing the search radius.",
       "no_stations_found_global": "Could not load the provider's list. The upstream may be down, or a required dependency is missing. Check Home Assistant logs for details.",
-      "invalid_api_key": "API key cannot be empty."
+      "invalid_api_key": "API key cannot be empty.",
+      "missing_login": "Enter both the email and the password.",
+      "invalid_auth": "Login failed. Check the email and password.",
+      "cannot_connect": "Could not connect to the service. Try again later."
     },
     "abort": {
       "already_configured": "This station is already configured.",
@@ -84,9 +95,16 @@
         "data": {
           "api_key": "API Key",
           "radius_km": "Search radius (km)",
-          "show_on_map": "Show station on map"
+          "show_on_map": "Show station on map",
+          "email": "Email",
+          "password": "Password"
         }
       }
+    },
+    "error": {
+      "missing_login": "Enter both the email and the password.",
+      "invalid_auth": "Login failed. Check the email and password.",
+      "cannot_connect": "Could not connect to the service. Try again later."
     }
   },
   "issues": {

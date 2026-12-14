@@ -27,6 +27,14 @@
           "api_key": "API raktas"
         }
       },
+      "account": {
+        "title": "CNE paskyra",
+        "description": "Prisijunkite naudodami nemokamą api.cne.cl paskyrą. Jei jos neturite, [užsiregistruokite čia]({registration_url}).",
+        "data": {
+          "email": "El. paštas",
+          "password": "Slaptažodis"
+        }
+      },
       "station": {
         "title": "Pridėti stotį",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "invalid_location": "Neteisingos koordinatės. Įveskite galiojančias platumos ir ilgumos reikšmes.",
       "no_stations_found": "Šioje apskrityje stočių nerasta. Bandykite kitą apskritį.",
       "no_stations_found_location": "Prie šių koordinačių stočių nerasta. Pabandykite pakeisti vietą arba padidinti paieškos spindulį.",
-      "no_stations_found_global": "Nepavyko įkelti tiekėjo sąrašo. Šaltinis gali būti neprieinamas arba trūksta reikalingos priklausomybės. Daugiau informacijos rasite Home Assistant žurnaluose."
+      "no_stations_found_global": "Nepavyko įkelti tiekėjo sąrašo. Šaltinis gali būti neprieinamas arba trūksta reikalingos priklausomybės. Daugiau informacijos rasite Home Assistant žurnaluose.",
+      "missing_login": "Įveskite ir el. paštą, ir slaptažodį.",
+      "invalid_auth": "Prisijungti nepavyko. Patikrinkite el. paštą ir slaptažodį.",
+      "cannot_connect": "Nepavyko prisijungti prie paslaugos. Bandykite dar kartą vėliau."
     },
     "abort": {
       "already_configured": "Ši stotis jau sukonfigūruota.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API raktas",
           "radius_km": "Paieškos spindulys (km)",
-          "show_on_map": "Rodyti stotį žemėlapyje"
+          "show_on_map": "Rodyti stotį žemėlapyje",
+          "email": "El. paštas",
+          "password": "Slaptažodis"
         }
       }
+    },
+    "error": {
+      "missing_login": "Įveskite ir el. paštą, ir slaptažodį.",
+      "invalid_auth": "Prisijungti nepavyko. Patikrinkite el. paštą ir slaptažodį.",
+      "cannot_connect": "Nepavyko prisijungti prie paslaugos. Bandykite dar kartą vėliau."
     }
   },
   "triggers": {
