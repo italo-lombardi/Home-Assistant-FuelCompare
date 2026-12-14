@@ -15,6 +15,7 @@ from custom_components.fuelcompare_ie.providers.se_bensinpriser import (
     _find_station,
     _parse_detail_prices,
     _parse_price,
+    _parse_report_date,
     _parse_station,
 )
 
@@ -77,6 +78,7 @@ _DETAIL_HTML = """
   <h2 id="current-prices-h2">Aktuella kända priser</h2>
   <ul>
     <li><span>95 (E10)</span><strong>17,54 kr/l</strong><small>7/12</small></li>
+    <li><span>98 (E5)</span><strong>19,29 kr/l</strong><small>6/12</small></li>
     <li><span>Diesel</span><strong>19,84 kr/l</strong><small>7/12</small></li>
     <li><span>Etanol</span><strong>14,39 kr/l</strong><small>7/12</small></li>
   </ul>
@@ -1111,6 +1113,7 @@ def test_parse_detail_prices_bs4_path() -> None:
     prices = _parse_detail_prices(_DETAIL_HTML)
     assert prices == {
         "unleaded": pytest.approx(17.54),
+        "premium_unleaded": pytest.approx(19.29),
         "diesel": pytest.approx(19.84),
         "e85": pytest.approx(14.39),
     }
@@ -1153,13 +1156,16 @@ def test_parse_detail_prices_regex_fallback() -> None:
         prices = mod._parse_detail_prices(_DETAIL_HTML)
     assert prices == {
         "unleaded": pytest.approx(17.54),
+        "premium_unleaded": pytest.approx(19.29),
         "diesel": pytest.approx(19.84),
         "e85": pytest.approx(14.39),
     }
 
 
-async def test_async_fetch_merges_detail_prices() -> None:
+async def test_async_fetch_merges_detail_prices(freezer) -> None:
     """async_fetch overlays the detail-page prices onto the list metadata."""
+    # Pin the clock: on 6 December the 7/12 report date would roll back a year.
+    freezer.move_to("2026-12-14 11:00:00+00:00")
     list_resp = _make_mock_response(200, json_data=_DATASET)
     session = _make_session(list_resp, _make_detail_response())
     provider = _make_provider()
@@ -1167,6 +1173,8 @@ async def test_async_fetch_merges_detail_prices() -> None:
     assert data["unleaded"] == pytest.approx(17.54)
     assert data["diesel"] == pytest.approx(19.84)
     assert data["e85"] == pytest.approx(14.39)
+    assert data["premium_unleaded"] == pytest.approx(19.29)
+    assert data["lastupdated"] == "2026-12-07T00:00:00+01:00"
     assert data["brand"] == "St1"  # metadata from the list still present
 
 
@@ -1229,3 +1237,61 @@ async def test_async_fetch_rejects_other_host_absolute_link() -> None:
     data = await provider.async_fetch(session, "665")
     assert data["unleaded"] is None
     assert session.get.call_count == 1
+
+
+# ---------------------------------------------------------------------------
+# 98 (E5) + report date → lastupdated
+# ---------------------------------------------------------------------------
+
+
+def test_provider_capabilities_include_premium_unleaded_and_lastupdated() -> None:
+    """CAPABILITIES includes premium_unleaded (98 E5) and lastupdated."""
+    caps = SEBensinpriserProvider.CAPABILITIES
+    assert {"premium_unleaded", "lastupdated"} <= caps
+
+
+def test_parse_report_date_newest_this_year() -> None:
+    """The newest DD/MM in the section wins, in the current year."""
+    from datetime import date
+
+    assert (
+        _parse_report_date(_DETAIL_HTML, date(2026, 12, 14))
+        == "2026-12-07T00:00:00+01:00"
+    )
+
+
+def test_parse_report_date_december_seen_in_january_is_last_year() -> None:
+    """A December date read in January belongs to the previous year."""
+    from datetime import date
+
+    html = '<h2 id="current-prices-h2"></h2><small>30/12</small><small>2/1</small>'
+    assert _parse_report_date(html, date(2027, 1, 2)) == "2027-01-02T00:00:00+01:00"
+    html = '<h2 id="current-prices-h2"></h2><small>30/12</small></section>'
+    assert _parse_report_date(html, date(2027, 1, 2)) == "2026-12-30T00:00:00+01:00"
+
+
+def test_parse_report_date_leap_day_and_invalid() -> None:
+    """29/02 resolves to the last leap year; impossible dates are skipped."""
+    from datetime import date
+
+    html = '<h2 id="current-prices-h2"></h2><small>29/2</small>'
+    assert _parse_report_date(html, date(2029, 1, 5)) == "2028-02-29T00:00:00+01:00"
+    html = '<h2 id="current-prices-h2"></h2><small>31/2</small><small>40/13</small>'
+    assert _parse_report_date(html, date(2029, 1, 5)) is None
+
+
+def test_parse_report_date_ignores_dates_outside_price_section() -> None:
+    """Dates outside the price section, or no section at all, are ignored."""
+    assert _parse_report_date("<small>7/12</small>") is None
+    html = '<h2 id="current-prices-h2"></h2></section><small>7/12</small>'
+    assert _parse_report_date(html) is None
+
+
+def test_parse_report_date_defaults_to_today_stockholm() -> None:
+    """Without an explicit today, a date today or earlier is still found."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    today = datetime.now(ZoneInfo("Europe/Stockholm")).date()
+    html = f'<h2 id="current-prices-h2"></h2><small>{today.day}/{today.month}</small>'
+    assert _parse_report_date(html).startswith(today.isoformat())

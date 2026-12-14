@@ -3,9 +3,9 @@
 Source: fuelfinder.dk, operated by a Danish fuel price aggregator.
 Endpoint: GET https://www.fuelfinder.dk/listprices.php
 Returns an HTML page containing a table of national average prices per fuel
-company/brand for multiple fuel types.  No authentication required.  The WAF
-blocks curl and simple python-requests user-agents; this provider uses a
-realistic browser User-Agent to bypass it.
+company/brand for multiple fuel types.  No authentication required.  The site's
+WAF rejects non-browser user-agents (curl, python-requests, aiohttp), and the
+request below sends a browser User-Agent string.  The provider is DISABLED.
 
 Data model
 ----------
@@ -77,8 +77,8 @@ prices are stored as DKK/litre floats (e.g. ``14.13``).
 
 WAF headers
 -----------
-The Simply.com WAF on fuelfinder.dk blocks requests without a real browser
-User-Agent (returns HTTP 454/455).  Requests must use a Chrome-like UA.
+The Simply.com WAF on fuelfinder.dk answers non-browser User-Agents with
+HTTP 454/455.  ``_HEADERS`` sends a Chrome User-Agent string.
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ _LOGGER = logging.getLogger(__name__)
 
 _LISTPRICES_URL = "https://www.fuelfinder.dk/listprices.php"
 
-# The WAF requires a realistic browser UA; HomeAssistant/aiohttp and curl are blocked.
+# Chrome User-Agent string: the site's WAF rejects HomeAssistant/aiohttp and curl.
 _HEADERS: dict[str, str] = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "

@@ -5,13 +5,13 @@ Mandatory fuel price disclosure under Portuguese law.
 Endpoint: GET https://precoscombustiveis.dgeg.gov.pt/api/PrecoComb/GetDadosPosto
   ?id={station_id}&idioma=pt
 
-All stations (discovery): GET PesquisarPostos filtered to the four mapped
+All stations (discovery): GET PesquisarPostos filtered to the five mapped
 fuel types (idsTiposComb) with one large page (qtdPorPagina). Unfiltered,
 the endpoint defaults to 50 GPL-only rows nationwide.
 
 Fuel type mapping (TipoCombustivel field):
   'Gasóleo simples'    → diesel
-  'Gasóleo especial'   → premium_diesel   (not in CAPABILITIES, ignored)
+  'Gasóleo especial'   → premium_diesel
   'Gasolina simples 95'→ unleaded
   'Gasolina especial 95'→ (ignored)
   'Gasolina 98'        → premium_unleaded
@@ -66,14 +66,15 @@ async def _get_json(
 # Only map types in CAPABILITIES; others are silently skipped.
 _FUEL_NAME_MAP: dict[str, str] = {
     "Gasóleo simples": "diesel",
+    "Gasóleo especial": "premium_diesel",
     "Gasolina simples 95": "unleaded",
     "Gasolina 98": "premium_unleaded",
     "GPL Auto": "lpg",
 }
 
 # DGEG fuel type IDs (GetTiposCombustiveis) for the _FUEL_NAME_MAP fuels:
-# Gasóleo simples, Gasolina simples 95, Gasolina 98, GPL Auto.
-_FUEL_TYPE_IDS = "2101,3201,3400,1120"
+# Gasóleo simples, Gasóleo especial, Gasolina simples 95, Gasolina 98, GPL Auto.
+_FUEL_TYPE_IDS = "2101,2105,3201,3400,1120"
 
 
 def _parse_price(raw: str | None) -> float | None:
@@ -118,6 +119,7 @@ class PtDgegProvider(BaseProvider):
     CAPABILITIES: ClassVar[frozenset[str]] = frozenset(
         {
             "diesel",
+            "premium_diesel",
             "unleaded",
             "premium_unleaded",
             "lpg",
@@ -243,7 +245,11 @@ class PtDgegProvider(BaseProvider):
         try:
             data: dict[str, Any] = await _get_json(session, _SEARCH_URL, params)
         except Exception as err:
-            _LOGGER.debug("DGEG: async_list_stations request failed: %s", err)
+            # Warning, not debug: a slow nationwide search (e.g. a timeout on
+            # the first, uncached request) otherwise shows only an empty list.
+            _LOGGER.warning(
+                "DGEG: station search failed (%s): %s", type(err).__name__, err
+            )
             return []
 
         rows = data.get("resultado") if isinstance(data.get("resultado"), list) else []
@@ -372,6 +378,7 @@ def _parse_station(station_id: str, resultado: dict[str, Any]) -> StationData:
 
     return {
         "diesel": prices.get("diesel"),
+        "premium_diesel": prices.get("premium_diesel"),
         "unleaded": prices.get("unleaded"),
         "premium_unleaded": prices.get("premium_unleaded"),
         "lpg": prices.get("lpg"),

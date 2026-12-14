@@ -1569,3 +1569,20 @@ def test_parse_row_includes_opening_hours() -> None:
 def test_capabilities_include_opening_hours() -> None:
     """CAPABILITIES includes opening_hours."""
     assert "opening_hours" in GbFuelfinderProvider.CAPABILITIES
+
+
+# ---------------------------------------------------------------------------
+# phone
+# ---------------------------------------------------------------------------
+
+
+def test_capabilities_include_phone() -> None:
+    """CAPABILITIES advertises phone."""
+    assert "phone" in GbFuelfinderProvider.CAPABILITIES
+
+
+def test_parse_row_phone() -> None:
+    """public_phone_number maps to phone; blank becomes None."""
+    assert _parse_row(_BASE_ROW)["phone"] == "+441234567890"
+    row = {**_BASE_ROW, "forecourts.public_phone_number": "  "}
+    assert _parse_row(row)["phone"] is None
