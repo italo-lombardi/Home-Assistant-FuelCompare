@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import sys
+from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -57,6 +58,8 @@ def _malta_xlsx(
             "Fuel oil (HS)",
             "LPG",
         ],
+        # Row 2 col A: bulletin date (live layout; rest are units)
+        [datetime(2026, 12, 7), "1000 l", "1000 l", "1000 l", "t", "t", "1000 l"],
         ["Germany", 1590.0, 1480.0, 850.0, 800.0, 780.0, 870.0],
         ["Malta", petrol, diesel, heating_oil, 800.0, 780.0, lpg],
         ["Netherlands", 1780.0, 1550.0, 890.0, 900.0],
@@ -336,6 +339,33 @@ async def test_parse_malta_row_handles_none_price_cells() -> None:
     assert result["diesel"] is None
     assert result["lpg"] is None
     assert result["heating_oil"] is None
+
+
+async def test_parse_malta_row_returns_bulletin_date() -> None:
+    """_parse_malta_row reads the bulletin date from row 2 col A."""
+    result = await _parse_malta_row(_malta_xlsx())
+    assert result is not None
+    assert result["bulletin_date"] == "2026-12-07 00:00:00"
+
+
+async def test_parse_malta_row_bulletin_date_none_when_row2_not_datetime() -> None:
+    """A non-datetime row 2 col A (e.g. Malta itself) yields no bulletin date."""
+    rows = [["in EUR"], ["Malta", 1340.0, 1210.0, 1000.0]]
+    result = await _parse_malta_row(_make_xlsx_bytes(rows))
+    assert result is not None
+    assert result["bulletin_date"] is None
+
+
+async def test_async_fetch_returns_bulletin_date_as_lastupdated() -> None:
+    """async_fetch exposes the bulletin date as lastupdated."""
+    provider = MtFuelProvider()
+    with (
+        patch.object(provider, "_resolve_xlsx_url", AsyncMock(return_value="u")),
+        patch.object(provider, "_download_xlsx", AsyncMock(return_value=_malta_xlsx())),
+    ):
+        data = await provider.async_fetch(MagicMock(), "MT")
+    assert data["lastupdated"] == "2026-12-07 00:00:00"
+    assert "bulletin_date" not in data
 
 
 # ---------------------------------------------------------------------------

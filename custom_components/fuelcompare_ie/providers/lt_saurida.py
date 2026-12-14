@@ -21,14 +21,18 @@ The page contains a single table:
   <table class="table text-left responsive">
 
 The first row is the header; subsequent rows contain one station per row.
-Column order (as observed June 2026):
+Column order (as observed December 2026):
 
   Column 0: station name (e.g. "Vilnius, Kalvarijų g. 3")
-  Column 1: dyzelinas_b7       (Diesel B7,   EUR/litre, e.g. "1.539")
-  Column 2: benzinas_a95_e5    (Petrol 95 E5, EUR/litre)
-  Column 3: benzinas_a98_e5    (Petrol 98 E5, EUR/litre)
-  Column 4: dujos_lpg          (LPG,          EUR/litre)
-  Column 5: dyzelinas_dz       (Premium diesel, EUR/litre)
+  Column 1: Dyzelinas (B7)       (Diesel B7,   EUR/litre, e.g. "1.539")
+  Column 2: Benzinas A95 (E5)    (Petrol 95 E5, EUR/litre)
+  Column 3: Dujos (LPG)          (LPG,          EUR/litre)
+  Column 4: Dyzelinas (Dž)       (ignored, see below)
+  Column 5: Benzinas A98 (E5)    (Petrol 98 E5, EUR/litre)
+
+"Dyzelinas (Dž)" is marked low-excise farm diesel ("žymėtas dyzelinas"),
+priced well below B7 and not sold to private motorists, so it is not a
+premium grade and is deliberately left unmapped.
 
 Empty cells (the station does not sell that fuel type) are stored as None.
 
@@ -44,7 +48,6 @@ dyzelinas_b7            diesel            Diesel B7, EUR/litre
 benzinas_a95_e5         unleaded          Petrol 95 E5; standard unleaded
 benzinas_a98_e5         premium_unleaded  Petrol 98 E5; premium
 dujos_lpg               lpg               Autogas LPG
-dyzelinas_dz            premium_diesel    Saurida premium diesel (DZ grade)
 
 STATION_LOOKUP_MODE = "location_search"
 ---------------------------------------
@@ -114,8 +117,6 @@ _HEADER_TO_KEY: dict[str, str] = {
     "dujos_lpg": "lpg",
     "dujos": "lpg",
     "lpg": "lpg",
-    "dyzelinas_dz": "premium_diesel",
-    "dyzelinas dz": "premium_diesel",
 }
 
 
@@ -189,7 +190,7 @@ def _header_to_data_key(header_cell: str) -> str | None:
         StationData key string, or None if the header is not recognised.
     """
     normalised = header_cell.lower().replace("\u200b", "").strip()
-    # Try longest-first to avoid e.g. "dz" matching before "dyzelinas_dz"
+    # Try longest-first so specific fragments win over generic ones
     for fragment, key in sorted(_HEADER_TO_KEY.items(), key=lambda x: -len(x[0])):
         if fragment in normalised:
             return key
@@ -229,7 +230,6 @@ def _parse_table(html: str) -> list[dict[str, Any]]:
       "unleaded"         — EUR/litre float or None
       "premium_unleaded" — EUR/litre float or None
       "lpg"              — EUR/litre float or None
-      "premium_diesel"   — EUR/litre float or None
 
     Args:
         html: Raw HTML response text.
@@ -277,7 +277,6 @@ def _parse_table(html: str) -> list[dict[str, Any]]:
             "unleaded": None,
             "premium_unleaded": None,
             "lpg": None,
-            "premium_diesel": None,
         }
         for col_idx, data_key in col_index_to_key.items():
             raw = row[col_idx] if col_idx < len(row) else ""
@@ -372,7 +371,6 @@ class LtSauridaProvider(BaseProvider):
             "unleaded",
             "premium_unleaded",
             "lpg",
-            "premium_diesel",
             # Station identity
             "name",
             "brand",
@@ -569,20 +567,18 @@ class LtSauridaProvider(BaseProvider):
             "unleaded": station.get("unleaded"),
             "premium_unleaded": station.get("premium_unleaded"),
             "lpg": station.get("lpg"),
-            "premium_diesel": station.get("premium_diesel"),
             "name": name,
             "brand": "Saurida",
         }
 
         _LOGGER.debug(
             "saurida.lt parsed data for station '%s': "
-            "diesel=%s unleaded=%s premium_unleaded=%s lpg=%s premium_diesel=%s",
+            "diesel=%s unleaded=%s premium_unleaded=%s lpg=%s",
             station_id,
             data.get("diesel"),
             data.get("unleaded"),
             data.get("premium_unleaded"),
             data.get("lpg"),
-            data.get("premium_diesel"),
         )
 
         return data

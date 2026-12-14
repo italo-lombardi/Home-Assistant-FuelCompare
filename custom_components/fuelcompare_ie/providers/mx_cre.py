@@ -40,6 +40,7 @@ POLL_INTERVAL_SECONDS = 3600 (feeds update a few times a day).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any, ClassVar
 from xml.etree import ElementTree as ET
@@ -158,6 +159,13 @@ def _parse_prices(raw_bytes: bytes) -> dict[str, dict[str, float]]:
             if price is not None:
                 bucket[fuel_key] = price
     return prices
+
+
+def _parse_feeds(
+    places_raw: bytes, prices_raw: bytes
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
+    """Parse both feeds; sync so it can run in a worker thread."""
+    return _parse_places(places_raw), _parse_prices(prices_raw)
 
 
 def _build_station(
@@ -295,15 +303,18 @@ class MxCreProvider(BaseProvider):
         self, session: ClientSession
     ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, float]]]:
         """Download and parse both CRE feeds. Raises ProviderError if places
-        is empty/unparseable (prices alone cannot locate a station)."""
+        is empty/unparseable (prices alone cannot locate a station).
+
+        Parsing (~13k-station XML) runs in a worker thread so the event loop
+        is not blocked."""
         places_raw = await self._get(session, _PLACES_URL)
         prices_raw = await self._get(session, _PRICES_URL)
-        places = _parse_places(places_raw)
+        places, prices = await asyncio.to_thread(_parse_feeds, places_raw, prices_raw)
         if not places:
             raise ProviderError(
                 "CRE places feed returned no stations (empty or unparseable)."
             )
-        return places, _parse_prices(prices_raw)
+        return places, prices
 
     async def _get(self, session: ClientSession, url: str) -> bytes:
         async with session.get(url, headers=_HEADERS, timeout=_TIMEOUT) as resp:

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+import threading
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from aiohttp import ClientError
 
+from custom_components.fuelcompare_ie.providers import mx_cre
 from custom_components.fuelcompare_ie.providers.base import ProviderError
 from custom_components.fuelcompare_ie.providers.mx_cre import (
     MxCreProvider,
@@ -192,6 +194,22 @@ async def test_async_fetch_joins_place_and_prices() -> None:
     assert data["premium_unleaded"] == pytest.approx(28.99)
     assert data["diesel"] == pytest.approx(26.99)
     assert data["latitude"] == pytest.approx(32.47641)
+
+
+async def test_fetch_feeds_parses_off_event_loop() -> None:
+    main = threading.get_ident()
+    seen: list[int] = []
+    real = mx_cre._parse_feeds
+
+    def spy(*args):
+        seen.append(threading.get_ident())
+        return real(*args)
+
+    session = _session(_resp(body=_PLACES_XML), _resp(body=_PRICES_XML))
+    with patch.object(mx_cre, "_parse_feeds", spy):
+        data = await _provider("2039").async_fetch(session, "2039")
+    assert data["diesel"] == pytest.approx(26.99)
+    assert seen and seen[0] != main
 
 
 async def test_async_fetch_station_without_prices_has_none() -> None:

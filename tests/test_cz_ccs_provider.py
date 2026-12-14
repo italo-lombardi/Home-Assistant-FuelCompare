@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -11,78 +12,82 @@ from custom_components.fuelcompare_ie.providers.base import ProviderError
 from custom_components.fuelcompare_ie.providers.cz_ccs import (
     _HEADERS,
     _NATIONAL_STATION_ID,
-    _PRICES_URL,
+    _PAGE_URL,
     CzCcsProvider,
-    _parse_prices,
+    _parse_page,
+    _parse_period,
     _safe_price,
+    _strip_html,
 )
 
 # ---------------------------------------------------------------------------
-# Sample payloads
+# Fixtures — excerpt of the live mf.gov.cz page (2026-12-14)
 # ---------------------------------------------------------------------------
 
-_CURRENT_PRICES: dict = {
-    "valid_to": None,
-    "natural95_cap": 41.49,
-    "diesel_cap": 39.29,
-    "natural95_without_cap": 46.53,
-    "diesel_without_cap": 45.72,
-}
+# Raw HTML as served (entities, &nbsp;, <br />, a script block).
+_PAGE_HTML = (
+    "<html><head><script>var x = 'ceny pro 1. 1. 2020: cena benzinu: 1,00';"
+    "</script><style>p{color:red}</style></head><body>"
+    '<p style="text-align:justify">Opatřen&iacute; omezuje marže čerpac&iacute;ch '
+    "stanic u nepr&eacute;miov&yacute;ch paliv na maxim&aacute;lně 2,50 Kč/l.&nbsp;</p>\n"
+    '<p style="text-align:justify"><strong>Na z&aacute;kladě těchto pravidel byly '
+    "stanoveny n&aacute;sleduj&iacute;c&iacute; stropn&iacute; ceny pro "
+    "12. – 14. 12. 2026:</strong></p>\n<p>&nbsp;</p>\n"
+    '<h4 style="text-align:center">Maxim&aacute;ln&iacute; př&iacute;pustn&aacute; '
+    "cena benzinu: 39,50&nbsp;Kč s DPH / litr<br />\n"
+    "Maxim&aacute;ln&iacute; př&iacute;pustn&aacute; cena nafty: 41,37&nbsp;Kč "
+    "s DPH / litr</h4>\n<p>&nbsp;</p>\n"
+    "<p><em>Port&aacute;l veřejn&eacute; spr&aacute;vy je moment&aacute;lně "
+    "nedostupn&yacute;.</em></p></body></html>"
+)
 
-_GOVERNMENT_CAP: dict = {
-    "active": True,
-    "cap_price_natural95": 41.49,
-    "cap_price_diesel": 39.29,
-    "valid_from": "2026-06-12",
-    "valid_to": None,
-}
+# Stripped page text (as produced by _strip_html on the live page).
+_PAGE_TEXT = (
+    " Opatření omezuje marže čerpacích stanic u neprémiových paliv na maximálně "
+    "2,50 Kč/l s cílem tlumit růst cen a zamezit lokálním extrémům. Na základě "
+    "těchto pravidel byly stanoveny následující stropní ceny pro 12. – 14. 12. "
+    "2026: Maximální přípustná cena benzinu: 39,50 Kč s DPH / litr Maximální "
+    "přípustná cena nafty: 41,37 Kč s DPH / litr Portál veřejné správy, na "
+    "kterém Ministerstvo financí zveřejňuje oficiální sdělení k regulaci cen "
+    "pohonných hmot, je momentálně nedostupný kvůli kybernetickému útoku. "
+    "Maximální přípustná maloobchodní cena je stanovena jako součet následujících "
+    "tří hodnot: Průměr velkoobchodních denních indexů + 2,50 Kč/l marže + DPH. "
+)
 
-_FULL_PAYLOAD: dict = {
-    "last_updated": "2026-06-12T14:16:11",
-    "valid_from": "2026-04-24",
-    "valid_to": None,
-    "current": _CURRENT_PRICES,
-    "government_cap": _GOVERNMENT_CAP,
-    "history": [
-        {
-            "date": "2026-04-23",
-            "natural95_cap": 41.12,
-            "diesel_cap": 41.16,
-            "natural95_without_cap": 46.57,
-            "diesel_without_cap": 48.35,
-        }
-    ],
-}
+_TODAY = date(2026, 12, 14)
 
 
-# ---------------------------------------------------------------------------
-# Mock helpers
-# ---------------------------------------------------------------------------
+def _caps_text(period: str, petrol: str = "39,50", diesel: str = "41,37") -> str:
+    return (
+        f"stanoveny následující stropní ceny pro {period}: "
+        f"Maximální přípustná cena benzinu: {petrol} Kč s DPH / litr "
+        f"Maximální přípustná cena nafty: {diesel} Kč s DPH / litr "
+    )
 
 
 def _make_mock_response(
-    status: int,
-    json_data=None,
+    text: str = _PAGE_HTML,
     raise_on_raise_for_status: Exception | None = None,
 ) -> AsyncMock:
     """Build a mock aiohttp response usable as an async context manager."""
     mock_resp = AsyncMock()
-    mock_resp.status = status
-    mock_resp.json = AsyncMock(return_value=json_data if json_data is not None else {})
-    if raise_on_raise_for_status is not None:
-        mock_resp.raise_for_status = MagicMock(side_effect=raise_on_raise_for_status)
-    else:
-        mock_resp.raise_for_status = MagicMock()
+    mock_resp.text = AsyncMock(return_value=text)
+    mock_resp.raise_for_status = MagicMock(side_effect=raise_on_raise_for_status)
     mock_resp.__aenter__ = AsyncMock(return_value=mock_resp)
     mock_resp.__aexit__ = AsyncMock(return_value=False)
     return mock_resp
 
 
 def _make_session(response: AsyncMock) -> MagicMock:
-    """Return a mock session whose .get() returns the given response."""
     session = MagicMock()
     session.get = MagicMock(return_value=response)
     return session
+
+
+@pytest.fixture
+def frozen_today(freezer):
+    """Freeze 'now' to 2026-12-14 noon Prague time."""
+    freezer.move_to("2026-12-14 11:00:00+00:00")
 
 
 # ---------------------------------------------------------------------------
@@ -90,476 +95,254 @@ def _make_session(response: AsyncMock) -> MagicMock:
 # ---------------------------------------------------------------------------
 
 
-def test_provider_country_is_cz() -> None:
-    """CzCcsProvider.COUNTRY is 'CZ'."""
+def test_provider_metadata() -> None:
     assert CzCcsProvider.COUNTRY == "CZ"
-
-
-def test_provider_key_is_cz_ccs() -> None:
-    """CzCcsProvider.PROVIDER_KEY is 'cz_ccs'."""
     assert CzCcsProvider.PROVIDER_KEY == "cz_ccs"
-
-
-def test_provider_label_contains_czech_republic() -> None:
-    """CzCcsProvider.LABEL references Czech Republic."""
-    assert "Czech" in CzCcsProvider.LABEL or "CZ" in CzCcsProvider.LABEL
-
-
-def test_provider_config_mode_is_location() -> None:
-    """CONFIG_MODE is "station_id" (national-average provider)."""
+    assert "Czech" in CzCcsProvider.LABEL
     assert CzCcsProvider.CONFIG_MODE == "station_id"
-
-
-def test_provider_station_lookup_mode_is_global_list() -> None:
-    """STATION_LOOKUP_MODE is 'global_list'."""
     assert CzCcsProvider.STATION_LOOKUP_MODE == "global_list"
-
-
-def test_provider_poll_interval_is_reasonable() -> None:
-    """POLL_INTERVAL_SECONDS is at least 3600 (data updates once per weekday)."""
     assert CzCcsProvider.POLL_INTERVAL_SECONDS >= 3600
+    assert CzCcsProvider.CURRENCY == "Kč"
 
 
-# ---------------------------------------------------------------------------
-# Provider capabilities
-# ---------------------------------------------------------------------------
+def test_capabilities() -> None:
+    assert CzCcsProvider.CAPABILITIES == frozenset(
+        {"unleaded", "diesel", "name", "lastupdated"}
+    )
 
 
-def test_capabilities_includes_unleaded() -> None:
-    """CAPABILITIES includes 'unleaded' (Natural95 cap price)."""
-    assert "unleaded" in CzCcsProvider.CAPABILITIES
+def test_constructor_station_id() -> None:
+    assert CzCcsProvider()._station_id == "CZ"
+    assert CzCcsProvider(station_id="X")._station_id == "X"
 
 
-def test_capabilities_includes_diesel() -> None:
-    """CAPABILITIES includes 'diesel'."""
-    assert "diesel" in CzCcsProvider.CAPABILITIES
-
-
-def test_capabilities_includes_lastupdated() -> None:
-    """CAPABILITIES includes 'lastupdated'."""
-    assert "lastupdated" in CzCcsProvider.CAPABILITIES
-
-
-def test_capabilities_includes_name() -> None:
-    """CAPABILITIES includes 'name'."""
-    assert "name" in CzCcsProvider.CAPABILITIES
-
-
-def test_capabilities_excludes_coordinator_sentinels() -> None:
-    """CAPABILITIES excludes last_successful_fetch and data_fetch_problem."""
-    caps = CzCcsProvider.CAPABILITIES
-    assert "last_successful_fetch" not in caps
-    assert "data_fetch_problem" not in caps
-
-
-# ---------------------------------------------------------------------------
-# Constructor
-# ---------------------------------------------------------------------------
-
-
-def test_constructor_default_station_id() -> None:
-    """Constructor defaults station_id to 'CZ'."""
-    p = CzCcsProvider()
-    assert p._station_id == "CZ"
-
-
-def test_constructor_accepts_custom_station_id() -> None:
-    """Constructor stores provided station_id (interface compat)."""
-    p = CzCcsProvider(station_id="CUSTOM")
-    assert p._station_id == "CUSTOM"
-
-
-# ---------------------------------------------------------------------------
-# Module constants
-# ---------------------------------------------------------------------------
-
-
-def test_prices_url_is_github_raw() -> None:
-    """_PRICES_URL points to a raw.githubusercontent.com URL."""
-    assert _PRICES_URL.startswith("https://raw.githubusercontent.com/")
-    assert "Duchnaa/fuel-prices-cz" in _PRICES_URL
-
-
-def test_headers_include_user_agent() -> None:
-    """_HEADERS includes a non-empty User-Agent."""
+def test_module_constants() -> None:
+    assert _PAGE_URL.startswith("https://mf.gov.cz/")
     assert "User-Agent" in _HEADERS
-    assert _HEADERS["User-Agent"]
-
-
-def test_national_station_id_is_cz() -> None:
-    """_NATIONAL_STATION_ID is 'CZ'."""
     assert _NATIONAL_STATION_ID == "CZ"
 
 
 # ---------------------------------------------------------------------------
-# _safe_price — unit tests
+# _safe_price
 # ---------------------------------------------------------------------------
 
 
-def test_safe_price_normal_czk_value() -> None:
-    """_safe_price returns rounded float for a normal CZK/litre value."""
-    assert _safe_price(41.49) == pytest.approx(41.49)
-
-
-def test_safe_price_rounds_to_3dp() -> None:
-    """_safe_price rounds to 3 decimal places."""
-    result = _safe_price(41.4912)
-    assert result == pytest.approx(41.491)
-
-
-def test_safe_price_none_input() -> None:
-    """_safe_price returns None for None input."""
-    assert _safe_price(None) is None
-
-
-def test_safe_price_zero_input() -> None:
-    """_safe_price returns None for zero (no price available)."""
-    assert _safe_price(0) is None
-
-
-def test_safe_price_negative_input() -> None:
-    """_safe_price returns None for negative values."""
-    assert _safe_price(-1.0) is None
-
-
-def test_safe_price_string_float() -> None:
-    """_safe_price parses numeric strings."""
-    assert _safe_price("39.29") == pytest.approx(39.29)
-
-
-def test_safe_price_non_numeric_string() -> None:
-    """_safe_price returns None for non-numeric strings."""
-    assert _safe_price("N/A") is None
-
-
-def test_safe_price_excessively_large_rejected() -> None:
-    """_safe_price returns None for values above 500 CZK/litre."""
-    assert _safe_price(501.0) is None
-
-
-def test_safe_price_integer_input() -> None:
-    """_safe_price handles integer inputs."""
-    assert _safe_price(40) == pytest.approx(40.0)
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("39,50", 39.5),
+        ("41.37", 41.37),
+        (41.4999, 41.5),
+        (40, 40.0),
+        (None, None),
+        ("abc", None),
+        ("0", None),
+        (-1, None),
+        ("501", None),
+    ],
+)
+def test_safe_price(raw, expected) -> None:
+    assert _safe_price(raw) == expected
 
 
 # ---------------------------------------------------------------------------
-# _parse_prices — unit tests
+# _strip_html / _parse_period
 # ---------------------------------------------------------------------------
 
 
-def test_parse_prices_returns_natural95_as_unleaded() -> None:
-    """_parse_prices maps natural95_cap to 'unleaded'."""
-    result = _parse_prices(_FULL_PAYLOAD)
-    assert result["unleaded"] == pytest.approx(41.49)
+def test_strip_html_drops_tags_scripts_and_unescapes() -> None:
+    text = _strip_html(_PAGE_HTML)
+    assert "<" not in text
+    assert "1. 1. 2020" not in text  # script content removed
+    assert "color:red" not in text
+    assert "stropní ceny pro 12. – 14. 12. 2026:" in text
+    assert "cena benzinu: 39,50 Kč" in text
 
 
-def test_parse_prices_returns_diesel_cap() -> None:
-    """_parse_prices maps diesel_cap to 'diesel'."""
-    result = _parse_prices(_FULL_PAYLOAD)
-    assert result["diesel"] == pytest.approx(39.29)
+@pytest.mark.parametrize(
+    ("phrase", "expected"),
+    [
+        ("12. – 14. 12. 2026", (date(2026, 12, 12), date(2026, 12, 14))),
+        ("15. 12. 2026", (date(2026, 12, 15), date(2026, 12, 15))),
+        ("28. 11. – 1. 12. 2026", (date(2026, 11, 28), date(2026, 12, 1))),
+        ("30. 12. 2026 – 2. 1. 2027", (date(2026, 12, 30), date(2027, 1, 2))),
+        ("30. 12. – 2. 1. 2027", (date(2026, 12, 30), date(2027, 1, 2))),
+        ("1.-2. 1. 2027", (date(2027, 1, 1), date(2027, 1, 2))),
+        ("14. – 12. 12. 2026", None),  # start after end, no month to roll
+        ("2. 1. 2027 – 1. 1. 2027", None),  # explicit year, start after end
+        ("30. 2. 2026", None),  # invalid date
+        ("1. – 2. – 3. 12. 2026", None),  # too many parts
+        ("12. 2026", None),  # end lacks day/month
+        ("x – 3. 12. 2026", None),  # unparseable start
+    ],
+)
+def test_parse_period(phrase, expected) -> None:
+    assert _parse_period(phrase) == expected
 
 
-def test_parse_prices_returns_lastupdated() -> None:
-    """_parse_prices populates lastupdated from last_updated field."""
-    result = _parse_prices(_FULL_PAYLOAD)
-    assert result["lastupdated"] == "2026-06-12T14:16:11"
+# ---------------------------------------------------------------------------
+# _parse_page
+# ---------------------------------------------------------------------------
 
 
-def test_parse_prices_returns_name() -> None:
-    """_parse_prices returns a non-empty name field."""
-    result = _parse_prices(_FULL_PAYLOAD)
-    assert result["name"]
-    assert isinstance(result["name"], str)
-
-
-def test_parse_prices_source_station_id_is_cz() -> None:
-    """_parse_prices sets source_station_id to 'CZ'."""
-    result = _parse_prices(_FULL_PAYLOAD)
-    assert result["source_station_id"] == "CZ"
-
-
-def test_parse_prices_raises_on_missing_current_key() -> None:
-    """_parse_prices raises ProviderError when 'current' key is absent."""
-    payload = {k: v for k, v in _FULL_PAYLOAD.items() if k != "current"}
-    with pytest.raises(ProviderError, match="current"):
-        _parse_prices(payload)
-
-
-def test_parse_prices_returns_none_for_null_natural95() -> None:
-    """_parse_prices returns unleaded=None when natural95_cap is null."""
-    payload = {
-        **_FULL_PAYLOAD,
-        "current": {**_CURRENT_PRICES, "natural95_cap": None},
+def test_parse_page_live_fixture() -> None:
+    assert _parse_page(_PAGE_TEXT, _TODAY) == {
+        "unleaded": 39.5,
+        "diesel": 41.37,
+        "name": "Czech Republic — National Cap Price",
+        "lastupdated": "2026-12-11T23:00:00+00:00",  # 12.12. 00:00 CET
+        "source_station_id": "CZ",
     }
-    result = _parse_prices(payload)
-    assert result["unleaded"] is None
 
 
-def test_parse_prices_returns_none_for_null_diesel() -> None:
-    """_parse_prices returns diesel=None when diesel_cap is null."""
-    payload = {
-        **_FULL_PAYLOAD,
-        "current": {**_CURRENT_PRICES, "diesel_cap": None},
-    }
-    result = _parse_prices(payload)
-    assert result["diesel"] is None
+def test_parse_page_summer_time_offset() -> None:
+    data = _parse_page(_caps_text("1. – 3. 7. 2026"), date(2026, 7, 3))
+    assert data["lastupdated"] == "2026-06-30T22:00:00+00:00"  # CEST
 
 
-def test_parse_prices_handles_missing_last_updated() -> None:
-    """_parse_prices returns lastupdated=None when last_updated is absent."""
-    payload = {k: v for k, v in _FULL_PAYLOAD.items() if k != "last_updated"}
-    result = _parse_prices(payload)
-    assert result["lastupdated"] is None
+def test_parse_page_prefers_latest_period_in_force() -> None:
+    """The next period is published ahead of time; today's caps still win."""
+    text = (
+        _caps_text("9. – 11. 12. 2026", "38,00", "40,00")
+        + _caps_text("15. 12. 2026", "39,90", "41,90")
+        + _caps_text("12. – 14. 12. 2026")
+    )
+    data = _parse_page(text, _TODAY)
+    assert (data["unleaded"], data["diesel"]) == (39.5, 41.37)
+    assert data["lastupdated"] == "2026-12-11T23:00:00+00:00"
+
+
+def test_parse_page_only_future_periods_takes_latest() -> None:
+    text = _caps_text("15. 12. 2026", "39,90", "41,90") + _caps_text(
+        "16. 12. 2026", "40,10", "42,10"
+    )
+    data = _parse_page(text, _TODAY)
+    assert (data["unleaded"], data["diesel"]) == (40.1, 42.1)
+
+
+def test_parse_page_accepts_decimal_point_and_accented_spelling() -> None:
+    text = (
+        "stropní ceny pro 12. – 14. 12. 2026: Maximální přípustná cena "
+        "benzínu: 39.50 Kč s DPH / litr Maximální přípustná cena nafty: "
+        "41.37 Kč s DPH / litr"
+    )
+    data = _parse_page(text, _TODAY)
+    assert (data["unleaded"], data["diesel"]) == (39.5, 41.37)
+
+
+def test_parse_page_year_rollover() -> None:
+    data = _parse_page(_caps_text("30. 12. 2026 – 2. 1. 2027"), date(2027, 1, 1))
+    assert data["lastupdated"] == "2026-12-29T23:00:00+00:00"
+
+
+def test_parse_page_skips_unparseable_and_capless_periods() -> None:
+    text = (
+        _caps_text("30. 2. 2026")
+        + "stropní ceny pro 13. 12. 2026: nic "
+        + _caps_text("12. – 14. 12. 2026")
+    )
+    data = _parse_page(text, _TODAY)
+    assert data["unleaded"] == 39.5
+    assert data["lastupdated"] == "2026-12-11T23:00:00+00:00"
+
+
+def test_parse_page_single_cap_only() -> None:
+    text = "stropní ceny pro 12. 12. 2026: cena nafty: 41,37 Kč"
+    data = _parse_page(text, _TODAY)
+    assert data["unleaded"] is None
+    assert data["diesel"] == 41.37
+
+
+def test_parse_page_raises_when_caps_missing() -> None:
+    with pytest.raises(ProviderError, match="not found"):
+        _parse_page("Stránka nenalezena", _TODAY)
+
+
+def test_parse_page_raises_when_stale() -> None:
+    with pytest.raises(ProviderError, match="stale.*2026-12-06"):
+        _parse_page(_caps_text("4. – 6. 12. 2026"), _TODAY)
+
+
+def test_parse_page_accepts_seven_days_old() -> None:
+    assert _parse_page(_caps_text("5. – 7. 12. 2026"), _TODAY)["diesel"] == 41.37
 
 
 # ---------------------------------------------------------------------------
-# async_fetch — success path
+# async_fetch
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.asyncio
-async def test_async_fetch_returns_correct_unleaded() -> None:
-    """async_fetch returns Natural95 cap as 'unleaded'."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    data = await provider.async_fetch(session, "CZ")
-
-    assert data["unleaded"] == pytest.approx(41.49)
-
-
-@pytest.mark.asyncio
-async def test_async_fetch_returns_correct_diesel() -> None:
-    """async_fetch returns diesel cap price."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    data = await provider.async_fetch(session, "CZ")
-
-    assert data["diesel"] == pytest.approx(39.29)
-
-
-@pytest.mark.asyncio
-async def test_async_fetch_returns_lastupdated() -> None:
-    """async_fetch returns lastupdated from JSON."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    data = await provider.async_fetch(session, "CZ")
-
-    assert data["lastupdated"] == "2026-06-12T14:16:11"
-
-
-@pytest.mark.asyncio
-async def test_async_fetch_returns_source_station_id_cz() -> None:
-    """async_fetch returns source_station_id='CZ'."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    data = await provider.async_fetch(session, "CZ")
-
+async def test_async_fetch_parses_page(frozen_today) -> None:
+    session = _make_session(_make_mock_response())
+    data = await CzCcsProvider().async_fetch(session, "ignored")
+    assert data["unleaded"] == 39.5
+    assert data["diesel"] == 41.37
+    assert data["lastupdated"] == "2026-12-11T23:00:00+00:00"
     assert data["source_station_id"] == "CZ"
+    assert session.get.call_args.args[0] == _PAGE_URL
+    assert session.get.call_args.kwargs["headers"] is _HEADERS
 
 
-@pytest.mark.asyncio
-async def test_async_fetch_ignores_station_id_parameter() -> None:
-    """async_fetch returns national data regardless of station_id argument."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    data = await provider.async_fetch(session, "ANYTHING")
-
-    assert data["diesel"] == pytest.approx(39.29)
+async def test_async_fetch_stale_page(freezer) -> None:
+    freezer.move_to("2026-12-22 11:00:00+00:00")
+    session = _make_session(_make_mock_response())
+    with pytest.raises(ProviderError, match="stale"):
+        await CzCcsProvider().async_fetch(session, "CZ")
 
 
-# ---------------------------------------------------------------------------
-# async_fetch — error handling
-# ---------------------------------------------------------------------------
+async def test_async_fetch_wraps_http_error() -> None:
+    err = ClientResponseError(
+        request_info=MagicMock(), history=(), status=503, message="Down"
+    )
+    session = _make_session(_make_mock_response(raise_on_raise_for_status=err))
+    with pytest.raises(ProviderError, match="503 Down"):
+        await CzCcsProvider().async_fetch(session, "CZ")
 
 
-@pytest.mark.asyncio
-async def test_async_fetch_raises_provider_error_on_404() -> None:
-    """async_fetch raises ProviderError on HTTP 404."""
-    resp = _make_mock_response(404, json_data={})
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    with pytest.raises(ProviderError, match="404"):
-        await provider.async_fetch(session, "CZ")
-
-
-@pytest.mark.asyncio
-async def test_async_fetch_raises_provider_error_on_http_error() -> None:
-    """async_fetch raises ProviderError when the server returns 5xx."""
-    err = ClientResponseError(request_info=MagicMock(), history=(), status=503)
-    resp = _make_mock_response(503, raise_on_raise_for_status=err)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    with pytest.raises(ProviderError):
-        await provider.async_fetch(session, "CZ")
-
-
-@pytest.mark.asyncio
-async def test_async_fetch_raises_provider_error_on_missing_current_key() -> None:
-    """async_fetch raises ProviderError when JSON lacks 'current' key."""
-    bad_payload = {k: v for k, v in _FULL_PAYLOAD.items() if k != "current"}
-    resp = _make_mock_response(200, json_data=bad_payload)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    with pytest.raises(ProviderError, match="current"):
-        await provider.async_fetch(session, "CZ")
-
-
-@pytest.mark.asyncio
 async def test_async_fetch_propagates_client_error() -> None:
-    """async_fetch lets aiohttp ClientError propagate to the coordinator."""
     session = MagicMock()
-    session.get = MagicMock(side_effect=ClientError("connection refused"))
-
-    provider = CzCcsProvider()
+    session.get = MagicMock(side_effect=ClientError("boom"))
     with pytest.raises(ClientError):
-        await provider.async_fetch(session, "CZ")
+        await CzCcsProvider().async_fetch(session, "CZ")
 
 
-@pytest.mark.asyncio
-async def test_async_fetch_raises_on_non_dict_response() -> None:
-    """async_fetch raises ProviderError when response is not a JSON object."""
-    resp = _make_mock_response(200, json_data=[1, 2, 3])
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    with pytest.raises(ProviderError):
-        await provider.async_fetch(session, "CZ")
-
-
-# ---------------------------------------------------------------------------
-# async_fetch_station_name
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.asyncio
 async def test_async_fetch_station_name_returns_none() -> None:
-    """async_fetch_station_name always returns None (location-mode provider)."""
     session = MagicMock()
-    provider = CzCcsProvider()
-    name = await provider.async_fetch_station_name(session, "CZ")
-    assert name is None
-
-
-@pytest.mark.asyncio
-async def test_async_fetch_station_name_makes_no_requests() -> None:
-    """async_fetch_station_name makes no HTTP requests."""
-    session = MagicMock()
-    provider = CzCcsProvider()
-    await provider.async_fetch_station_name(session, "CZ")
+    assert await CzCcsProvider().async_fetch_station_name(session, "CZ") is None
     session.get.assert_not_called()
 
 
 # ---------------------------------------------------------------------------
-# async_list_stations — success path
+# async_list_stations
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.asyncio
-async def test_async_list_stations_returns_one_entry() -> None:
-    """async_list_stations returns exactly one entry for the national average."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    result = await provider.async_list_stations(session)
-
-    assert len(result) == 1
-
-
-@pytest.mark.asyncio
-async def test_async_list_stations_station_id_is_cz() -> None:
-    """async_list_stations returns station_id='CZ'."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    result = await provider.async_list_stations(session)
-
-    assert result[0][0] == "CZ"
+async def test_async_list_stations_label_includes_prices(frozen_today) -> None:
+    session = _make_session(_make_mock_response())
+    result = await CzCcsProvider().async_list_stations(session, lat=50.0, lng=14.4)
+    assert result == [
+        (
+            "CZ",
+            "Czech Republic — National Cap: Natural95 39.50 CZK/L, Diesel 41.37 CZK/L",
+        )
+    ]
 
 
-@pytest.mark.asyncio
-async def test_async_list_stations_label_includes_prices() -> None:
-    """async_list_stations label includes Natural95 and Diesel price info."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    result = await provider.async_list_stations(session)
-
-    _sid, label = result[0]
-    assert "Natural95" in label or "natural95" in label.lower() or "41" in label
-    assert "Diesel" in label or "diesel" in label.lower() or "39" in label
-
-
-@pytest.mark.asyncio
-async def test_async_list_stations_ignores_location_kwargs() -> None:
-    """async_list_stations ignores lat/lng/radius_km kwargs (national provider)."""
-    resp = _make_mock_response(200, json_data=_FULL_PAYLOAD)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    result = await provider.async_list_stations(
-        session, lat=50.08, lng=14.42, radius_km=50.0
-    )
-
-    assert len(result) == 1
-    assert result[0][0] == "CZ"
+@pytest.mark.parametrize(
+    ("cap", "label"),
+    [
+        ("cena benzinu: 39,50", "Natural95 39.50 CZK/L"),
+        ("cena nafty: 41,37", "Diesel 41.37 CZK/L"),
+    ],
+)
+async def test_async_list_stations_single_price(frozen_today, cap, label) -> None:
+    html = f"<p>stropní ceny pro 12. 12. 2026:</p><p>{cap} Kč</p>"
+    session = _make_session(_make_mock_response(html))
+    result = await CzCcsProvider().async_list_stations(session)
+    assert result == [("CZ", f"Czech Republic — National Cap: {label}")]
 
 
-@pytest.mark.asyncio
-async def test_async_list_stations_returns_empty_on_fetch_failure() -> None:
-    """async_list_stations returns [] when the fetch fails."""
+async def test_async_list_stations_empty_on_failure() -> None:
     session = MagicMock()
-    session.get = MagicMock(side_effect=ClientError("network error"))
-
-    provider = CzCcsProvider()
-    result = await provider.async_list_stations(session)
-
-    assert result == []
-
-
-@pytest.mark.asyncio
-async def test_async_list_stations_returns_empty_on_404() -> None:
-    """async_list_stations returns [] on HTTP 404 (graceful degradation)."""
-    resp = _make_mock_response(404, json_data={})
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    result = await provider.async_list_stations(session)
-
-    assert result == []
-
-
-@pytest.mark.asyncio
-async def test_async_list_stations_fallback_label_when_prices_unavailable() -> None:
-    """async_list_stations returns fallback label when both cap prices are None."""
-    payload_no_prices = {
-        **_FULL_PAYLOAD,
-        "current": {**_CURRENT_PRICES, "natural95_cap": None, "diesel_cap": None},
-    }
-    resp = _make_mock_response(200, json_data=payload_no_prices)
-    session = _make_session(resp)
-
-    provider = CzCcsProvider()
-    result = await provider.async_list_stations(session)
-
-    assert len(result) == 1
-    station_id, label = result[0]
-    assert station_id == _NATIONAL_STATION_ID
-    assert "Czech Republic" in label
-    assert "Natural95" not in label
-    assert "Diesel" not in label
+    session.get = MagicMock(side_effect=ClientError("boom"))
+    assert await CzCcsProvider().async_list_stations(session) == []

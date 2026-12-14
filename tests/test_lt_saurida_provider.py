@@ -36,7 +36,7 @@ _VALID_HTML = """
       <th>Benzinas_A95_E5</th>
       <th>Benzinas_A98_E5</th>
       <th>Dujos_LPG</th>
-      <th>Dyzelinas_DZ</th>
+      <th>Dyzelinas  (Dž)</th>
     </tr>
   </thead>
   <tbody>
@@ -172,9 +172,9 @@ def test_provider_capabilities_include_lpg() -> None:
     assert "lpg" in LtSauridaProvider.CAPABILITIES
 
 
-def test_provider_capabilities_include_premium_diesel() -> None:
-    """CAPABILITIES includes 'premium_diesel' (dyzelinas_dz)."""
-    assert "premium_diesel" in LtSauridaProvider.CAPABILITIES
+def test_provider_capabilities_exclude_premium_diesel() -> None:
+    """CAPABILITIES omits 'premium_diesel': Dž is marked farm diesel, not premium."""
+    assert "premium_diesel" not in LtSauridaProvider.CAPABILITIES
 
 
 def test_provider_capabilities_include_name_and_brand() -> None:
@@ -294,9 +294,10 @@ def test_header_to_data_key_lpg() -> None:
     assert _header_to_data_key("LPG") == "lpg"
 
 
-def test_header_to_data_key_premium_diesel() -> None:
-    """_header_to_data_key maps DZ variants to 'premium_diesel'."""
-    assert _header_to_data_key("Dyzelinas_DZ") == "premium_diesel"
+def test_header_to_data_key_ignores_marked_diesel() -> None:
+    """_header_to_data_key leaves the live 'Dyzelinas (Dž)' header unmapped."""
+    assert _header_to_data_key("Dyzelinas  (Dž)") is None
+    assert _header_to_data_key("Dyzelinas (Dž)") is None
 
 
 def test_header_to_data_key_unknown_returns_none() -> None:
@@ -353,11 +354,13 @@ def test_parse_table_lpg_price() -> None:
     assert station["lpg"] == pytest.approx(0.689)
 
 
-def test_parse_table_premium_diesel_price() -> None:
-    """_parse_table correctly parses premium_diesel (DZ) price."""
+def test_parse_table_ignores_marked_diesel_column() -> None:
+    """_parse_table ignores the 'Dyzelinas (Dž)' column (marked farm diesel)."""
     result = _parse_table(_VALID_HTML)
     station = next(s for s in result if s["name"] == _STATION_NAME_1)
-    assert station["premium_diesel"] == pytest.approx(1.599)
+    assert "premium_diesel" not in station
+    assert 1.599 not in station.values()
+    assert station["diesel"] == pytest.approx(1.539)
 
 
 def test_parse_table_empty_cell_returns_none() -> None:
@@ -365,7 +368,6 @@ def test_parse_table_empty_cell_returns_none() -> None:
     result = _parse_table(_VALID_HTML)
     station = next(s for s in result if s["name"] == _STATION_NAME_2)
     assert station["premium_unleaded"] is None
-    assert station["premium_diesel"] is None
 
 
 def test_parse_table_raises_provider_error_when_no_table() -> None:
@@ -483,7 +485,7 @@ async def test_async_fetch_none_prices_for_missing_fuel_type() -> None:
     data = await provider.async_fetch(session, _STATION_NAME_2)
 
     assert data["premium_unleaded"] is None
-    assert data["premium_diesel"] is None
+    assert "premium_diesel" not in data
 
 
 async def test_async_fetch_source_station_id_not_in_result() -> None:

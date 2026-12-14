@@ -35,6 +35,11 @@ formal JSON API exists.  The historical price series is also present in
 JavaScript chart arrays (``[unix_ms, price]``) on the same pages, but only
 the current price (the first ``data-price`` value) is used here.
 
+The first row's leading ``<td>`` is the publication date ('Data publicării')
+in Romanian, e.g. ``14 decembrie 2026``.  It is returned as ``lastupdated``
+(Europe/Chisinau midnight, as UTC ISO 8601); when the two fuels' pages carry
+different dates the earlier one is used.
+
 Confidence: 6/10 — data is scrapeable and clearly structured, but relies on
 HTML scraping with no formal API stability guarantee.
 """
@@ -43,7 +48,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from datetime import UTC, datetime
 from typing import Any, ClassVar
+from zoneinfo import ZoneInfo
 
 from aiohttp import ClientResponseError, ClientSession, ClientTimeout
 
@@ -77,6 +85,32 @@ _PRICE_SELECTOR = "td.pl_price[data-price]"
 # Because there are no individual stations, station_id is fixed to the
 # country code.  The coordinator uses this as the entity key.
 _NATIONAL_STATION_ID = "MD"
+
+# ── Publication date ('Data publicării', e.g. "14 decembrie 2026") ────────────
+
+_CHISINAU_TZ = ZoneInfo("Europe/Chisinau")
+_RO_MONTHS = {
+    name: i
+    for i, name in enumerate(
+        (
+            "ianuarie",
+            "februarie",
+            "martie",
+            "aprilie",
+            "mai",
+            "iunie",
+            "iulie",
+            "august",
+            "septembrie",
+            "octombrie",
+            "noiembrie",
+            "decembrie",
+        ),
+        start=1,
+    )
+}
+# First date cell on the page = the newest row (same row as the first price).
+_DATE_RE = re.compile(r"<td>\s*(\d{1,2})\s+([a-z]+)\s+(\d{4})\s*</td>", re.IGNORECASE)
 
 
 class MdFuelProvider(BaseProvider):
@@ -151,12 +185,17 @@ class MdFuelProvider(BaseProvider):
         Raises:
             ProviderError: When both pages fail to return a valid price.
         """
-        benzina_task = self._fetch_price(session, _URL_BENZINA_95, "benzina_95")
-        motorina_task = self._fetch_price(session, _URL_MOTORINA, "motorina")
-
-        benzina_price, motorina_price = await asyncio.gather(
-            benzina_task, motorina_task
+        benzina_html, motorina_html = await asyncio.gather(
+            self._fetch_html(session, _URL_BENZINA_95, "benzina_95"),
+            self._fetch_html(session, _URL_MOTORINA, "motorina"),
         )
+        benzina_price = _extract_price_from_html(benzina_html or "", "benzina_95")
+        motorina_price = _extract_price_from_html(motorina_html or "", "motorina")
+        dates = [
+            d
+            for d in map(_extract_date_from_html, (benzina_html, motorina_html))
+            if d is not None
+        ]
 
         if benzina_price is None and motorina_price is None:
             raise ProviderError(
@@ -175,7 +214,8 @@ class MdFuelProvider(BaseProvider):
             "unleaded": benzina_price,  # Benzina 95 in MDL/litre
             "diesel": motorina_price,  # Motorina in MDL/litre
             "name": "ANRE Moldova — National Reference Price",
-            "lastupdated": None,  # ANRE does not expose a last-updated timestamp
+            # Earlier 'Data publicării' of the two pages (None if neither parses)
+            "lastupdated": min(dates) if dates else None,
         }
 
     async def async_fetch_station_name(
@@ -276,6 +316,16 @@ class MdFuelProvider(BaseProvider):
         Returns:
             Price in MDL/litre as a float, or None on failure.
         """
+        html = await self._fetch_html(session, url, fuel_label)
+        return _extract_price_from_html(html or "", fuel_label)
+
+    async def _fetch_html(
+        self,
+        session: ClientSession,
+        url: str,
+        fuel_label: str,
+    ) -> str | None:
+        """Fetch one ANRE page; return its HTML, or None on any error."""
         _LOGGER.debug("Fetching ANRE Moldova price page: %s (%s)", url, fuel_label)
         try:
             async with session.get(url, headers=_HEADERS, timeout=_TIMEOUT) as resp:
@@ -298,7 +348,7 @@ class MdFuelProvider(BaseProvider):
             )
             return None
 
-        return _extract_price_from_html(html, fuel_label)
+        return html
 
 
 # ── Module-level helpers ──────────────────────────────────────────────────────
@@ -340,7 +390,6 @@ def _extract_price_from_html(html: str, fuel_label: str = "") -> float | None:
             "BeautifulSoup not available; falling back to regex for ANRE Moldova %s",
             fuel_label,
         )
-        import re
 
         match = re.search(r'data-price="([0-9]+(?:\.[0-9]+)?)"', html)
         if match:
@@ -355,6 +404,26 @@ def _extract_price_from_html(html: str, fuel_label: str = "") -> float | None:
             "ANRE Moldova: unexpected parse error for %s: %s", fuel_label, err
         )
         return None
+
+
+def _extract_date_from_html(html: str | None) -> str | None:
+    """Return the newest 'Data publicării' as a UTC ISO string, or None.
+
+    The date (e.g. ``14 decembrie 2026``) is a Chisinau calendar day; it is
+    returned as local midnight converted to UTC.
+    """
+    match = _DATE_RE.search(html or "")
+    if match is None:
+        return None
+    day, month_name, year = match.groups()
+    month = _RO_MONTHS.get(month_name.lower())
+    if month is None:
+        return None
+    try:
+        local = datetime(int(year), month, int(day), tzinfo=_CHISINAU_TZ)
+    except ValueError:
+        return None
+    return local.astimezone(UTC).isoformat()
 
 
 def _parse_price(raw: str, fuel_label: str = "") -> float | None:

@@ -14,6 +14,7 @@ from custom_components.fuelcompare_ie.providers.md_fuel import (
     _URL_BENZINA_95,
     _URL_MOTORINA,
     MdFuelProvider,
+    _extract_date_from_html,
     _extract_price_from_html,
     _parse_price,
 )
@@ -26,8 +27,8 @@ from custom_components.fuelcompare_ie.providers.md_fuel import (
 _HTML_BENZINA_95 = """
 <html><body>
 <table>
-  <tr><td class="pl_price" data-price="28.71">28.71</td></tr>
-  <tr><td class="pl_price" data-price="28.50">28.50</td></tr>
+  <tr><td>14 decembrie 2026</td><td class="pl_price" data-price="28.71">28.71</td></tr>
+  <tr><td>11 decembrie 2026</td><td class="pl_price" data-price="28.50">28.50</td></tr>
 </table>
 </body></html>
 """
@@ -35,7 +36,7 @@ _HTML_BENZINA_95 = """
 _HTML_MOTORINA = """
 <html><body>
 <table>
-  <tr><td class="pl_price" data-price="27.16">27.16</td></tr>
+  <tr><td>13 Decembrie 2026</td><td class="pl_price" data-price="27.16">27.16</td></tr>
 </table>
 </body></html>
 """
@@ -297,6 +298,40 @@ def test_provider_init_custom_station_id_overridden() -> None:
 # ---------------------------------------------------------------------------
 # async_fetch — success paths
 # ---------------------------------------------------------------------------
+
+
+async def test_async_fetch_lastupdated_is_earlier_publication_date() -> None:
+    """lastupdated is the earlier 'Data publicării' (Chisinau midnight in UTC)."""
+    data = await MdFuelProvider().async_fetch(_make_session(), "MD")
+    # 13 Dec 2026 00:00 Europe/Chisinau (UTC+2 in winter) = 12 Dec 22:00 UTC
+    assert data["lastupdated"] == "2026-12-12T22:00:00+00:00"
+
+
+async def test_async_fetch_lastupdated_none_without_dates() -> None:
+    """lastupdated is None when neither page carries a parseable date."""
+    session = _make_session(
+        benzina_html=_HTML_ZERO_PRICE.replace("0.00", "28.71"),
+        motorina_status=500,
+    )
+    data = await MdFuelProvider().async_fetch(session, "MD")
+    assert data["unleaded"] == pytest.approx(28.71)
+    assert data["lastupdated"] is None
+
+
+@pytest.mark.parametrize(
+    ("html", "expected"),
+    [
+        ("<td>1 iulie 2026</td>", "2026-06-30T21:00:00+00:00"),  # summer UTC+3
+        ("<td> 14 decembrie 2026 </td>", "2026-12-13T22:00:00+00:00"),
+        ("<td>14 december 2026</td>", None),  # not a Romanian month
+        ("<td>31 februarie 2026</td>", None),  # impossible date
+        ("<td>no date</td>", None),
+        (None, None),
+    ],
+)
+def test_extract_date_from_html(html: str | None, expected: str | None) -> None:
+    """_extract_date_from_html parses Romanian dates to UTC ISO strings."""
+    assert _extract_date_from_html(html) == expected
 
 
 async def test_async_fetch_returns_station_data() -> None:
