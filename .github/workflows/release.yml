@@ -42,7 +42,8 @@ jobs:
           fi
 
       # Build the unified body ONLY for a brand-new release (no existing body).
-      # Unified structure: star+coffee header -> changelog section -> siblings footer.
+      # Unified structure: star+coffee header -> testers wanted (keyed disabled
+      # providers) -> know-a-source -> changelog section -> siblings footer.
       - name: Build unified release notes
         id: notes
         if: steps.existing.outputs.preserve != 'true'
@@ -52,9 +53,39 @@ jobs:
           BASE_VERSION="${VERSION%%-*}"
           CHANGES=$(awk "/^## \[$BASE_VERSION\]/{found=1; next} found && /^## \[/{exit} found{print}" CHANGELOG.md)
           REPO_URL="${{ github.server_url }}/${{ github.repository }}"
+          LINKS="a discussion]($REPO_URL/discussions) or [an issue]($REPO_URL/issues)"
+          # Providers that ship disabled because they need an API key nobody on
+          # the project has: read from the provider classes so the list never
+          # goes stale. Parsed with ast (no Home Assistant install needed).
+          KEYED=$(python3 - custom_components/fuelcompare_ie/providers <<'PY'
+          import ast, pathlib, sys
+          labels = []
+          for f in sorted(pathlib.Path(sys.argv[1]).glob("*.py")):
+              for node in ast.parse(f.read_text()).body:
+                  if not isinstance(node, ast.ClassDef):
+                      continue
+                  attrs = {}
+                  for st in node.body:
+                      tgt = st.targets[0] if isinstance(st, ast.Assign) else getattr(st, "target", None)
+                      if isinstance(tgt, ast.Name) and isinstance(getattr(st, "value", None), ast.Constant):
+                          attrs[tgt.id] = st.value.value
+                  if attrs.get("DISABLED") and attrs.get("REQUIRES_API_KEY"):
+                      labels.append(f"**{attrs.get('LABEL', node.name)}**")
+          if labels:
+              joined = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]
+              count = "1 provider ships" if len(labels) == 1 else f"{len(labels)} providers ship"
+              print(f"{count}|{joined}")
+          PY
+          )
           {
             echo "> ⭐ **Find this useful? [Star the repo]($REPO_URL)** — it helps others discover it and keeps development going."
             echo "> ☕ **Support development:** [Buy me a coffee](https://buymeacoffee.com/italolombardi) · [PayPal](https://paypal.me/ItaloLombardi)"
+            echo ""
+            if [ -n "$KEYED" ]; then
+              echo "> 🧪 **Testers wanted: providers that need an API key.** ${KEYED%%|*} **disabled** because the project has no key or subscriber token to test them: ${KEYED#*|}. They are hidden in setup until they're tested. If you have a key and are happy to test, [open $LINKS: I'll enable the provider in a beta release for you to try. That's exactly how Servo Saver VIC got to ✅ Tested."
+              echo ""
+            fi
+            echo "> 💡 **Know a fuel price source that isn't supported yet?** [Open $LINKS with a link to it, and I'll evaluate adding it."
             echo ""
             echo "$CHANGES"
             echo ""
