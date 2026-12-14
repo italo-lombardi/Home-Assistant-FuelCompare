@@ -13,10 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### What's new
 - **Italy (MIMIT): one sensor per extra product** a station sells (e.g. HiQ Perform+, HVO), named as MIMIT publishes it. New products appear on their own; products the station stops selling go unavailable.
 - **Italy: Premium Diesel** sensor (Blue Diesel, Hi-Q Diesel, Supreme Diesel, …).
+- **Italy: Opening Hours, Working Hours and Is Open**, from the hours the station reports to MIMIT. Many stations don't report them; those sensors stay unknown.
 
 ### Fixed
 - **Values no longer go unavailable when part of a poll fails**, for every provider (13 providers could blank a fuel price or a field, e.g. when one fuel's request failed). The last value is kept: prices for up to 5 poll intervals, other fields until replaced, also across restarts (even when the source is down at startup). See [Behaviour during fetch failures](https://github.com/italo-lombardi/Home-Assistant-FuelCompare#behaviour-during-fetch-failures).
 - **Italy: prices are live.** They now come from MIMIT's per-station data instead of the daily file, which lagged up to ~32 hours.
+- **Italy: much less data per poll.** The two MIMIT files (~7.5 MB) are downloaded once a day and shared by all Italian stations, instead of by every station on every poll. Live prices keep updating when those files are down.
 - **Italy: Premium Unleaded** now fills (Blue Super, HiQ Perform+, Shell V-Power, …); it was always unavailable.
 - **Italy: Amenities** now shows the station's services; it was always unavailable.
 - **Italy: Price Last Updated** was 1 hour late in winter and 2 hours in summer.

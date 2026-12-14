@@ -588,6 +588,24 @@ async def test_it_mase_live_premium_products_amenities(session) -> None:
     assert str(data.get("lastupdated", "")).endswith("+00:00"), data
 
 
+async def test_it_mase_opening_hours_and_shared_csv_cache(session) -> None:
+    """Station 56628 (Shell Roma) publishes Mon-Sat split-shift hours; the
+    detail API orariapertura must become an OSM string. A second entry then
+    fetches without re-downloading the ~7.5 MB CSVs (shared daily cache)."""
+    from custom_components.fuelcompare_ie.providers import it_mase
+
+    it_mase._CSV_CACHE.clear()
+    data = await ItMaseProvider("56628").async_fetch(session, "56628")
+    hours = data.get("opening_hours")
+    assert hours and hours.startswith("Mo-"), f"IT MASE 56628: hours {hours!r}"
+    assert "," in hours, f"IT MASE 56628: split shift lost: {hours!r}"
+    stamps = {url: entry[0] for url, entry in it_mase._CSV_CACHE.items()}
+    assert set(stamps) == {it_mase._PRICE_URL, it_mase._META_URL}, stamps
+    data2 = await ItMaseProvider("30896").async_fetch(session, "30896")
+    assert data2.get("name"), data2
+    assert {u: e[0] for u, e in it_mase._CSV_CACHE.items()} == stamps
+
+
 async def test_it_mase_premium_names_still_in_live_feed(session) -> None:
     """The premium mapping is an explicit list of MIMIT product names; flag
     renames (a renamed grade silently drops out of Premium sensors)."""

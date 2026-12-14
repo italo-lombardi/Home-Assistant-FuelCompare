@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiohttp import ClientError
 
+from custom_components.fuelcompare_ie.providers import it_mase
 from custom_components.fuelcompare_ie.providers.base import ProviderError
 from custom_components.fuelcompare_ie.providers.it_mase import (
     _DESC_TO_KEY,
@@ -22,6 +24,7 @@ from custom_components.fuelcompare_ie.providers.it_mase import (
     _parse_dtcomu,
     _parse_insert_date,
     _parse_meta_csv,
+    _parse_opening_hours,
     _parse_price_csv,
     _products,
     _skip_banner,
@@ -1968,3 +1971,197 @@ async def test_async_fetch_csv_wins_when_newer_than_last_live() -> None:
     await provider.async_fetch(session, "3464")
     data = await provider.async_fetch(session, "3464")
     assert data["unleaded"] == pytest.approx(1.829)  # CSV 2026-06-13 is newer
+
+
+# ---------------------------------------------------------------------------
+# Shared daily CSV cache
+# ---------------------------------------------------------------------------
+
+
+def _csv_calls(session: MagicMock) -> int:
+    """Count CSV (non-detail) downloads made through a mock session."""
+    return sum(
+        call.args[0] in (_PRICE_URL, _META_URL) for call in session.get.call_args_list
+    )
+
+
+async def test_csv_cache_shared_across_entries_and_polls() -> None:
+    """Two entries polling twice download each CSV once."""
+    session = _session_by_url([_make_mock_response(json_data={})] * 4)
+    for provider in (ItMaseProvider("3464"), ItMaseProvider("9999")):
+        await provider.async_fetch(session, provider._station_id)
+        await provider.async_fetch(session, provider._station_id)
+    assert _csv_calls(session) == 2
+
+
+async def test_csv_cache_concurrent_entries_download_once() -> None:
+    """Concurrent first polls wait on the per-URL lock instead of re-downloading."""
+    session = _session_by_url([_make_mock_response(json_data={})] * 3)
+    await asyncio.gather(
+        *(ItMaseProvider("3464").async_fetch(session, "3464") for _ in range(3))
+    )
+    assert _csv_calls(session) == 2
+
+
+async def test_csv_cache_refreshes_after_a_day() -> None:
+    """An entry older than the TTL is downloaded again."""
+    session = _session_by_url([_make_mock_response(json_data={})] * 2)
+    provider = ItMaseProvider("3464")
+    await provider.async_fetch(session, "3464")
+    for url, (stamp, parsed) in list(it_mase._CSV_CACHE.items()):
+        it_mase._CSV_CACHE[url] = (stamp - it_mase._CSV_TTL_SECONDS - 1, parsed)
+    await provider.async_fetch(session, "3464")
+    assert _csv_calls(session) == 4
+
+
+async def test_csv_failure_serves_stale_cache() -> None:
+    """A failed re-download falls back to the cached copy."""
+    provider = ItMaseProvider("3464")
+    await provider.async_fetch(_make_session_with_csvs(), "3464")
+    for url, (stamp, parsed) in list(it_mase._CSV_CACHE.items()):
+        it_mase._CSV_CACHE[url] = (stamp - it_mase._CSV_TTL_SECONDS - 1, parsed)
+
+    def _get(url, *a, **kw):
+        if url in (_PRICE_URL, _META_URL):
+            raise ClientError("down")
+        return _make_mock_response(json_data={})
+
+    session = MagicMock()
+    session.get = MagicMock(side_effect=_get)
+    data = await provider.async_fetch(session, "3464")
+    assert data["unleaded"] == pytest.approx(1.829)  # cached CSV
+    assert data["name"] == "ENI Via Roma"
+    # The failure is remembered: the next poll does not retry the download.
+    failed = _csv_calls(session)
+    await provider.async_fetch(session, "3464")
+    assert _csv_calls(session) == failed
+
+
+def _csv_down_session(detail: object) -> MagicMock:
+    """CSV downloads fail; the detail API serves ``detail``."""
+
+    def _get(url, *a, **kw):
+        if url in (_PRICE_URL, _META_URL):
+            raise ClientError("down")
+        return _make_mock_response(json_data=detail)
+
+    session = MagicMock()
+    session.get = MagicMock(side_effect=_get)
+    return session
+
+
+async def test_csv_down_no_cache_uses_detail_only() -> None:
+    """No CSV and no cache: live prices + detail identity still come back."""
+    detail = {
+        **_DETAIL_30896,
+        "name": "Q8 PADULA",
+        "brand": "Q8",
+        "address": "VIA ROMA 1 - 84034 PADULA (SA)",
+    }
+    data = await ItMaseProvider("30896").async_fetch(_csv_down_session(detail), "30896")
+    assert data["unleaded"] == pytest.approx(1.879)
+    assert data["name"] == "Q8 PADULA"
+    assert data["brand"] == "Q8"
+    assert data["address"] == "VIA ROMA 1 - 84034 PADULA (SA)"
+    assert data["latitude"] is None
+    assert data["county"] is None
+    assert data["phone"] == "3385443202"
+
+
+async def test_csv_down_no_cache_detail_without_fuels_raises_csv_error() -> None:
+    """No CSV, no cache and no live prices → the CSV error propagates."""
+    with pytest.raises(ClientError):
+        await ItMaseProvider("3464").async_fetch(
+            _csv_down_session({"name": "X", "fuels": []}), "3464"
+        )
+
+
+async def test_csv_down_no_cache_detail_down_raises_csv_error() -> None:
+    """No CSV, no cache and no detail → the CSV error propagates."""
+    with pytest.raises(ClientError):
+        await ItMaseProvider("3464").async_fetch(_csv_down_session(None), "3464")
+
+
+# ---------------------------------------------------------------------------
+# Opening hours (detail API orariapertura)
+# ---------------------------------------------------------------------------
+
+
+def _day(idx: int, **fields: object) -> dict:
+    """Return one orariapertura row with all flags off unless overridden."""
+    row: dict = {
+        "giornoSettimanaId": idx,
+        "oraAperturaMattina": None,
+        "oraChiusuraMattina": None,
+        "oraAperturaPomeriggio": None,
+        "oraChiusuraPomeriggio": None,
+        "flagOrarioContinuato": False,
+        "oraAperturaOrarioContinuato": None,
+        "oraChiusuraOrarioContinuato": None,
+        "flagH24": False,
+        "flagChiusura": False,
+        "flagNonComunicato": False,
+    }
+    row.update(fields)
+    return row
+
+
+_SPLIT = {
+    "oraAperturaMattina": "08:00",
+    "oraChiusuraMattina": "12:30",
+    "oraAperturaPomeriggio": "15:30",
+    "oraChiusuraPomeriggio": "18:30",
+}
+
+
+def test_opening_hours_live_station_56628() -> None:
+    """Real station 56628: Mon-Sat split shift, Sun not communicated."""
+    days = [_day(i, **_SPLIT) for i in range(1, 7)]
+    days += [_day(7, flagNonComunicato=True), _day(8)]
+    assert _parse_opening_hours(days) == "Mo-Sa 08:00-12:30,15:30-18:30"
+
+
+def test_opening_hours_flags_and_continuous() -> None:
+    """H24, closed, continuous and morning-only days map to OSM specs."""
+    days = [
+        _day(1, flagH24=True),
+        _day(2, flagH24=True),
+        _day(
+            3,
+            flagOrarioContinuato=True,
+            oraAperturaOrarioContinuato="07:00",
+            oraChiusuraOrarioContinuato="21:00",
+        ),
+        _day(4, oraAperturaMattina="07:00", oraChiusuraMattina="13:00"),
+        _day(5, flagOrarioContinuato=True),  # continuous but no times → no data
+        _day(7, flagChiusura=True),
+        _day(8, flagH24=True),  # holidays ignored
+        "not-a-dict",
+    ]
+    assert _parse_opening_hours(days) == (
+        "Mo-Tu 00:00-24:00; We 07:00-21:00; Th 07:00-13:00; Su off"
+    )
+
+
+def test_opening_hours_no_data_is_none() -> None:
+    """All days not communicated, empty or non-list → None."""
+    assert (
+        _parse_opening_hours([_day(i, flagNonComunicato=True) for i in range(1, 9)])
+        is None
+    )
+    assert _parse_opening_hours([]) is None
+    assert _parse_opening_hours(None) is None
+
+
+def test_merge_detail_sets_opening_hours_only_when_present() -> None:
+    """opening_hours is merged from the detail and never blanked out."""
+    data: dict = {"opening_hours": "Mo-Su 06:00-22:00"}
+    _merge_detail(data, {"orariapertura": []})
+    assert data["opening_hours"] == "Mo-Su 06:00-22:00"
+    _merge_detail(data, {"orariapertura": [_day(1, flagH24=True)]})
+    assert data["opening_hours"] == "Mo 00:00-24:00"
+
+
+def test_capabilities_include_opening_hours() -> None:
+    """opening_hours gates the Opening/Working hours sensors and Is Open."""
+    assert "opening_hours" in ItMaseProvider.CAPABILITIES
