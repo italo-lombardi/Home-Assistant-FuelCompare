@@ -68,7 +68,7 @@ CONFIG_MODE = 'station_id'
 
 STATION_LOOKUP_MODE = 'location_search'
   async_list_stations() downloads the full dataset, applies haversine
-  distance filtering, and returns nearby stations sorted nearest-first.
+  distance filtering, and returns nearby stations sorted alphabetically by label.
 
 Poll interval
 -------------

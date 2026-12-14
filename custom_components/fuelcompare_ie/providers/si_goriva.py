@@ -78,15 +78,6 @@ _FRANCHISE_CACHE_TTL = 3600
 # for stations with no real price, e.g. Shell).  Real EUR/litre prices are > 0.5.
 _MIN_PLAUSIBLE_PRICE = 0.1
 
-# Mapping from goriva.si price dict keys to StationData keys.
-# IMPORTANT: Diesel is "dizel" (Slovenian), not "diesel".
-_PRICE_KEY_MAP: dict[str, str] = {
-    "95": "unleaded",
-    "dizel": "diesel",
-    "98": "premium_unleaded",
-    "avtoplin-lpg": "lpg",
-}
-
 
 class SiGorivaProvider(BaseProvider):
     """Fetch Slovenian fuel prices from the goriva.si API.

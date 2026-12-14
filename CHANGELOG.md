@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Italy: Amenities** now shows the station's services; it was always unavailable.
 - **Italy: Price Last Updated** was 1 hour late in winter and 2 hours in summer.
 - **Price Change** now keeps the last real move until the price moves again; it used to reset to "unchanged" on the next poll.
+- **Price changed event:** if Home Assistant restarts while a source is down, the first good poll compares against the last known price, so a real move during the outage now fires the event.
 - **EC Weekly Oil Bulletin** checks for a new bulletin every 6 hours; it could be up to 7 days late.
 - **Czech Republic: price caps update again.** They now come straight from the Ministry of Finance page; the mirror used before stopped updating in July 2026. If the page stops updating, the provider reports an error instead of showing old caps.
 - **Croatia: the station picker** no longer matches counties by partial name.

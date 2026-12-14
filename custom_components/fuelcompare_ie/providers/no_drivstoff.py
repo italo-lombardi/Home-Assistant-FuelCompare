@@ -366,7 +366,7 @@ class NoDrivstoffProvider(BaseProvider):
 
         Called by the config flow location_search step.  Fetches all stations
         within the given radius, applies a client-side haversine distance
-        filter, and returns a list sorted nearest-first.
+        filter, and returns a list sorted alphabetically by label.
 
         Args:
             session:   aiohttp ClientSession.
