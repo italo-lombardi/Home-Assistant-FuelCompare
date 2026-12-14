@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### What's new
+- **New: Tasmania (FuelCheck TAS)** — official per-station prices for about 290 Tasmanian stations: unleaded, E10, premium 95 and 98, diesel, premium diesel, E85 and LPG, plus opening hours. No API key. A regular poll is one request.
+
+### Fixed
+- **FuelCheck NSW:** the docs no longer claim Tasmanian coverage; the NSW feed covers NSW and the ACT only. Tasmanian users should pick FuelCheck TAS.
+
 ## [0.8.2] - 2026-12-14
 
 ### ⚠️ Upgrade notes
