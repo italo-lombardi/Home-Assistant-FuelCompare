@@ -85,6 +85,7 @@ _COUNTRY_NAMES: dict[str, str] = {
     "AU": "Australia",
     # Americas
     "CA": "Canada",
+    "CL": "Chile",
     # Asia
     "MY": "Malaysia",
     "KR": "South Korea",

@@ -46,3 +46,18 @@ def _clear_it_mase_csv_cache():
     it_mase._CSV_CACHE.clear()
     it_mase._CSV_LOCKS.clear()
     it_mase._CSV_FAILED.clear()
+
+
+@pytest.fixture(autouse=True)
+def _clear_cl_caches():
+    """Isolate tests from the Chilean providers' module-level feed caches."""
+    import asyncio
+
+    from custom_components.fuelcompare_ie.providers import cl_cne, cl_copec
+
+    for mod in (cl_cne, cl_copec):
+        mod._cache = None
+        mod._lock = asyncio.Lock()
+    yield
+    for mod in (cl_cne, cl_copec):
+        mod._cache = None

@@ -16,6 +16,8 @@ from .be_carbu import BeCarbuProvider
 from .be_mazout import BeMazoutProvider
 from .ca_qc import CaQcProvider
 from .ch_tcs import ChTcsProvider
+from .cl_cne import ClCneProvider
+from .cl_copec import ClCopecProvider
 from .cz_ccs import CzCcsProvider
 from .cz_mbenzin import CzMbenzinProvider
 from .de_tankerkoenig import DeTankerkoenigProvider
@@ -96,6 +98,8 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     AuVicProvider.PROVIDER_KEY: AuVicProvider,
     # ── Americas ──────────────────────────────────────────────────────────────
     CaQcProvider.PROVIDER_KEY: CaQcProvider,
+    ClCneProvider.PROVIDER_KEY: ClCneProvider,
+    ClCopecProvider.PROVIDER_KEY: ClCopecProvider,
     # ── Asia ──────────────────────────────────────────────────────────────────
     KrOpinetProvider.PROVIDER_KEY: KrOpinetProvider,
     MyDatagovmyProvider.PROVIDER_KEY: MyDatagovmyProvider,
@@ -150,6 +154,8 @@ _all_provider_keys = [
     AuSaProvider.PROVIDER_KEY,
     AuVicProvider.PROVIDER_KEY,
     CaQcProvider.PROVIDER_KEY,
+    ClCneProvider.PROVIDER_KEY,
+    ClCopecProvider.PROVIDER_KEY,
     EuOilBulletinProvider.PROVIDER_KEY,
     KrOpinetProvider.PROVIDER_KEY,
     MyDatagovmyProvider.PROVIDER_KEY,
