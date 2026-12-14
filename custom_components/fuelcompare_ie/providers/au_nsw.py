@@ -23,8 +23,8 @@ period with no observed breaking changes.
 Auth: No API key or OAuth required. Only required header is ``requesttimestamp``
       with an ISO 8601 UTC value (e.g. ``2026-06-14T02:51:07Z``).
 
-The API returns all ~3300 stations in a single response: NSW plus a few dozen
-ACT stations. It carries no Tasmanian stations.
+The API returns all ~3300 stations in NSW and the ACT in a single response.
+Tasmania is not included (see au_tas).
 There is no per-station or per-radius endpoint — the provider fetches the full
 dataset and filters locally by distance (STATION_LOOKUP_MODE=location_search).
 
@@ -125,7 +125,7 @@ _LASTUPDATED_FMT = "%d/%m/%Y %H:%M:%S"
 class AuNswProvider(BaseProvider):
     """Fetch Australian fuel prices from the NSW FuelCheck API.
 
-    All ~3300 stations (NSW plus some ACT) are returned in a single API call.
+    All ~3300 stations in NSW and the ACT are returned in a single API call.
     The user selects a location (lat/lng + radius); the provider fetches the
     full dataset and returns stations within the radius sorted by price.
 

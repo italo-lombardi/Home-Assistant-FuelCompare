@@ -8,13 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### What's new
+- **New: Tasmania (FuelCheck TAS)** — official per-station prices for about 290 Tasmanian stations: unleaded, E10, premium 95 and 98, diesel, premium diesel, E85 and LPG, plus opening hours. No API key. A regular poll is one request.
 - **UK (Fuel Finder): Phone** sensor with the station's public phone number.
 - **Sweden (Bensinpriser.nu): Premium Unleaded (98 E5)** price and **Price Last Updated**, from the report date shown next to each price.
 - **Portugal (DGEG): Premium Diesel** (Gasóleo especial).
 
 ### Fixed
 - **Portugal:** a failed station search during setup is now logged as a warning instead of only showing an empty list.
-- **Docs:** FuelCheck NSW covers NSW and some ACT stations, not Tasmania. Bensinpriser.nu shows prices for 3 days, not 7.
+- **Docs:** FuelCheck NSW covers NSW and some ACT stations, not Tasmania — Tasmanian users should pick FuelCheck TAS. Bensinpriser.nu shows prices for 3 days, not 7.
 
 ## [0.8.2] - 2026-12-14
 

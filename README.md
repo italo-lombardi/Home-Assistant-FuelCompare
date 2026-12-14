@@ -12,7 +12,7 @@
 [![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=italo-lombardi&repository=Home-Assistant-FuelCompare&category=integration)
 [![Add to Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=fuelcompare_ie)
 
-> ⚠️ **Early multi-country release — testers welcome.** 27 providers are verified in Home Assistant against live upstream data (✅ Tested), 8 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 10 are currently disabled because their upstream is broken (4) or requires an API key the project lacks (6: Fuel Prices QLD, Tankerkoenig, Drivstoffpriser, **SAFPIS SA**, **Opinet (South Korea)**, **mBenzin.cz**) (⚠️ Disabled). The former fuelcompare.ie provider was removed after its site shut down on 30 June 2026 — switch affected entries to FuelFinder.ie. **If you hold a subscriber token / API key for any key-gated provider and can test it, please [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) or discussion — disabled providers are hidden in setup, so I'll enable it in a beta release for you to try.** See the [status legend](#supported-data-sources) below. Please install, try it out, and open an issue for any bug, missing data point, or improvement idea.
+> ⚠️ **Early multi-country release — testers welcome.** 27 providers are verified in Home Assistant against live upstream data (✅ Tested), 9 are smoke-tested against live upstreams from a dev install (🤖 Smoke-tested), and 10 are currently disabled because their upstream is broken (4) or requires an API key the project lacks (6: Fuel Prices QLD, Tankerkoenig, Drivstoffpriser, **SAFPIS SA**, **Opinet (South Korea)**, **mBenzin.cz**) (⚠️ Disabled). The former fuelcompare.ie provider was removed after its site shut down on 30 June 2026 — switch affected entries to FuelFinder.ie. **If you hold a subscriber token / API key for any key-gated provider and can test it, please [open a GitHub issue](https://github.com/italo-lombardi/Home-Assistant-FuelCompare/issues) or discussion — disabled providers are hidden in setup, so I'll enable it in a beta release for you to try.** See the [status legend](#supported-data-sources) below. Please install, try it out, and open an issue for any bug, missing data point, or improvement idea.
 
 > **Disclaimer:** This is an independent, unofficial custom integration. It is not affiliated with, endorsed by, or connected to any of the data providers it accesses. All provider names, websites, and trademarks are the property of their respective owners. This project reads publicly available data for personal, non-commercial use only.
 
@@ -22,7 +22,7 @@
 
 ## What this is
 
-A [Home Assistant](https://www.home-assistant.io/) custom integration that tracks live fuel prices and station information from 45 providers across 35 countries (plus an EU-wide regional source). Each station you configure creates a set of sensors covering prices, opening hours, location, and real-time open/closed status.
+A [Home Assistant](https://www.home-assistant.io/) custom integration that tracks live fuel prices and station information from 46 providers across 35 countries (plus an EU-wide regional source). Each station you configure creates a set of sensors covering prices, opening hours, location, and real-time open/closed status.
 
 Each provider refreshes at the cadence its source publishes — from every 15 minutes to daily (most hourly or daily; Servo Saver VIC daily, as its data is published with a 24-hour delay), and every 6 hours for the EC Weekly Oil Bulletin (published weekly) — via Home Assistant's `DataUpdateCoordinator`. Most providers require no API key.
 
@@ -30,7 +30,7 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 
 ## Supported Data Sources
 
-45 providers across 35 countries (plus EU). Select a country in the config flow to see available providers.
+46 providers across 35 countries (plus EU). Select a country in the config flow to see available providers.
 
 | Provider | Country | Key Fuel Types | Lookup | Requires API Key | Status |
 |----------|---------|----------------|--------|------------------|--------|
@@ -38,6 +38,7 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 | Govern d'Andorra | 🇦🇩 Andorra | Unleaded, Premium, Diesel, Kerosene | Pick from list | — | ✅ Tested |
 | Fuel Prices QLD (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98 | Location + picker | 🔑 | ⚠️ Disabled (untested, API key required) |
 | FuelCheck NSW (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98 | Location + picker | — | ✅ Tested |
+| FuelCheck TAS (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98, Premium Diesel, Opening Hours | Location + picker | — | 🤖 Smoke-tested |
 | FuelWatch (Australia WA) | 🇦🇺 Australia | Unleaded, Diesel, LPG, Premium, Premium 98, Opening Hours | Location + picker | — | ✅ Tested |
 | Servo Saver VIC (Australia) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98, Opening Hours | Location + picker | 🔑 ([how to get it](#servo-saver-vic-api-key)) | ✅ Tested |
 | SAFPIS (Australia — SA) | 🇦🇺 Australia | Unleaded, Diesel, E10, E85, LPG, Premium, Premium 98 | Location + picker | 🔑 | ⚠️ Disabled (API key required — testers welcome) |
