@@ -79,7 +79,7 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 | MINETUR (Spain) | 🇪🇸 Spain | Unleaded, Diesel, Premium, LPG | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
 | Bensinpriser.nu (Sweden) | 🇸🇪 Sweden | Unleaded, Premium, Diesel, E85 | Location + picker | — | 🤖 Smoke-tested |
 | TCS Benzinpreis-Radar (Switzerland) | 🇨🇭 Switzerland | Unleaded, Diesel, Premium | Location + picker | — | ✅ Tested |
-| Fuel Finder (UK) | 🇬🇧 United Kingdom | Unleaded, Diesel, Premium, Opening Hours | Location + picker | — | ✅ Tested |
+| Fuel Finder (UK) | 🇬🇧 United Kingdom | Unleaded, Diesel, Premium, Premium Diesel, Opening Hours, Phone | Location + picker | — | ✅ Tested |
 
 **Status legend:**
 - ✅ **Tested** — running in Home Assistant with live upstream data, and verified correct: either on a production install over multiple polls, or with prices, fuel mapping and units checked station-by-station against the upstream source.

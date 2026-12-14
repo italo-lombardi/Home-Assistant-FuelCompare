@@ -1162,8 +1162,10 @@ def test_parse_detail_prices_regex_fallback() -> None:
     }
 
 
-async def test_async_fetch_merges_detail_prices() -> None:
+async def test_async_fetch_merges_detail_prices(freezer) -> None:
     """async_fetch overlays the detail-page prices onto the list metadata."""
+    # Pin the clock: on 6 December the 7/12 report date would roll back a year.
+    freezer.move_to("2026-12-14 11:00:00+00:00")
     list_resp = _make_mock_response(200, json_data=_DATASET)
     session = _make_session(list_resp, _make_detail_response())
     provider = _make_provider()
@@ -1172,7 +1174,7 @@ async def test_async_fetch_merges_detail_prices() -> None:
     assert data["diesel"] == pytest.approx(19.84)
     assert data["e85"] == pytest.approx(14.39)
     assert data["premium_unleaded"] == pytest.approx(19.29)
-    assert data["lastupdated"].endswith("-12-07T00:00:00+01:00")
+    assert data["lastupdated"] == "2026-12-07T00:00:00+01:00"
     assert data["brand"] == "St1"  # metadata from the list still present
 
 

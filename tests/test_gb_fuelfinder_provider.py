@@ -1572,13 +1572,13 @@ def test_capabilities_include_opening_hours() -> None:
 
 
 # ---------------------------------------------------------------------------
-# phone + amenities
+# phone
 # ---------------------------------------------------------------------------
 
 
-def test_capabilities_include_phone_and_amenities() -> None:
-    """CAPABILITIES advertises phone and amenities."""
-    assert {"phone", "amenities"} <= GbFuelfinderProvider.CAPABILITIES
+def test_capabilities_include_phone() -> None:
+    """CAPABILITIES advertises phone."""
+    assert "phone" in GbFuelfinderProvider.CAPABILITIES
 
 
 def test_parse_row_phone() -> None:
@@ -1586,26 +1586,3 @@ def test_parse_row_phone() -> None:
     assert _parse_row(_BASE_ROW)["phone"] == "+441234567890"
     row = {**_BASE_ROW, "forecourts.public_phone_number": "  "}
     assert _parse_row(row)["phone"] is None
-
-
-def test_parse_row_amenities_flags() -> None:
-    """Motorway/supermarket flags map to amenities booleans."""
-    row = {
-        **_BASE_ROW,
-        "forecourts.is_motorway_service_station": "TRUE",
-        "forecourts.is_supermarket_service_station": "false",
-    }
-    assert _parse_row(row)["amenities"] == {
-        "motorway_service_station": True,
-        "supermarket_service_station": False,
-    }
-
-
-def test_parse_row_amenities_skips_missing_or_garbage() -> None:
-    """Missing or unrecognised flag values are dropped; none left → None."""
-    row = dict(_BASE_ROW)
-    del row["forecourts.is_motorway_service_station"]
-    row["forecourts.is_supermarket_service_station"] = "yes"
-    assert _parse_row(row)["amenities"] is None
-    row["forecourts.is_supermarket_service_station"] = "true"
-    assert _parse_row(row)["amenities"] == {"supermarket_service_station": True}

@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### What's new
-- **UK (Fuel Finder): Phone and Amenities** sensors. Amenities shows whether the station is a motorway or supermarket service station.
+- **UK (Fuel Finder): Phone** sensor with the station's public phone number.
 - **Sweden (Bensinpriser.nu): Premium Unleaded (98 E5)** price and **Price Last Updated**, from the report date shown next to each price.
 - **Portugal (DGEG): Premium Diesel** (Gasóleo especial).
 

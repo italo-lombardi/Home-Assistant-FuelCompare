@@ -45,8 +45,6 @@ Fuel mapping
 Station details
 ---------------
   public_phone_number             → phone
-  is_motorway_service_station     → amenities["motorway_service_station"]
-  is_supermarket_service_station  → amenities["supermarket_service_station"]
 
 Price units
 -----------
@@ -184,7 +182,6 @@ class GbFuelfinderProvider(BaseProvider):
             "is_open",
             "opening_hours",
             "phone",
-            "amenities",
         }
     )
 
@@ -443,23 +440,6 @@ def _safe_float(value: str | None) -> float | None:
         return None
 
 
-# Boolean station-type columns exposed as amenities, keyed by amenity name.
-_AMENITY_COL: dict[str, str] = {
-    "motorway_service_station": "forecourts.is_motorway_service_station",
-    "supermarket_service_station": "forecourts.is_supermarket_service_station",
-}
-
-
-def _parse_amenities(row: dict[str, str]) -> dict[str, bool] | None:
-    """Return {amenity: bool} for the station-type flags present in the row."""
-    amenities = {
-        name: raw == "true"
-        for name, col in _AMENITY_COL.items()
-        if (raw := (row.get(col) or "").strip().lower()) in ("true", "false")
-    }
-    return amenities or None
-
-
 # CSV day column names, ordered Mon–Sun.
 _CSV_DAYS = (
     "monday",
@@ -575,6 +555,5 @@ def _parse_row(row: dict[str, str]) -> StationData:
         "is_open": None,
         "opening_hours": _parse_opening_hours(row),
         "phone": (row.get("forecourts.public_phone_number") or "").strip() or None,
-        "amenities": _parse_amenities(row),
         "source_station_id": node_id,
     }
