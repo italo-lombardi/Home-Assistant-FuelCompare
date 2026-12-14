@@ -1381,7 +1381,7 @@ async def test_setup_entry_adds_product_sensors_and_new_ones_later() -> None:
     products = [e for e in added if isinstance(e, ProductPriceSensor)]
     assert [p.name for p in products] == ["HiQ Perform+"]
     assert products[0].native_value == 2.179
-    assert products[0].unique_id == "fuelcompare_ie_30896_product_hiq_perform"
+    assert products[0].unique_id == "fuelcompare_ie_30896_product_HiQ Perform+"
     # The card matches price sensors by fuel_type — product sensors carry none.
     assert "fuel_type" not in products[0].extra_state_attributes
 
@@ -1425,3 +1425,39 @@ async def test_setup_entry_no_product_sensors_without_capability() -> None:
     added: list = []
     await async_setup_entry(hass, entry, added.extend)
     coord.async_add_listener.assert_not_called()
+
+
+async def test_product_sensors_scoped_for_scheme_2_entries() -> None:
+    """Dynamically added product sensors get provider-scoped unique_ids."""
+    from custom_components.fuelcompare_ie.const import (
+        CONF_ENTITY_ID_SCHEME,
+        CONF_PROVIDER,
+        DOMAIN,
+        ENTITY_ID_SCHEME_PROVIDER_SCOPED,
+    )
+    from custom_components.fuelcompare_ie.sensor import (
+        ProductPriceSensor,
+        async_setup_entry,
+    )
+
+    coord = _make_coordinator({"products": {}})
+    coord.provider_capabilities = frozenset({"products"})
+    coord.station_id = "30896"
+    listeners: list = []
+    coord.async_add_listener = lambda cb: listeners.append(cb) or (lambda: None)
+    entry = MagicMock()
+    entry.title = "Q8 Padula"
+    entry.entry_id = "q8s"
+    entry.data = {
+        CONF_ENTITY_ID_SCHEME: ENTITY_ID_SCHEME_PROVIDER_SCOPED,
+        CONF_PROVIDER: "it_mase",
+    }
+    hass = MagicMock()
+    hass.data = {DOMAIN: {"q8s": coord}}
+    added: list = []
+    await async_setup_entry(hass, entry, added.extend)
+
+    coord.data = {"products": {"HVO": 2.259}}
+    listeners[0]()
+    (product,) = [e for e in added if isinstance(e, ProductPriceSensor)]
+    assert product.unique_id == "fuelcompare_ie_it_mase_30896_product_HVO"

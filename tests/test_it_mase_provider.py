@@ -1947,8 +1947,6 @@ async def test_async_fetch_keeps_last_enrichment_when_detail_fails() -> None:
     data = await provider.async_fetch(session, "3464")
     assert data["phone"] == "3385443202"
     assert data["amenities"] == {"Bancomat": True}
-    # Prices fall back to the CSV, never to the cached detail payload.
-    assert data["unleaded"] == pytest.approx(1.829)
 
 
 async def test_async_fetch_successful_empty_detail_clears_enrichment() -> None:
@@ -1964,3 +1962,37 @@ async def test_async_fetch_successful_empty_detail_clears_enrichment() -> None:
     data = await provider.async_fetch(session, "3464")
     assert "phone" not in data
     assert "amenities" not in data
+
+
+async def test_async_fetch_keeps_last_live_prices_when_detail_fails() -> None:
+    """Regression (review): a failed lookup must not flip back to the older
+    daily-CSV price (false price change) while the last live price is newer."""
+    session = _session_by_url(
+        [_make_mock_response(json_data=_DETAIL_30896), _make_mock_response(status=500)]
+    )
+    provider = ItMaseProvider("3464")
+    await provider.async_fetch(session, "3464")
+    data = await provider.async_fetch(session, "3464")
+    assert data["unleaded"] == pytest.approx(1.879)  # live, not CSV 1.829
+    assert data["lastupdated"] == "2026-12-12T00:22:35+00:00"
+
+
+async def test_async_fetch_csv_wins_when_newer_than_last_live() -> None:
+    """Once the CSV is newer than the last live price, the CSV is served."""
+    old_live = {
+        "fuels": [
+            {
+                "price": 1.5,
+                "name": "Benzina",
+                "isSelf": True,
+                "insertDate": "2026-06-01T00:00:00Z",
+            }
+        ]
+    }
+    session = _session_by_url(
+        [_make_mock_response(json_data=old_live), _make_mock_response(status=500)]
+    )
+    provider = ItMaseProvider("3464")
+    await provider.async_fetch(session, "3464")
+    data = await provider.async_fetch(session, "3464")
+    assert data["unleaded"] == pytest.approx(1.829)  # CSV 2026-06-13 is newer

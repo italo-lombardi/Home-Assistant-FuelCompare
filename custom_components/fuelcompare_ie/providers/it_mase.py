@@ -602,6 +602,11 @@ class ItMaseProvider(BaseProvider):
         # so a failed lookup keeps showing them instead of going unavailable.
         # Only a successful lookup replaces (or, when empty, clears) them.
         self._last_detail: dict[str, Any] | None = None
+        # Last live (detail-API) prices + their timestamp. When a lookup fails,
+        # these beat the daily CSV while newer than it — otherwise one failed
+        # poll would flip the sensor back to yesterday's price and fire a
+        # false price change. Only a successful lookup with fuels replaces it.
+        self._last_live: tuple[dict[str, list[float]], str | None] | None = None
 
     # ── Public interface ──────────────────────────────────────────────────────
 
@@ -646,7 +651,14 @@ class ItMaseProvider(BaseProvider):
         )
 
         if live_prices:
+            self._last_live = (live_prices, live_updated)
+        csv_updated = self._extract_latest_timestamp(timestamps_data, station_id)
+        if live_prices:
             prices, last_updated = live_prices, live_updated
+        elif self._last_live is not None and (
+            csv_updated is None or (self._last_live[1] or "") > csv_updated
+        ):
+            prices, last_updated = self._last_live
         else:
             prices = price_data.get(station_id)
             if prices is None:
@@ -655,7 +667,7 @@ class ItMaseProvider(BaseProvider):
                     "Verify the station ID or check that the station is still "
                     "active."
                 )
-            last_updated = self._extract_latest_timestamp(timestamps_data, station_id)
+            last_updated = csv_updated
 
         data = _build_station_data(station_id, meta, prices, last_updated)
         if self._last_detail:

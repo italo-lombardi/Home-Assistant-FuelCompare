@@ -19,7 +19,6 @@ from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from homeassistant.util import slugify
 
 from .const import CONF_STATION_PAGE_URL, DOMAIN
 from .coordinator import FuelCompareIECoordinator
@@ -773,7 +772,8 @@ class ProductPriceSensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEnti
         self._station_id = station_id
         self._attr_name = product
         self._attr_native_unit_of_measurement = coordinator.provider_currency
-        self._attr_unique_id = f"{DOMAIN}_{station_id}_product_{slugify(product)}"
+        # Raw name, not a slug: "HiQ Perform+" and "HiQ Perform" must not collide.
+        self._attr_unique_id = f"{DOMAIN}_{station_id}_product_{product}"
         self._attr_device_info = _device_info(
             station_id, station_name, coordinator.provider_label
         )
