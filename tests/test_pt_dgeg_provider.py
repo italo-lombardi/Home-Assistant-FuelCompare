@@ -1414,7 +1414,7 @@ async def test_async_list_stations_skips_row_with_unmapped_fuel() -> None:
     """
     row_unmapped = {
         **_SEARCH_ROW_DIESEL,
-        "Combustivel": "Gasóleo especial",  # deliberately unmapped
+        "Combustivel": "Gasolina especial 95",  # deliberately unmapped
         "Preco": "1,999 €",
     }
     search_data = {"resultado": [row_unmapped]}
