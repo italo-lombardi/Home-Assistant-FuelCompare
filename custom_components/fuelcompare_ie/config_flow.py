@@ -349,8 +349,7 @@ _COUNTY_OPTIONS_BY_COUNTRY: dict[str, dict[str, str]] = {
     },
     "AU": {
         "western_australia": "Western Australia",
-        "nsw_tasmania": "NSW + ACT",
-        "tasmania": "Tasmania",
+        "nsw_tasmania": "NSW + Tasmania",
         "queensland": "Queensland",
         "victoria": "Victoria",
     },
