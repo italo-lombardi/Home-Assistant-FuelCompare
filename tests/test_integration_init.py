@@ -61,6 +61,7 @@ async def test_setup_entry_device_tracker_loaded_when_show_on_map_and_lat_lon() 
     hass.data = {}
 
     coordinator_mock = MagicMock()
+    coordinator_mock.held_data.return_value = {}
     coordinator_mock.async_config_entry_first_refresh = AsyncMock()
 
     forwarded_platforms: list = []
@@ -101,6 +102,7 @@ async def test_setup_entry_device_tracker_not_loaded_when_show_on_map_false() ->
     hass.data = {}
 
     coordinator_mock = MagicMock()
+    coordinator_mock.held_data.return_value = {}
     coordinator_mock.async_config_entry_first_refresh = AsyncMock()
 
     forwarded_platforms: list = []
@@ -142,6 +144,7 @@ async def test_setup_entry_device_tracker_not_loaded_without_lat_lon_caps() -> N
     hass.data = {}
 
     coordinator_mock = MagicMock()
+    coordinator_mock.held_data.return_value = {}
     coordinator_mock.async_config_entry_first_refresh = AsyncMock()
 
     forwarded_platforms: list = []
@@ -279,6 +282,7 @@ async def _run_setup_capturing_station_id(entry: MagicMock) -> tuple[MagicMock, 
     hass.data = {}
 
     coordinator_mock = MagicMock()
+    coordinator_mock.held_data.return_value = {}
     coordinator_mock.async_config_entry_first_refresh = AsyncMock()
 
     async def capture_forward(e, platforms):
@@ -574,6 +578,7 @@ async def test_first_refresh_failure_raises_setup_repair_after_threshold() -> No
     hass = _setup_fail_hass()
 
     coordinator_mock = MagicMock()
+    coordinator_mock.held_data.return_value = {}
     coordinator_mock.async_config_entry_first_refresh = AsyncMock(
         side_effect=ConfigEntryNotReady("boom")
     )
@@ -597,6 +602,43 @@ async def test_first_refresh_failure_raises_setup_repair_after_threshold() -> No
     assert created[0][1]["translation_key"] == "setup_failed"
 
 
+async def test_first_refresh_failure_with_held_values_loads_entry() -> None:
+    """First poll after a restart fails entirely but values are known from
+    before: the entry loads with them instead of staying not-ready, and no
+    setup failure is counted."""
+    from homeassistant.exceptions import ConfigEntryNotReady
+
+    from custom_components.fuelcompare_ie import async_setup_entry
+
+    entry = _make_entry(provider_key="ie_pumps", station_id="123")
+    hass = _setup_fail_hass()
+
+    async def capture_forward(e, platforms):
+        return None
+
+    hass.config_entries.async_forward_entry_setups = capture_forward
+
+    coordinator_mock = MagicMock()
+    coordinator_mock.held_data.return_value = {"diesel": 1.75}
+    coordinator_mock.async_config_entry_first_refresh = AsyncMock(
+        side_effect=ConfigEntryNotReady("boom")
+    )
+    coordinator_mock.provider_capabilities = frozenset()
+
+    with (
+        patch(
+            "custom_components.fuelcompare_ie.FuelCompareIECoordinator",
+            return_value=coordinator_mock,
+        ),
+        patch("custom_components.fuelcompare_ie._note_setup_failure") as noted,
+        patch("custom_components.fuelcompare_ie.async_delete_issue"),
+        patch("custom_components.fuelcompare_ie._async_install_card", AsyncMock()),
+    ):
+        assert await async_setup_entry(hass, entry) is True
+    assert coordinator_mock.data == {"diesel": 1.75}
+    noted.assert_not_called()
+
+
 async def test_successful_setup_clears_setup_failure_streak() -> None:
     """After earlier setup failures, a successful load resets the counter and
     deletes the setup_failed repair so a recovered entry goes quiet."""
@@ -614,6 +656,7 @@ async def test_successful_setup_clears_setup_failure_streak() -> None:
     hass.config_entries.async_forward_entry_setups = capture_forward
 
     coordinator_mock = MagicMock()
+    coordinator_mock.held_data.return_value = {}
     # Fail the threshold times, then succeed.
     coordinator_mock.async_config_entry_first_refresh = AsyncMock(
         side_effect=[ConfigEntryNotReady("boom")] * STALE_FETCH_INTERVAL_MULTIPLIER

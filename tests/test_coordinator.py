@@ -794,14 +794,14 @@ async def test_held_values_persist_across_restart(
     )
     with _patched_session():
         await first._async_update_data()
-    await first._store.async_save(
-        {k: [v, seen] for k, (v, seen) in first._held.items()}
-    )
+    await first._store.async_save(first._stored())
 
     second = FuelCompareIECoordinator(
         hass, _StubProvider(data={"diesel": None}), "s1", entry
     )
     await second._async_setup()
+    assert second.last_successful_fetch == first.last_successful_fetch
+    assert second.held_data() == {"diesel": 1.75, "phone": "123"}
     with _patched_session():
         data = await second._async_update_data()
     assert data == {"diesel": 1.75, "phone": "123"}
@@ -816,18 +816,41 @@ async def test_async_setup_ignores_bad_store_and_no_entry(
     hass_storage["fuelcompare_ie.held.bad1"] = {
         "version": 1,
         "key": "fuelcompare_ie.held.bad1",
-        "data": {"diesel": [1.75, 0], "broken": "x", "short": [1]},
+        "data": {
+            "held": {"diesel": [1.75, 0], "broken": "x", "short": [1]},
+            "last_successful_fetch": "bad",
+        },
     }
     entry = MockConfigEntry(domain="fuelcompare_ie", entry_id="bad1")
     coordinator = FuelCompareIECoordinator(hass, _StubProvider(), "s1", entry)
     await coordinator._async_setup()
     assert coordinator._held == {"diesel": (1.75, 0.0)}
+    assert coordinator.last_successful_fetch is None
+    assert coordinator._stored() == {
+        "held": {"diesel": [1.75, 0.0]},
+        "last_successful_fetch": None,
+    }
 
     empty = FuelCompareIECoordinator(
         hass, _StubProvider(), "s1", MockConfigEntry(domain="fuelcompare_ie")
     )
     await empty._async_setup()  # nothing stored yet
     assert empty._held == {}
+
+    hass_storage["fuelcompare_ie.held.ts1"] = {
+        "version": 1,
+        "key": "fuelcompare_ie.held.ts1",
+        "data": {"last_successful_fetch": 100},
+    }
+    ts_only = FuelCompareIECoordinator(
+        hass,
+        _StubProvider(),
+        "s1",
+        MockConfigEntry(domain="fuelcompare_ie", entry_id="ts1"),
+    )
+    await ts_only._async_setup()
+    assert ts_only._held == {}
+    assert ts_only.last_successful_fetch.timestamp() == 100
 
     no_entry = _coordinator(hass, _StubProvider())
     await no_entry._async_setup()

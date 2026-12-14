@@ -203,7 +203,9 @@ enrichment lookups) must report a failed part as `None` and keep going:
 - The coordinator holds the last value for you: a field that was non-`None` and
   comes back `None` or missing keeps its last value — prices (`FUEL_PRICE_KEYS`
   and `products`) for at most 5 poll intervals, every other field until a poll
-  provides a new value.
+  provides a new value. Held values persist per entry across restarts; if the
+  first poll after a restart fails entirely, the entry still loads with them
+  (`Data Fetch Problem` on) instead of staying "not ready".
 - Raise `ProviderError` only when nothing usable came back (the poll as a
   whole failed). Do not raise because one sub-request failed.
 - Log a WARNING for a failing sub-request once per failure streak, not on every

@@ -265,7 +265,7 @@ A failure never blanks a value that was already known. The same rules apply to e
 |---|---|
 | The whole poll (source down, timeout, HTTP error) | Every entity keeps its last value. `Data Fetch Problem` turns on. |
 | Part of a poll (one fuel's request, a station-details lookup) | The missing field keeps its last value: **prices for up to 5 poll intervals**, other fields (phone, website, amenities, brand, …) until the source sends a new value. |
-| A Home Assistant restart | Held values are restored, so a failure on the first poll after a restart doesn't blank them either. |
+| A Home Assistant restart | Held values and the last successful fetch time are restored. If the first poll after the restart fails, partly or entirely, entities still show their last values and `Data Fetch Problem` turns on. |
 
 A price that stays missing for more than 5 poll intervals goes `unavailable`: the source has most likely stopped listing that fuel. The source can't tell the integration *why* a value is missing, so a fuel a station really stopped selling also takes up to 5 polls to disappear.
 

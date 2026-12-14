@@ -113,12 +113,32 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
         if self._store is None:
             return
         stored = await self._store.async_load()
-        if isinstance(stored, dict):
+        if not isinstance(stored, dict):
+            return
+        held = stored.get("held")
+        if isinstance(held, dict):
             self._held = {
                 key: (item[0], float(item[1]))
-                for key, item in stored.items()
+                for key, item in held.items()
                 if isinstance(item, list) and len(item) == 2
             }
+        last = stored.get("last_successful_fetch")
+        if isinstance(last, (int, float)):
+            self.last_successful_fetch = dt_util.utc_from_timestamp(last)
+
+    def _stored(self) -> dict:
+        """Payload persisted to the Store (read at save time)."""
+        last = self.last_successful_fetch
+        return {
+            "held": {key: [value, seen] for key, (value, seen) in self._held.items()},
+            "last_successful_fetch": last.timestamp() if last else None,
+        }
+
+    def held_data(self) -> StationData:
+        """The last known values, for when the first poll after a restart fails
+        entirely: the entry loads with them instead of every entity going
+        unavailable (expired prices are dropped, as for a partial failure)."""
+        return self._hold_missing({})
 
     def _hold_missing(self, data: StationData) -> StationData:
         """Fill fields a partially failed poll left empty with their last value.
@@ -143,8 +163,7 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
                 continue
             merged[key] = value
         if self._store is not None:
-            held = {key: [value, seen] for key, (value, seen) in self._held.items()}
-            self._store.async_delay_save(lambda: held, 10)
+            self._store.async_delay_save(self._stored, 10)
         return merged  # type: ignore[return-value]
 
     async def async_shutdown(self) -> None:

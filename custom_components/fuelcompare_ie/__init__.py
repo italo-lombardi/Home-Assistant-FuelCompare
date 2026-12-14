@@ -339,11 +339,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await coordinator.async_config_entry_first_refresh()
     except ConfigEntryNotReady:
-        # First poll failed: the entry will not load this cycle. Count it so a
-        # persistently broken-from-boot entry (where each retry rebuilds the
-        # coordinator and resets its streak) still surfaces a repair.
-        _note_setup_failure(hass, entry, provider.LABEL)
-        raise
+        held = coordinator.held_data()
+        if not held:
+            # First poll failed and nothing is known yet: the entry will not
+            # load this cycle. Count it so a persistently broken-from-boot
+            # entry (each retry rebuilds the coordinator and resets its streak)
+            # still surfaces a repair.
+            _note_setup_failure(hass, entry, provider.LABEL)
+            raise
+        # First poll after a restart failed, but values are known from before:
+        # load with them (Data Fetch Problem stays on, last_update_success is
+        # False) and keep polling on the normal interval, like any failed poll.
+        _LOGGER.warning(
+            "First poll for %s failed; showing the last known values", entry.title
+        )
+        coordinator.data = held
 
     hass.data[DOMAIN][entry.entry_id] = coordinator
     # Loaded cleanly — drop any setup-failure streak/repair from earlier retries.

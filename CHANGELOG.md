@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Italy: Premium Diesel** sensor (Blue Diesel, Hi-Q Diesel, Supreme Diesel, …).
 
 ### Fixed
-- **Values no longer go unavailable when part of a poll fails**, for every provider (13 providers could blank a fuel price or a field, e.g. when one fuel's request failed). The last value is kept: prices for up to 5 poll intervals, other fields until replaced, also across restarts. See [Behaviour during fetch failures](README.md#behaviour-during-fetch-failures).
+- **Values no longer go unavailable when part of a poll fails**, for every provider (13 providers could blank a fuel price or a field, e.g. when one fuel's request failed). The last value is kept: prices for up to 5 poll intervals, other fields until replaced, also across restarts (even when the source is down at startup). See [Behaviour during fetch failures](README.md#behaviour-during-fetch-failures).
 - **Italy: prices are live.** They now come from MIMIT's per-station data instead of the daily file, which lagged up to ~32 hours.
 - **Italy: Premium Unleaded** now fills (Blue Super, HiQ Perform+, Shell V-Power, …); it was always unavailable.
 - **Italy: Amenities** now shows the station's services; it was always unavailable.
