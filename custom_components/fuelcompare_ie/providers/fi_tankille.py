@@ -22,23 +22,30 @@ Content-Type: application/json
 Body (JSON selection query selecting the most recent time period):
 {
   "query": [
-    {"code": "Hyödyke", "selection": {"filter": "item", "values": ["A", "B", "D", "E"]}},
-    {"code": "Tiedot",  "selection": {"filter": "item", "values": ["hinta"]}}
+    {"code": "energia_22_20200205",
+     "selection": {"filter": "item", "values": ["A", "B", "C", "E"]}},
+    {"code": "contentscode", "selection": {"filter": "item", "values": ["hinta"]}}
   ],
   "response": {"format": "json-stat2"}
 }
 
-Variable codes:
-  Hyödyke (commodity):
-    A  — Motor petrol 95 E10 (EUR/litre, consumer price incl. VAT)
-    B  — Diesel (EUR/litre, consumer price incl. VAT)
-    D  — Light fuel oil (EUR/litre)
-    E  — Renewable diesel HVO100 (EUR/litre)
-  Tiedot (measure):
-    kuluttajahinta — consumer price in EUR/litre
+Variable codes (verified against the live table metadata, GET on the URL,
+2026-12-14; the measure dimension was renamed Tiedot → contentscode, which
+made the old query fail with HTTP 400):
+  energia_22_20200205 (fuel):
+    A  — Motor gasoline 95 E10, c/l
+    B  — Diesel fuel, c/l
+    C  — Light fuel oil, c/l
+    D  — Light fuel oil, EUR/MWh (NOT requested: energy unit, not per litre)
+    E  — Renewable diesel, c/l
+  contentscode (information):
+    hinta — price (consumer price incl. VAT)
+  timeperiod_m (month), e.g. 2026M09
   dataset.dimension — axis metadata (includes the time dimension labels)
   dataset.value     — flat array of float values in row-major order
-                      (commodity × time); NaN represented as null.
+                      (dimension order given by dataset.id); null = no data.
+  dataset.updated   — table publication timestamp (ISO 8601 UTC), used as
+                      lastupdated.
 
 Price normalisation
 -------------------
@@ -47,9 +54,9 @@ The > 10 → /100 conversion in _parse_price converts to EUR/litre.
 
 StationData mapping
 -------------------
-  A (95 E10)          → unleaded, e10   (same price stored under both keys)
+  A (95 E10)          → e10
   B (diesel)          → diesel
-  D (light fuel oil)  → kerosene
+  C (light fuel oil)  → kerosene
   E (renewable diesel)→ premium_diesel  (closest StationData key)
 
 CONFIG_MODE = 'location': no per-station selection; the single "station" is
@@ -79,11 +86,12 @@ _API_URL = "https://pxdata.stat.fi/PXWeb/api/v1/en/StatFin/ehi/12ge.px"
 # The PxWeb variable code for the commodity dimension.
 _DIM_COMMODITY = "energia_22_20200205"
 # The PxWeb variable code for the measure dimension.
-_DIM_MEASURE = "Tiedot"
+_DIM_MEASURE = "contentscode"
 
 # Commodity codes to request from the API.
-# A = 95E10 petrol, B = Diesel, D = Light fuel oil, E = Renewable diesel HVO100
-_COMMODITY_CODES: list[str] = ["A", "B", "D", "E"]
+# A = 95E10 petrol, B = Diesel, C = Light fuel oil (c/l), E = Renewable diesel.
+# D is light fuel oil in EUR/MWh — wrong unit, never request it.
+_COMMODITY_CODES: list[str] = ["A", "B", "C", "E"]
 
 # The PxWeb measure code for consumer price (EUR/litre, incl. VAT).
 _MEASURE_CODE = "hinta"
@@ -166,9 +174,9 @@ def _extract_prices_from_jsonstat2(payload: dict[str, Any]) -> dict[str, float |
       dataset.dimension.<dim>.category.index  — ordered mapping of code→position
       dataset.value                           — flat row-major array
 
-    Dimensions are ordered as they appear in the query: commodity × measure × time.
-    Since we request only one measure (hinta), the effective shape is:
-      (len(commodities),  len(time_periods))
+    Dimension order is given by dataset.id (the live API returns
+    time × commodity × measure).  Since we request only one measure (hinta),
+    the effective shape is 2-D: commodity × time in either order.
 
     We iterate from the most recent time period backwards and return the first
     non-null value for each commodity.
@@ -262,7 +270,6 @@ class FiTankilleProvider(BaseProvider):
 
     COUNTRY = "FI"
     PROVIDER_KEY = "fi_tankille"
-    DISABLED = True  # 0.7.0: upstream broken — disable until fixed
     LABEL = "Statistics Finland — National Average (Finland)"
     CONFIG_MODE = "location"
     STATION_LOOKUP_MODE = "location_search"
@@ -347,7 +354,7 @@ class FiTankilleProvider(BaseProvider):
             "light_fuel_oil=%s renewable_diesel=%s",
             prices.get("A"),
             prices.get("B"),
-            prices.get("D"),
+            prices.get("C"),
             prices.get("E"),
         )
 
@@ -359,12 +366,13 @@ class FiTankilleProvider(BaseProvider):
                 "A"
             ),  # 95 E10 — Finland standard name (intentional, not "unleaded")
             "diesel": prices.get("B"),
-            "kerosene": prices.get("D"),
+            "kerosene": prices.get("C"),
             "premium_diesel": prices.get("E"),
             "name": "Finland — National Average",
             "latitude": self._latitude,
             "longitude": self._longitude,
-            "lastupdated": None,  # PxWeb does not return a per-row timestamp
+            # Table publication time (ISO 8601 UTC); PxWeb has no per-row stamp.
+            "lastupdated": (payload.get("dataset") or payload).get("updated"),
             "source_station_id": _NATIONAL_STATION_ID,
         }
         return data

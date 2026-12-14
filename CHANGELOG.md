@@ -8,24 +8,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### ⚠️ Upgrade notes
+- **carbu.com Luxembourg: entries created before 0.7.0 must be added again.** Their station IDs no longer exist on carbu.com. Delete the old entry and its unavailable entities (including Brand and Last Updated), then run the location search.
 - **Saurida (Lithuania): the Premium Diesel sensor is removed.** It never had a value: the column it was meant for is marked farm diesel, not a premium grade. Delete the unavailable entity.
 
 ### What's new
+- **New: Malaysia (data.gov.my, Ministry of Finance)** — official weekly RON95, RON97 and diesel prices, for Peninsular and East Malaysia.
+- **Back: Finland (Statistics Finland), Portugal (DGEG) and carbu.com Luxembourg**, disabled since 0.7.0. Their sources changed and the providers are updated to match. Finland now shows E10, diesel, renewable diesel (as Premium Diesel) and light fuel oil per litre, plus a real Last Updated.
 - **Italy (MIMIT): one sensor per extra product** a station sells (e.g. HiQ Perform+, HVO), named as MIMIT publishes it. New products appear on their own; products the station stops selling go unavailable.
 - **Italy: Premium Diesel** sensor (Blue Diesel, Hi-Q Diesel, Supreme Diesel, …).
+- **Italy: Opening Hours, Working Hours and Is Open**, from the hours the station reports to MIMIT. Many stations don't report them; those sensors stay unknown.
 
 ### Fixed
 - **Values no longer go unavailable when part of a poll fails**, for every provider (13 providers could blank a fuel price or a field, e.g. when one fuel's request failed). The last value is kept: prices for up to 5 poll intervals, other fields until replaced, also across restarts (even when the source is down at startup). See [Behaviour during fetch failures](https://github.com/italo-lombardi/Home-Assistant-FuelCompare#behaviour-during-fetch-failures).
 - **Italy: prices are live.** They now come from MIMIT's per-station data instead of the daily file, which lagged up to ~32 hours.
+- **Italy: much less data per poll.** The two MIMIT files (~7.5 MB) are downloaded once a day and shared by all Italian stations, instead of by every station on every poll. Live prices keep updating when those files are down.
 - **Italy: Premium Unleaded** now fills (Blue Super, HiQ Perform+, Shell V-Power, …); it was always unavailable.
 - **Italy: Amenities** now shows the station's services; it was always unavailable.
 - **Italy: Price Last Updated** was 1 hour late in winter and 2 hours in summer.
 - **Price Change** now keeps the last real move until the price moves again; it used to reset to "unchanged" on the next poll.
+- **Price changed event:** if Home Assistant restarts while a source is down, the first good poll compares against the last known price, so a real move during the outage now fires the event.
 - **EC Weekly Oil Bulletin** checks for a new bulletin every 6 hours; it could be up to 7 days late.
 - **Czech Republic: price caps update again.** They now come straight from the Ministry of Finance page; the mirror used before stopped updating in July 2026. If the page stops updating, the provider reports an error instead of showing old caps.
 - **Croatia: the station picker** no longer matches counties by partial name.
 - **Mexico:** reading the national station list no longer briefly freezes Home Assistant.
 - **Malta and Moldova: Last Updated** now shows the source's publication date; it was always unknown.
+- **Portugal:** a station with no prices now shows as a failed update instead of silent empty sensors.
+- **carbu.com (Belgium, Luxembourg):** accented names and addresses show correctly (e.g. "Rue de Trèves", not "Rue de Tr ves").
+- **Malta:** reading the EC bulletin no longer briefly freezes Home Assistant.
 
 ## [0.8.1] - 2026-12-11
 

@@ -39,6 +39,7 @@ from .md_fuel import MdFuelProvider
 from .me_fuel import MeFuelProvider
 from .mt_fuel import MtFuelProvider
 from .mx_cre import MxCreProvider
+from .my_datagovmy import MyDatagovmyProvider
 from .nl_anwb import NlAnwbProvider
 from .nl_pompwijzer import NlPompwijzerProvider
 from .no_drivstoff import NoDrivstoffProvider
@@ -97,6 +98,7 @@ PROVIDER_REGISTRY: dict[str, type[BaseProvider]] = {
     CaQcProvider.PROVIDER_KEY: CaQcProvider,
     # ── Asia ──────────────────────────────────────────────────────────────────
     KrOpinetProvider.PROVIDER_KEY: KrOpinetProvider,
+    MyDatagovmyProvider.PROVIDER_KEY: MyDatagovmyProvider,
     # ── Cross-country / aggregated ────────────────────────────────────────────
     EuOilBulletinProvider.PROVIDER_KEY: EuOilBulletinProvider,
 }
@@ -150,6 +152,7 @@ _all_provider_keys = [
     CaQcProvider.PROVIDER_KEY,
     EuOilBulletinProvider.PROVIDER_KEY,
     KrOpinetProvider.PROVIDER_KEY,
+    MyDatagovmyProvider.PROVIDER_KEY,
 ]
 assert len(_all_provider_keys) == len(set(_all_provider_keys)), (
     f"Duplicate PROVIDER_KEY detected: "

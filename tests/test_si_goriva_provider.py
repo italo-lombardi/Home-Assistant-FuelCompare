@@ -11,7 +11,6 @@ from custom_components.fuelcompare_ie.providers.base import ProviderError
 from custom_components.fuelcompare_ie.providers.si_goriva import (
     _FRANCHISE_URL,
     _HEADERS,
-    _PRICE_KEY_MAP,
     _SEARCH_URL,
     SiGorivaProvider,
     _haversine_km,
@@ -583,28 +582,6 @@ def test_parse_station_all_capability_keys_present() -> None:
 # ---------------------------------------------------------------------------
 # _parse_station — diesel key is "dizel" not "diesel" (critical correctness)
 # ---------------------------------------------------------------------------
-
-
-def test_price_key_map_diesel_is_dizel() -> None:
-    """_PRICE_KEY_MAP maps 'dizel' (Slovenian) to 'diesel' — not 'diesel'."""
-    assert "dizel" in _PRICE_KEY_MAP
-    assert _PRICE_KEY_MAP["dizel"] == "diesel"
-    assert "diesel" not in _PRICE_KEY_MAP
-
-
-def test_price_key_map_95_is_unleaded() -> None:
-    """_PRICE_KEY_MAP maps '95' to 'unleaded'."""
-    assert _PRICE_KEY_MAP["95"] == "unleaded"
-
-
-def test_price_key_map_98_is_premium_unleaded() -> None:
-    """_PRICE_KEY_MAP maps '98' to 'premium_unleaded'."""
-    assert _PRICE_KEY_MAP["98"] == "premium_unleaded"
-
-
-def test_price_key_map_lpg_key() -> None:
-    """_PRICE_KEY_MAP maps 'avtoplin-lpg' to 'lpg'."""
-    assert _PRICE_KEY_MAP["avtoplin-lpg"] == "lpg"
 
 
 def test_parse_station_ignores_english_diesel_key() -> None:

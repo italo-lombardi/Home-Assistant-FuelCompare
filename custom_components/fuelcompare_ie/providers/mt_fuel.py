@@ -18,7 +18,9 @@ Approach
 2. If the GUID cannot be scraped, fall back to _FALLBACK_XLSX_URL (the
    last known-good URL with GUID 264c2d0f-…).
 3. Download the XLSX (binary, typically 200–400 KB).
-4. Parse with openpyxl (read_only mode, no charts needed).
+4. Parse with openpyxl (read_only mode, no charts needed).  The whole
+   workbook read (load + lazy row iteration) runs in a worker thread via
+   asyncio.to_thread, so no XML parsing happens on the event loop.
 5. Search for the "Malta" row.  Columns are:
      A: Country name
      B: Euro-super 95 (EUR/1000L)
@@ -59,7 +61,6 @@ Currency: EUR/litre.
 from __future__ import annotations
 
 import asyncio
-import functools
 import io
 import logging
 import re
@@ -474,6 +475,15 @@ def _parse_price_cell(cell_value: Any) -> float | None:
 
 
 async def _parse_malta_row(xlsx_bytes: bytes) -> dict[str, Any] | None:
+    """Run _read_malta_row in a worker thread, off the event loop.
+
+    openpyxl read_only mode parses the sheet XML lazily inside iter_rows, so
+    the load and the row loop must both run in the thread, not just the load.
+    """
+    return await asyncio.to_thread(_read_malta_row, xlsx_bytes)
+
+
+def _read_malta_row(xlsx_bytes: bytes) -> dict[str, Any] | None:
     """Parse the EU Oil Bulletin XLSX and extract Malta's fuel prices.
 
     Opens the XLSX in read-only mode (no chart evaluation), iterates rows
@@ -509,15 +519,7 @@ async def _parse_malta_row(xlsx_bytes: bytes) -> dict[str, Any] | None:
         )
         raise
 
-    wb = await asyncio.get_running_loop().run_in_executor(
-        None,
-        functools.partial(
-            openpyxl.load_workbook,
-            io.BytesIO(xlsx_bytes),
-            read_only=True,
-            data_only=True,
-        ),
-    )
+    wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), read_only=True, data_only=True)
 
     try:
         # Use the first sheet; bulletins typically have one data sheet.

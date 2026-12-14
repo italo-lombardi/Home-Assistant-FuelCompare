@@ -15,6 +15,7 @@ key skip unless the key's env var (e.g. ``AU_VIC_API_KEY``) is set.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import UTC, datetime, timedelta
 
@@ -65,6 +66,7 @@ from custom_components.fuelcompare_ie.providers.md_fuel import MdFuelProvider
 from custom_components.fuelcompare_ie.providers.me_fuel import MeFuelProvider
 from custom_components.fuelcompare_ie.providers.mt_fuel import MtFuelProvider
 from custom_components.fuelcompare_ie.providers.mx_cre import MxCreProvider
+from custom_components.fuelcompare_ie.providers.my_datagovmy import MyDatagovmyProvider
 from custom_components.fuelcompare_ie.providers.nl_anwb import NlAnwbProvider
 from custom_components.fuelcompare_ie.providers.nl_pompwijzer import (
     NlPompwijzerProvider,
@@ -73,6 +75,7 @@ from custom_components.fuelcompare_ie.providers.no_drivstoff import (
     NoDrivstoffProvider,
 )
 from custom_components.fuelcompare_ie.providers.pl_benzyna import PlBenzynaProvider
+from custom_components.fuelcompare_ie.providers.pt_dgeg import PtDgegProvider
 from custom_components.fuelcompare_ie.providers.ro_monitorulpreturilor import (
     RoMonitorulPreturilorProvider,
 )
@@ -129,21 +132,33 @@ async def test_es_minetur_madrid(session) -> None:
 async def test_fi_tankille_national(session) -> None:
     prov = FiTankilleProvider("FI", latitude=60.1699, longitude=24.9384)
     data = await prov.async_fetch(session, "FI")
-    assert any(
-        data.get(k) is not None for k in ("unleaded", "diesel", "e10", "kerosene")
-    ), f"FI Tankille: no fuel prices in national average ({data})"
+    # Pre-fix the query used the renamed 'Tiedot' dimension → HTTP 400, and
+    # requested D (fuel oil in EUR/MWh) as kerosene. Assert every fuel is a
+    # plausible EUR/l price and the table stamp is recent.
+    for key in ("e10", "diesel", "kerosene", "premium_diesel"):
+        price = data.get(key)
+        assert price is not None and 0.8 < price < 4.0, f"FI {key}={price}: {data}"
+    stamp = datetime.fromisoformat(str(data.get("lastupdated")).replace("Z", "+00:00"))
+    assert datetime.now(UTC) - stamp < timedelta(days=200), data
 
 
 # ── LU: carbu.com Luxembourg — Luxembourg City ──────────────────────────────
-@pytest.mark.skipif(
-    LuCarbuProvider.DISABLED, reason="provider disabled pending upstream fix"
-)
 async def test_lu_carbu_luxembourg_city(session) -> None:
+    # Pre-fix the JSON endpoint parsed to 0 stations; the HTML listing path
+    # must yield Lux City stations and a priced fetch for a picked station.
     prov = LuCarbuProvider("", latitude=49.6116, longitude=6.1319, radius_km=10.0)
     stations = await prov.async_list_stations(
         session, lat=49.6116, lng=6.1319, radius_km=10.0
     )
-    assert stations, "LU carbu: no Luxembourg City stations"
+    assert len(stations) >= 5, f"LU carbu: too few Lux City stations ({stations})"
+    for sid, _ in stations[:3]:
+        data = await prov.async_fetch(session, sid)
+        assert 49.4 < data["latitude"] < 50.2, data
+        assert 5.7 < data["longitude"] < 6.6, data
+        if any(0.3 < (data.get(k) or 0) < 5 for k in ("diesel", "unleaded", "lpg")):
+            break
+    else:
+        pytest.fail("LU carbu: no priced station among the first three")
 
 
 # ── LU: petrol.lu official max prices — national ────────────────────────────
@@ -588,6 +603,28 @@ async def test_it_mase_live_premium_products_amenities(session) -> None:
     assert str(data.get("lastupdated", "")).endswith("+00:00"), data
 
 
+async def test_it_mase_opening_hours_and_shared_csv_cache(session) -> None:
+    """Station 56628 (Shell Roma) publishes Mon-Sat split-shift hours; the
+    detail API orariapertura must become an OSM string. A second entry then
+    fetches without re-downloading the ~7.5 MB CSVs (shared daily cache)."""
+    from custom_components.fuelcompare_ie.providers import it_mase
+
+    it_mase._CSV_CACHE.clear()
+    # MIMIT's detail API sometimes answers empty under parallel smoke load.
+    for _ in range(3):
+        data = await ItMaseProvider("56628").async_fetch(session, "56628")
+        if hours := data.get("opening_hours"):
+            break
+        await asyncio.sleep(2)
+    assert hours and hours.startswith("Mo-"), f"IT MASE 56628: hours {hours!r}"
+    assert "," in hours, f"IT MASE 56628: split shift lost: {hours!r}"
+    stamps = {url: entry[0] for url, entry in it_mase._CSV_CACHE.items()}
+    assert set(stamps) == {it_mase._PRICE_URL, it_mase._META_URL}, stamps
+    data2 = await ItMaseProvider("30896").async_fetch(session, "30896")
+    assert data2.get("name"), data2
+    assert {u: e[0] for u, e in it_mase._CSV_CACHE.items()} == stamps
+
+
 async def test_it_mase_premium_names_still_in_live_feed(session) -> None:
     """The premium mapping is an explicit list of MIMIT product names; flag
     renames (a renamed grade silently drops out of Premium sensors)."""
@@ -700,6 +737,33 @@ async def test_si_goriva_ljubljana(session) -> None:
     )
 
 
+# ── PT: DGEG — Lisbon ───────────────────────────────────────────────────────
+async def test_pt_dgeg_lisbon(session) -> None:
+    from custom_components.fuelcompare_ie.providers.base import ProviderError
+
+    prov = PtDgegProvider("", latitude=38.7223, longitude=-9.1393, radius_km=5.0)
+    stations = await prov.async_list_stations(
+        session, lat=38.7223, lng=-9.1393, radius_km=5.0
+    )
+    # Unfiltered PesquisarPostos returns only 50 GPL rows nationwide, leaving
+    # Lisbon (hundreds of stations) near-empty; the fuel filter + page size
+    # must surface the full list.
+    assert len(stations) >= 20, f"PT DGEG: only {len(stations)} Lisbon stations"
+    for sid, _label in stations[:5]:
+        try:
+            data = await prov.async_fetch(session, sid)
+        except ProviderError:
+            continue  # no mapped price at this station: now raises, not empty
+        if data.get("diesel") or data.get("unleaded"):
+            break
+    else:
+        pytest.fail("PT DGEG: no priced station among first 5 Lisbon results")
+    assert 0.5 < (data["diesel"] or data["unleaded"]) < 5.0, data
+    # Known station (Calços-Martingança, Leiria).
+    known = await prov.async_fetch(session, "79063")
+    assert known["diesel"] is not None, f"PT DGEG: 79063 has no diesel ({known})"
+
+
 # ── national / global_list providers (single national record per country) ──────
 #
 # These have STATION_LOOKUP_MODE='global_list': no per-station spatial search.
@@ -763,13 +827,43 @@ async def test_md_fuel_national(session) -> None:
 
 # ── MT: government-set national prices ──────────────────────────────────────
 async def test_mt_fuel_national(session) -> None:
+    import threading
+    from unittest.mock import patch
+
+    from custom_components.fuelcompare_ie.providers import mt_fuel
+
+    # The real bulletin's lazy read_only row parse must run off the loop thread.
+    row_threads: set[int] = set()
+    real_parse = mt_fuel._parse_price_cell
+
+    def _parse(value):
+        row_threads.add(threading.get_ident())
+        return real_parse(value)
+
     prov = MtFuelProvider()
-    data = await prov.async_fetch(session, "MT")
+    with patch.object(mt_fuel, "_parse_price_cell", _parse):
+        data = await prov.async_fetch(session, "MT")
     assert any(data.get(k) is not None for k in _PRICE_KEYS), (
         f"MT fuel: no national prices ({data})"
     )
     # Weekly EC bulletin: allow for a skipped week or a holiday break.
     _assert_recent(data["lastupdated"], days=21, label="MT fuel")
+    assert row_threads and threading.get_ident() not in row_threads, (
+        "MT fuel: XLSX row parse ran on the event loop thread"
+    )
+
+
+# ── MY: data.gov.my MOF weekly level prices, Peninsular + East ──────────────
+@pytest.mark.parametrize("station_id", ["MY", "MY-EAST"])
+async def test_my_datagovmy_national(session, station_id) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    data = await MyDatagovmyProvider().async_fetch(session, station_id)
+    for key in ("unleaded", "premium_unleaded", "diesel"):
+        assert 1 < (data[key] or 0) < 10, f"MY {station_id}: bad {key} ({data})"
+    # Weekly Thursday publication: the newest level row is < 14 days old.
+    age = datetime.now(UTC) - datetime.fromisoformat(data["lastupdated"])
+    assert timedelta(0) <= age < timedelta(days=14), f"MY stale ({data})"
 
 
 # ── PL: benzyna.pl national average ─────────────────────────────────────────

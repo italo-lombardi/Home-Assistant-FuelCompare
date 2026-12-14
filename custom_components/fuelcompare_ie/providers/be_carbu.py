@@ -85,6 +85,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+from html import unescape
 from typing import Any, ClassVar
 
 from aiohttp import ClientResponseError, ClientSession, ClientTimeout
@@ -219,6 +220,11 @@ def _extract_price_from_text(text: str) -> float | None:
 _OPEN_TAG_RE = re.compile(r"""<[a-zA-Z](?:[^>"']|"[^"]*"|'[^']*')*>""")
 
 
+def _unescape(text: str) -> str:
+    """Decode HTML entities (Tr&egrave;ves -> Trèves); &nbsp; becomes a space."""
+    return unescape(text).replace("\xa0", " ").strip()
+
+
 def _parse_station_html(html: str, fuel_key: str) -> list[dict[str, Any]]:
     """Parse the carbu.com station listing HTML.
 
@@ -314,14 +320,10 @@ def _parse_station_html(html: str, fuel_key: str) -> list[dict[str, Any]]:
             lng = None
 
         price: float | None = _extract_price_from_text(price_raw) if price_raw else None
-        name: str | None = (
-            re.sub(r"&[a-zA-Z]+;", " ", name_raw).strip() if name_raw else None
-        )
+        name: str | None = _unescape(name_raw) if name_raw else None
         # carbu.com separates street and postcode/city with <br/> — render as ", ".
         address: str | None = (
-            re.sub(
-                r"&[a-zA-Z]+;", " ", re.sub(r"\s*<br\s*/?>\s*", ", ", address_raw)
-            ).strip()
+            _unescape(re.sub(r"\s*<br\s*/?>\s*", ", ", address_raw))
             if address_raw
             else None
         )

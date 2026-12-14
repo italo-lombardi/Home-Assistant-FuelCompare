@@ -726,6 +726,45 @@ async def test_async_fetch_raises_on_non_200() -> None:
         await provider.async_fetch(session, _STATION_ID)
 
 
+async def test_async_fetch_raises_when_no_price_parsed() -> None:
+    """async_fetch raises ProviderError when every mapped price is None."""
+    resultado = {
+        **_RESULTADO,
+        "Combustiveis": [
+            {"TipoCombustivel": "Gasóleo especial", "Preco": "1,999 €/litro"},
+            {"TipoCombustivel": "Gasóleo simples", "Preco": None},
+        ],
+    }
+    resp = _make_mock_response(
+        200, json_data={**_GET_POSTO_SUCCESS, "resultado": resultado}
+    )
+    session = _make_session(resp)
+
+    provider = PtDgegProvider(_STATION_ID)
+
+    with pytest.raises(ProviderError, match="no fuel prices"):
+        await provider.async_fetch(session, _STATION_ID)
+
+
+async def test_async_fetch_succeeds_with_single_price() -> None:
+    """async_fetch succeeds when only one mapped fuel has a price."""
+    resultado = {**_RESULTADO, "Combustiveis": [_COMBUSTIVEIS[3]]}
+    resp = _make_mock_response(
+        200, json_data={**_GET_POSTO_SUCCESS, "resultado": resultado}
+    )
+    session = _make_session(resp)
+
+    data = await PtDgegProvider(_STATION_ID).async_fetch(session, _STATION_ID)
+
+    assert data["lpg"] == pytest.approx(0.799)
+    assert data["diesel"] is None
+
+
+def test_provider_enabled() -> None:
+    """PtDgegProvider is enabled again (upstream restored)."""
+    assert PtDgegProvider.DISABLED is False
+
+
 async def test_async_fetch_raises_on_api_status_false() -> None:
     """async_fetch raises ProviderError when API returns status=False."""
     failure_response = {
@@ -927,16 +966,22 @@ async def test_async_list_stations_sends_search_url() -> None:
     assert "PesquisarPostos" in call_url
 
 
-async def test_async_list_stations_sends_qtd_5000_param() -> None:
-    """async_list_stations sends qtd=5000 to the search endpoint."""
+async def test_async_list_stations_sends_fuel_filter_and_page_size() -> None:
+    """async_list_stations filters to mapped fuels and asks for one big page.
+
+    Without idsTiposComb/qtdPorPagina DGEG returns 50 GPL-only rows nationwide.
+    """
     resp = _make_mock_response(200, json_data=_SEARCH_SUCCESS)
     session = _make_session(resp)
 
     provider = PtDgegProvider(_STATION_ID)
     await provider.async_list_stations(session)
 
-    call_kwargs = session.get.call_args[1]
-    assert call_kwargs["params"]["qtd"] == 5000
+    params = session.get.call_args[1]["params"]
+    assert params["idsTiposComb"] == "2101,3201,3400,1120"
+    assert params["qtdPorPagina"] == 20000
+    assert params["pagina"] == 1
+    assert "qtd" not in params
 
 
 async def test_async_list_stations_passes_ssl_context() -> None:

@@ -29,6 +29,16 @@ Prices come from the live osservaprezzi detail API when it answers (the
 daily CSV is an extract of the previous day and lags up to ~32 h); the CSV
 is the fallback.
 
+The two CSVs (~7.5 MB) are cached at module level, shared by every entry and
+re-downloaded at most once a day. A failed download serves the cached copy;
+with no cache at all, a working detail API still yields live prices plus its
+name/brand/address (no coordinates or province until the CSVs load).
+
+Opening hours come from the detail API ``orariapertura`` list
+(giornoSettimanaId 1..7 = Mon..Sun; 8 = holidays, ignored) and are exposed as
+an OSM opening_hours string, e.g. "Mo-Sa 08:00-12:30,15:30-18:30". H24 days
+are "00:00-24:00", closed days "off"; not-communicated days are omitted.
+
 isSelf: "0" = attended / full-service; "1" = self-service.
 When both variants exist for the same fuel type, the cheapest price wins
 (self-service is typically 10–20 c/L cheaper than attended).
@@ -43,6 +53,7 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
+import time
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 from zoneinfo import ZoneInfo
@@ -51,6 +62,7 @@ from aiohttp import ClientSession, ClientTimeout
 
 from ..const import API_TIMEOUT, UA_HEADER
 from ._geo import haversine_km as _haversine_km
+from ._hours import compress_week
 from .base import (
     BaseProvider,
     ProviderError,
@@ -77,6 +89,21 @@ _HEADERS: dict[str, str] = {
 # The price CSV is ~3.6 MB and may be slow on Italian government servers;
 # give it 3× the standard timeout.
 _TIMEOUT = ClientTimeout(total=API_TIMEOUT * 3)
+
+# ── Shared CSV cache ─────────────────────────────────────────────────────────
+
+# url → (time.monotonic() of download, parsed data). Shared by every entry so
+# N stations cost one download a day, not N per hour.
+# ponytail: plain 24 h age, not aligned to MIMIT's ~08:00 regeneration; the CSV
+# is only metadata + price fallback now that live prices come from the detail API.
+_CSV_TTL_SECONDS = 86400
+_CSV_RETRY_SECONDS = 3600  # after a failed refresh, keep the stale copy this long
+_CSV_CACHE: dict[str, tuple[float, Any]] = {}
+_CSV_LOCKS: dict[str, asyncio.Lock] = {}
+# URL -> monotonic time of the last failed download when nothing is cached, so
+# entries queued on the lock fail fast instead of each waiting out a timeout.
+_CSV_FAILED: dict[str, float] = {}
+_CSV_FAIL_FAST_SECONDS = 300
 
 # ── Field encodings ───────────────────────────────────────────────────────────
 
@@ -402,6 +429,68 @@ def _parse_meta_csv(text: str) -> dict[str, dict[str, Any]]:
     return result
 
 
+def _load_price_csv(
+    text: str,
+) -> tuple[dict[str, dict[str, list[float]]], dict[str, str | None]]:
+    """Parse the raw price CSV; raise ProviderError when it yields no prices."""
+    price_data, timestamps_data = _parse_price_csv(_skip_banner(text))
+    if not price_data:
+        raise ProviderError(
+            "MIMIT price CSV parsed to empty dataset — possible format change."
+        )
+    return price_data, timestamps_data
+
+
+def _load_meta_csv(text: str) -> dict[str, dict[str, Any]]:
+    """Parse the raw metadata CSV; raise ProviderError when it yields no rows."""
+    meta_data = _parse_meta_csv(_skip_banner(text))
+    if not meta_data:
+        raise ProviderError(
+            "MIMIT metadata CSV parsed to empty dataset — possible format change."
+        )
+    return meta_data
+
+
+def _day_window(day: dict[str, Any]) -> str | None:
+    """Return one ``orariapertura`` day as an OSM time spec, or None (no data)."""
+    if day.get("flagNonComunicato") is True:
+        return None
+    if day.get("flagH24") is True:
+        return "00:00-24:00"
+    if day.get("flagChiusura") is True:
+        return "off"
+    if day.get("flagOrarioContinuato") is True:
+        pairs = [("oraAperturaOrarioContinuato", "oraChiusuraOrarioContinuato")]
+    else:
+        pairs = [
+            ("oraAperturaMattina", "oraChiusuraMattina"),
+            ("oraAperturaPomeriggio", "oraChiusuraPomeriggio"),
+        ]
+    windows = [
+        f"{_clean_str(day.get(start))}-{_clean_str(day.get(end))}"
+        for start, end in pairs
+        if _clean_str(day.get(start)) and _clean_str(day.get(end))
+    ]
+    return ",".join(windows) or None
+
+
+def _parse_opening_hours(days: object) -> str | None:
+    """Build an OSM opening_hours string from the detail API ``orariapertura``."""
+    if not isinstance(days, list):
+        return None
+    # ponytail: one row per weekday seen live; if MIMIT ever sends separate
+    # self/servito rows for a day, the last one wins.
+    by_day = {
+        day.get("giornoSettimanaId"): day for day in days if isinstance(day, dict)
+    }
+    return compress_week(
+        [
+            _day_window(by_day[idx]) if idx in by_day else None
+            for idx in range(1, 8)  # 1..7 = Mon..Sun; 8 (holidays) ignored
+        ]
+    )
+
+
 def _parse_dtcomu(dtcomu: str) -> str | None:
     """Parse an Italian DD/MM/YYYY HH:MM:SS timestamp to ISO 8601.
 
@@ -468,6 +557,10 @@ def _merge_detail(data: StationData, detail: dict[str, Any]) -> None:
         if amenities:
             data["amenities"] = amenities
 
+    opening_hours = _parse_opening_hours(detail.get("orariapertura"))
+    if opening_hours:
+        data["opening_hours"] = opening_hours
+
 
 def _build_station_data(
     station_id: str,
@@ -522,8 +615,8 @@ def _build_station_data(
 class ItMaseProvider(BaseProvider):
     """Fetch Italian fuel prices from the MIMIT/MASE open-data CSV files.
 
-    Both CSV files are downloaded on every poll (the price file is ~3.6 MB,
-    the metadata file is ~2 MB) and joined on idImpianto.  STATION_LOOKUP_MODE
+    Both CSV files (the price file is ~3.6 MB, the metadata file is ~2 MB)
+    are cached module-wide for a day and joined on idImpianto.  STATION_LOOKUP_MODE
     is 'location_search': the user supplies lat/lng + radius_km and all
     matching stations are returned sorted cheapest-first.
 
@@ -565,6 +658,7 @@ class ItMaseProvider(BaseProvider):
             "phone",
             "website",
             "amenities",
+            "opening_hours",
         }
     )
 
@@ -613,8 +707,9 @@ class ItMaseProvider(BaseProvider):
     ) -> StationData:
         """Fetch and return normalised data for the given station.
 
-        Downloads both CSV files, joins them on idImpianto, and returns a
-        StationData dict for the requested station ID.
+        Joins the (cached) CSVs on idImpianto with the live detail API and
+        returns a StationData dict for the requested station ID. When the
+        CSVs are unavailable and never cached, the detail API alone is used.
 
         Args:
             session:    aiohttp ClientSession provided by the coordinator.
@@ -627,14 +722,21 @@ class ItMaseProvider(BaseProvider):
             ProviderError: Station not found in the national dataset or the
                            CSV data is structurally invalid.
         """
-        price_data, timestamps_data, meta_data = await self._fetch_both_csvs(session)
-
-        meta = meta_data.get(station_id)
-        if meta is None:
-            raise ProviderError(
-                f"Station ID '{station_id}' not found in MIMIT station metadata. "
-                "The station may have been decommissioned."
+        csv_error: Exception | None = None
+        price_data: dict[str, dict[str, list[float]]] = {}
+        timestamps_data: dict[str, str | None] = {}
+        try:
+            price_data, timestamps_data, meta_data = await self._fetch_both_csvs(
+                session
             )
+        except Exception as err:
+            csv_error = err
+        else:
+            if station_id not in meta_data:
+                raise ProviderError(
+                    f"Station ID '{station_id}' not found in MIMIT station "
+                    "metadata. The station may have been decommissioned."
+                )
 
         # Best-effort detail lookup: live prices + phone/website/services.
         # Never let it break the fetch — on failure the daily CSV prices are
@@ -644,6 +746,17 @@ class ItMaseProvider(BaseProvider):
         live_prices, live_updated = (
             _parse_detail_prices(detail) if detail else ({}, None)
         )
+        if csv_error is not None:
+            if not detail:
+                raise csv_error
+            # No CSV yet: identity from the detail API, no coordinates/province.
+            meta: dict[str, Any] = {
+                "nome": _clean_str(detail.get("name")),
+                "bandiera": _clean_str(detail.get("brand")),
+                "indirizzo": _clean_str(detail.get("address")),
+            }
+        else:
+            meta = meta_data[station_id]
 
         if live_prices:
             self._last_live = (live_prices, live_updated)
@@ -657,6 +770,8 @@ class ItMaseProvider(BaseProvider):
         else:
             prices = price_data.get(station_id)
             if prices is None:
+                if csv_error is not None:
+                    raise csv_error
                 raise ProviderError(
                     f"Station ID '{station_id}' not found in MIMIT price dataset. "
                     "Verify the station ID or check that the station is still "
@@ -824,38 +939,63 @@ class ItMaseProvider(BaseProvider):
         dict[str, str | None],
         dict[str, dict[str, Any]],
     ]:
-        """Fetch and parse both MIMIT CSV files concurrently.
+        """Return both parsed MIMIT CSV files from the shared daily cache.
 
         Returns:
             Tuple of (price_data, timestamps_data, meta_data).
 
         Raises:
-            ProviderError: On HTTP error or structurally invalid response.
+            ProviderError / aiohttp errors: download or parse failed and no
+            cached copy exists.
         """
-
-        price_task = self._fetch_csv(session, _PRICE_URL, _PRICE_ENCODING)
-        meta_task = self._fetch_csv(session, _META_URL, _META_ENCODING)
-
-        price_text, meta_text = await asyncio.gather(price_task, meta_task)
-
-        loop = asyncio.get_running_loop()
-        price_data, timestamps_data = await loop.run_in_executor(
-            None, functools.partial(_parse_price_csv, _skip_banner(price_text))
+        (price_data, timestamps_data), meta_data = await asyncio.gather(
+            self._cached_csv(session, _PRICE_URL, _PRICE_ENCODING, _load_price_csv),
+            self._cached_csv(session, _META_URL, _META_ENCODING, _load_meta_csv),
         )
-        meta_data = await loop.run_in_executor(
-            None, functools.partial(_parse_meta_csv, _skip_banner(meta_text))
-        )
-
-        if not price_data:
-            raise ProviderError(
-                "MIMIT price CSV parsed to empty dataset — possible format change."
-            )
-        if not meta_data:
-            raise ProviderError(
-                "MIMIT metadata CSV parsed to empty dataset — possible format change."
-            )
-
         return price_data, timestamps_data, meta_data
+
+    async def _cached_csv(
+        self,
+        session: ClientSession,
+        url: str,
+        encoding: str,
+        loader: Any,
+    ) -> Any:
+        """Return ``loader(csv text)`` for ``url``, downloading at most daily.
+
+        The per-URL lock makes concurrent entries wait for one download. A
+        failed download or parse falls back to the cached copy when one exists.
+        """
+        async with _CSV_LOCKS.setdefault(url, asyncio.Lock()):
+            cached = _CSV_CACHE.get(url)
+            if cached and time.monotonic() - cached[0] < _CSV_TTL_SECONDS:
+                return cached[1]
+            failed_at = _CSV_FAILED.get(url)
+            if (
+                cached is None
+                and failed_at is not None
+                and time.monotonic() - failed_at < _CSV_FAIL_FAST_SECONDS
+            ):
+                raise ProviderError(f"MIMIT CSV {url} unavailable (recent failure)")
+            try:
+                text = await self._fetch_csv(session, url, encoding)
+                parsed = await asyncio.get_running_loop().run_in_executor(
+                    None, functools.partial(loader, text)
+                )
+            except Exception as err:
+                if cached is None:
+                    _CSV_FAILED[url] = time.monotonic()
+                    raise
+                _LOGGER.debug("MIMIT CSV %s failed (%s); using cached copy", url, err)
+                # Retry in an hour, not on every poll of every entry.
+                _CSV_CACHE[url] = (
+                    time.monotonic() - _CSV_TTL_SECONDS + _CSV_RETRY_SECONDS,
+                    cached[1],
+                )
+                return cached[1]
+            _CSV_CACHE[url] = (time.monotonic(), parsed)
+            _CSV_FAILED.pop(url, None)
+            return parsed
 
     async def _fetch_csv(
         self,

@@ -173,7 +173,8 @@ class EuOilBulletinProvider(BaseProvider):
 
     This provider downloads the weekly Excel file published by the European
     Commission and parses national-average fuel prices for all 27 EU member
-    states plus the EU27 and Euro Area aggregate rows.
+    states plus the Euro Area (EURO) aggregate row. Older editions also had an
+    EU27 row; a configured EU27 station falls back to EURO when it is absent.
 
     No station-level data is available — one pseudo-station per country is
     exposed, identified by its ISO 3166-1 alpha-2 country code (e.g. 'DE').

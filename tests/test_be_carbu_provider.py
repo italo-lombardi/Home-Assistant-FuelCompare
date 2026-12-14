@@ -446,6 +446,19 @@ def test_parse_station_html_extracts_station_id() -> None:
     assert _STATION_ID in station_ids
 
 
+def test_parse_station_html_decodes_entities() -> None:
+    """Accented names/addresses are decoded, not turned into spaces."""
+    html = (
+        '<div class="station-content" data-id="1" data-lat="49.6" data-lng="6.1">'
+        '<span class="station-name">Total&nbsp;Gr&egrave;ves</span>'
+        '<span class="prix">1,799</span>'
+        '<span class="adresse">Rue de Tr&egrave;ves 1</span></div>'
+    )
+    station = _parse_station_html(html, "diesel")[0]
+    assert station["name"] == "Total Grèves"
+    assert station["address"] == "Rue de Trèves 1"
+
+
 def test_parse_station_html_extracts_price() -> None:
     """_parse_station_html extracts and parses the price from the price span."""
     html = _STATION_HTML_TEMPLATE.format(station_id=_STATION_ID, price="1,799")

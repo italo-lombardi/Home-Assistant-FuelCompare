@@ -32,3 +32,17 @@ def mock_config_entry(mock_station_id: str) -> MockConfigEntry:
         entry_id="test_entry_id",
         unique_id=f"{DOMAIN}_{mock_station_id}",
     )
+
+
+@pytest.fixture(autouse=True)
+def _clear_it_mase_csv_cache():
+    """Isolate tests from it_mase's module-level daily CSV cache."""
+    from custom_components.fuelcompare_ie.providers import it_mase
+
+    it_mase._CSV_CACHE.clear()
+    it_mase._CSV_LOCKS.clear()
+    it_mase._CSV_FAILED.clear()
+    yield
+    it_mase._CSV_CACHE.clear()
+    it_mase._CSV_LOCKS.clear()
+    it_mase._CSV_FAILED.clear()
