@@ -16,6 +16,7 @@ key skip unless the key's env var (e.g. ``AU_VIC_API_KEY``) is set.
 from __future__ import annotations
 
 import os
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -606,6 +607,19 @@ async def test_it_mase_premium_names_still_in_live_feed(session) -> None:
     assert len(missing) <= len(mapped) // 5, f"IT MASE premium names gone: {missing}"
 
 
+def _assert_recent(lastupdated: str | None, *, days: int, label: str) -> None:
+    """lastupdated is an ISO timestamp no older than ``days`` (and not far in
+    the future) — catches a frozen or date-less source."""
+    assert lastupdated, f"{label}: lastupdated missing"
+    stamp = datetime.fromisoformat(lastupdated)
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=UTC)
+    age = datetime.now(UTC) - stamp
+    assert timedelta(days=-2) < age < timedelta(days=days), (
+        f"{label}: lastupdated {lastupdated} is not recent"
+    )
+
+
 # ── LT: saurida.lt — Vilnius ────────────────────────────────────────────────
 async def test_lt_saurida_vilnius(session) -> None:
     prov = LtSauridaProvider("")
@@ -619,6 +633,9 @@ async def test_lt_saurida_vilnius(session) -> None:
         stations,
         "LT saurida: no priced station among first 5 Vilnius results",
     )
+    # The marked-diesel (Dž) column must never surface as premium diesel.
+    data = await prov.async_fetch(session, stations[0][0])
+    assert "premium_diesel" not in data, f"LT saurida: premium_diesel back ({data})"
 
 
 # ── SE: bensinpriser.se — Stockholm ─────────────────────────────────────────
@@ -727,6 +744,11 @@ async def test_cz_ccs_national(session) -> None:
     assert any(data.get(k) is not None for k in _PRICE_KEYS), (
         f"CZ CCS: no national prices ({data})"
     )
+    # Ministry page, not the frozen mirror: caps are plausible Kč/l values and
+    # the validity period started recently (a frozen source fails here).
+    for key in ("unleaded", "diesel"):
+        assert 20 < data[key] < 80, f"CZ CCS: implausible {key} cap {data[key]}"
+    _assert_recent(data["lastupdated"], days=14, label="CZ CCS")
 
 
 # ── MD: national average ────────────────────────────────────────────────────
@@ -736,6 +758,7 @@ async def test_md_fuel_national(session) -> None:
     assert any(data.get(k) is not None for k in _PRICE_KEYS), (
         f"MD fuel: no national prices ({data})"
     )
+    _assert_recent(data["lastupdated"], days=14, label="MD fuel")
 
 
 # ── MT: government-set national prices ──────────────────────────────────────
@@ -745,6 +768,8 @@ async def test_mt_fuel_national(session) -> None:
     assert any(data.get(k) is not None for k in _PRICE_KEYS), (
         f"MT fuel: no national prices ({data})"
     )
+    # Weekly EC bulletin: allow for a skipped week or a holiday break.
+    _assert_recent(data["lastupdated"], days=21, label="MT fuel")
 
 
 # ── PL: benzyna.pl national average ─────────────────────────────────────────
@@ -807,6 +832,13 @@ async def test_hr_mzoe_national(session) -> None:
     data = await prov.async_fetch(session, sid)
     assert any(data.get(k) is not None for k in _PRICE_KEYS), (
         f"HR MINGOR: no prices for station {sid} ({data})"
+    )
+    # A county list is an exact-match subset of the national dump, not
+    # (nearly) all of it as a substring match could produce.
+    zagreb = await prov.async_list_stations(session, county="grad_zagreb")
+    assert zagreb, "HR MINGOR: no Grad Zagreb stations"
+    assert len(zagreb) < len(stations) / 2, (
+        f"HR MINGOR: county filter too broad ({len(zagreb)}/{len(stations)})"
     )
 
 
