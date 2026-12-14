@@ -93,6 +93,12 @@ class StationData(TypedDict, total=False):
     premium_diesel: float | None
     """Premium diesel (BP Ultimate, Shell V-Power Diesel, etc.)."""
 
+    products: dict[str, float] | None
+    """Every non-base product a station sells, keyed by the source's own
+    product name (e.g. Italy: ``{"HiQ Perform+": 2.179, "HVO": 2.159}``).
+    Each gets its own price sensor named verbatim; not part of
+    FUEL_PRICE_KEYS, so the card and price-changed events ignore them."""
+
     unleaded_servito: float | None
     """Attended-service (servito) unleaded price — Italy, where the staffed
     pump costs more than self-service (isSelf=0 in the MIMIT feed)."""

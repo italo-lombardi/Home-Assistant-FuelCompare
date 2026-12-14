@@ -409,9 +409,18 @@ async def test_about_category_flat_key_non_dict_returns_empty() -> None:
 async def test_about_category_flat_key_dict_returned() -> None:
     """_get_category_data returns flat key dict when about key is absent."""
     flat_data = {"Wheelchair ramp": True, "Elevator": False}
-    sensor = _make_about_sensor({"Accessibility": flat_data}, category="Accessibility")
+    sensor = _make_about_sensor({"accessibility": flat_data}, category="Accessibility")
     assert sensor.available is True
     assert sensor.native_value == "Wheelchair ramp"
+
+
+async def test_about_category_amenities_from_it_mase_flat_key() -> None:
+    """Regression (prod 0.8.1): it_mase writes lowercase "amenities"; the
+    Amenities sensor stayed unavailable because it looked up "Amenities"."""
+    data = {"amenities": {"Bancomat": True, "Autolavaggio": True}}
+    sensor = _make_about_sensor(data, category="Amenities")
+    assert sensor.available is True
+    assert sensor.native_value == "Bancomat, Autolavaggio"
 
 
 async def test_about_category_get_data_no_about() -> None:
@@ -1346,3 +1355,76 @@ async def test_setup_entry_creates_working_hours_from_opening_hours_cap() -> Non
         await async_setup_entry(hass, entry, added.extend)
         types = [type(e).__name__ for e in added]
         assert types.count("StationWorkingHoursSensor") == expected
+
+
+async def test_setup_entry_adds_product_sensors_and_new_ones_later() -> None:
+    """One sensor per named product; products appearing on a later poll are
+    added without a reload, already-known ones are not duplicated."""
+    from custom_components.fuelcompare_ie.const import DOMAIN
+    from custom_components.fuelcompare_ie.sensor import (
+        ProductPriceSensor,
+        async_setup_entry,
+    )
+
+    coord = _make_coordinator({"products": {"HiQ Perform+": 2.179}})
+    coord.provider_capabilities = frozenset({"products"})
+    coord.station_id = "30896"
+    listeners: list = []
+    coord.async_add_listener = lambda cb: listeners.append(cb) or (lambda: None)
+
+    entry = MagicMock()
+    entry.title = "Q8 Padula"
+    entry.entry_id = "q8"
+    entry.data = {}
+    hass = MagicMock()
+    hass.data = {DOMAIN: {"q8": coord}}
+
+    added: list = []
+    await async_setup_entry(hass, entry, added.extend)
+    products = [e for e in added if isinstance(e, ProductPriceSensor)]
+    assert [p.name for p in products] == ["HiQ Perform+"]
+    assert products[0].native_value == 2.179
+    assert products[0].unique_id == "fuelcompare_ie_30896_product_hiq_perform"
+    # The card matches price sensors by fuel_type — product sensors carry none.
+    assert "fuel_type" not in products[0].extra_state_attributes
+
+    coord.data = {"products": {"HiQ Perform+": 2.179, "HVO": 2.259}}
+    listeners[0]()
+    names = [e.name for e in added if isinstance(e, ProductPriceSensor)]
+    assert names == ["HiQ Perform+", "HVO"]
+
+    listeners[0]()  # unchanged poll adds nothing
+    assert len([e for e in added if isinstance(e, ProductPriceSensor)]) == 2
+
+
+async def test_product_sensor_unavailable_when_product_dropped() -> None:
+    """A product the station stops listing goes unavailable."""
+    from custom_components.fuelcompare_ie.sensor import ProductPriceSensor
+
+    coord = _make_coordinator({"products": {"HVO": 2.259}})
+    sensor = ProductPriceSensor(coord, "30896", "Q8 Padula", "HVO")
+    assert sensor.available is True
+    coord.data = {"products": {}}
+    assert sensor.available is False
+    assert sensor.native_value is None
+    coord.data = None
+    assert sensor.available is False
+
+
+async def test_setup_entry_no_product_sensors_without_capability() -> None:
+    """Providers without the products capability register no listener."""
+    from custom_components.fuelcompare_ie.const import DOMAIN
+    from custom_components.fuelcompare_ie.sensor import async_setup_entry
+
+    coord = _make_coordinator({"products": {"X": 1.0}})
+    coord.provider_capabilities = frozenset()
+    coord.station_id = "1"
+    coord.async_add_listener = MagicMock()
+    entry = MagicMock()
+    entry.title = "T"
+    entry.entry_id = "t"
+    hass = MagicMock()
+    hass.data = {DOMAIN: {"t": coord}}
+    added: list = []
+    await async_setup_entry(hass, entry, added.extend)
+    coord.async_add_listener.assert_not_called()

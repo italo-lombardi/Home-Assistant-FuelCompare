@@ -15,11 +15,12 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import slugify
 
 from .const import CONF_STATION_PAGE_URL, DOMAIN
 from .coordinator import FuelCompareIECoordinator
@@ -224,6 +225,29 @@ async def async_setup_entry(
 
     scope_entity_ids(entities, entry, station_id, coordinator.provider_label)
     async_add_entities(entities)
+
+    # One price sensor per named product (Italy: HiQ Perform+, HVO, …). The
+    # product set is only known from data and can grow, so new products are
+    # added on any later poll without a reload.
+    if "products" in caps:
+        known: set[str] = set()
+
+        @callback
+        def _add_new_products() -> None:
+            products = (coordinator.data or {}).get("products") or {}
+            new = [
+                ProductPriceSensor(coordinator, station_id, station_name, name)
+                for name in products
+                if name not in known
+            ]
+            if not new:
+                return
+            known.update(sensor.product for sensor in new)
+            scope_entity_ids(new, entry, station_id, coordinator.provider_label)
+            async_add_entities(new)
+
+        _add_new_products()
+        entry.async_on_unload(coordinator.async_add_listener(_add_new_products))
 
 
 # ── Fuel price sensors ────────────────────────────────────────────────────────
@@ -732,8 +756,9 @@ class StationAboutCategorySensor(
                     self._category,
                     err,
                 )
-        # Fall back to flat key if about dict doesn't have the category
-        flat = self.coordinator.data.get(self._category)
+        # Fall back to the provider's flat capability key ("amenities"), which
+        # is lowercase — not the legacy capitalised about-category ("Amenities").
+        flat = self.coordinator.data.get(self._category.lower())
         if isinstance(flat, dict):
             self._cached_category_data = flat
             return flat
@@ -755,6 +780,47 @@ class StationAboutCategorySensor(
     @property
     def extra_state_attributes(self) -> dict:
         return {"station_id": self._station_id, **self._get_category_data()}
+
+
+class ProductPriceSensor(CoordinatorEntity[FuelCompareIECoordinator], SensorEntity):
+    """Price of one named product, e.g. "HiQ Perform+" (Italy, MIMIT).
+
+    Named verbatim from the source (brand/product names, not translated).
+    Carries no ``fuel_type`` attribute, so the card — which matches price
+    sensors by fuel_type — keeps showing only the canonical fuels.
+    """
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:gas-station-outline"
+
+    def __init__(self, coordinator, station_id, station_name, product: str) -> None:
+        super().__init__(coordinator)
+        self.product = product
+        self._station_id = station_id
+        self._attr_name = product
+        self._attr_native_unit_of_measurement = coordinator.provider_currency
+        self._attr_unique_id = f"{DOMAIN}_{station_id}_product_{slugify(product)}"
+        self._attr_device_info = _device_info(
+            station_id, station_name, coordinator.provider_label
+        )
+
+    @property
+    def native_value(self) -> float | None:
+        products = (self.coordinator.data or {}).get("products") or {}
+        return products.get(self.product)
+
+    @property
+    def available(self) -> bool:
+        """Unavailable once the station stops listing the product."""
+        return self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {
+            "station_id": self._station_id,
+            "source": self.coordinator.provider_label,
+        }
 
 
 # ── Diagnostic sensors ────────────────────────────────────────────────────────
