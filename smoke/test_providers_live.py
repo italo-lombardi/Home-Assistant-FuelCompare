@@ -15,6 +15,7 @@ key skip unless the key's env var (e.g. ``AU_VIC_API_KEY``) is set.
 
 from __future__ import annotations
 
+import asyncio
 import os
 from datetime import UTC, datetime, timedelta
 
@@ -609,8 +610,12 @@ async def test_it_mase_opening_hours_and_shared_csv_cache(session) -> None:
     from custom_components.fuelcompare_ie.providers import it_mase
 
     it_mase._CSV_CACHE.clear()
-    data = await ItMaseProvider("56628").async_fetch(session, "56628")
-    hours = data.get("opening_hours")
+    # MIMIT's detail API sometimes answers empty under parallel smoke load.
+    for _ in range(3):
+        data = await ItMaseProvider("56628").async_fetch(session, "56628")
+        if hours := data.get("opening_hours"):
+            break
+        await asyncio.sleep(2)
     assert hours and hours.startswith("Mo-"), f"IT MASE 56628: hours {hours!r}"
     assert "," in hours, f"IT MASE 56628: split shift lost: {hours!r}"
     stamps = {url: entry[0] for url, entry in it_mase._CSV_CACHE.items()}
