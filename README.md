@@ -46,7 +46,7 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 | Heating oil max price (Belgium) | 🇧🇪 Belgium | Kerosene (heating oil) | National | — | ✅ Tested |
 | cijenegoriva.ba (Bosnia and Herzegovina) | 🇧🇦 Bosnia & Herzegovina | Diesel, LPG | Location + picker | — | ⚠️ Disabled (upstream unavailable) |
 | Régie de l'énergie (Canada — QC) | 🇨🇦 Canada | Unleaded, Diesel, Premium | Location + picker | — | ✅ Tested |
-| CNE Bencina en Línea (Chile) | 🇨🇱 Chile | Unleaded (93), Gasolina 95, Premium (97), Diesel | Location + picker | 🔑 ([how to get it](#cne-chile-api-key)) | ⚠️ Disabled (API key required — testers welcome) |
+| CNE Bencina en Línea (Chile) | 🇨🇱 Chile | Unleaded (93), Gasolina 95, Premium (97), Diesel | Location + picker | 🔑 Account ([how to get it](#cne-chile-account)) | ⚠️ Disabled (account required — testers welcome) |
 | Copec station feed (Chile) | 🇨🇱 Chile | Unleaded (93), Gasolina 95, Premium (97), Diesel, Kerosene, AdBlue | Location + picker | — | 🤖 Smoke-tested |
 | MINGOR (Croatia) | 🇭🇷 Croatia | Unleaded, Diesel, LPG | County picker → station | — | ✅ Tested |
 | MF ČR Price Caps (Czech Republic) | 🇨🇿 Czech Republic | Unleaded, Diesel | Country picker | — | 🤖 Smoke-tested |
@@ -142,16 +142,15 @@ Good to know:
 - **Prices are 24 hours behind** by design (Service Victoria publishes the data with a 24-hour delay), so *Price Last Updated* typically reads "yesterday". The integration polls once a day.
 - **Attribution:** fuel price data for Victoria is provided by **Service Victoria** (© State of Victoria, CC BY 4.0), under the [Servo Saver Public API Terms and Acceptable Use Policy](https://www.service.vic.gov.au/find-services/transport-and-driving/servo-saver/help-centre/servo-saver-public-api/terms-and-acceptable-use-policy).
 
-### CNE Chile API key
+### CNE Chile account
 
 The CNE provider (Chile, official Comisión Nacional de Energía data) needs a free account. It is disabled until a tester confirms it works — see the call-out above.
 
 1. Register at [api.cne.cl/register](https://api.cne.cl/register).
-2. In Fuel Compare, pick **Chile → CNE Bencina en Línea** and, in the API key field, enter either:
-   - `email:password` of your CNE account (everything after the first `:` is the password). The integration logs in and renews the token by itself — recommended; or
-   - a bearer token you got from the CNE login yourself. When it expires the entry reports a fetch problem; paste a new token in the entry's options.
+2. In Fuel Compare, pick **Chile → CNE Bencina en Línea**. The **CNE account** step asks for the email and password of that account and checks them by logging in. The integration then renews its login token by itself.
+3. To change the email or password later, open the entry's options.
 
-Credentials are stored in the entry's options like any other API key and are never written to the log.
+The email and password are stored in the entry's options and are never written to the log.
 
 Fuel grades (both Chilean providers): 93 → Unleaded, 97 → Premium Unleaded, Diesel → Diesel, and 95 gets its own **Gasolina 95** sensor. 95 is not put in Premium Unleaded 98, which would mislabel it. CNE: the attended-service price is used; the self-service price only fills in when a station has no attended price. Prices are whole pesos per litre; LPG/CNG (charged per m³) are not shown.
 

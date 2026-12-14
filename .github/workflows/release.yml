@@ -69,7 +69,7 @@ jobs:
                       tgt = st.targets[0] if isinstance(st, ast.Assign) else getattr(st, "target", None)
                       if isinstance(tgt, ast.Name) and isinstance(getattr(st, "value", None), ast.Constant):
                           attrs[tgt.id] = st.value.value
-                  if attrs.get("DISABLED") and attrs.get("REQUIRES_API_KEY"):
+                  if attrs.get("DISABLED") and (attrs.get("REQUIRES_API_KEY") or attrs.get("REQUIRES_LOGIN")):
                       labels.append(f"**{attrs.get('LABEL', node.name)}**")
           if labels:
               joined = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " and " + labels[-1]

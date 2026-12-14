@@ -9,7 +9,10 @@ import pytest
 from aiohttp import ClientConnectionError
 
 from custom_components.fuelcompare_ie.providers import cl_cne
-from custom_components.fuelcompare_ie.providers.base import ProviderError
+from custom_components.fuelcompare_ie.providers.base import (
+    ProviderAuthError,
+    ProviderError,
+)
 from custom_components.fuelcompare_ie.providers.cl_cne import (
     ClCneProvider,
     _lastupdated,
@@ -19,6 +22,7 @@ from custom_components.fuelcompare_ie.providers.cl_cne import (
 _EMAIL = "user@example.com"
 _PASSWORD = "s3cret:with:colons"
 _TOKEN = "tok-abc123"
+_LOGIN_OK = {"token": _TOKEN}
 
 _STATIONS = [
     {
@@ -90,7 +94,10 @@ def _creds() -> ClCneProvider:
 
 
 def _token() -> ClCneProvider:
-    return ClCneProvider("co110101", api_key=_TOKEN)
+    """A logged-in provider (token already obtained)."""
+    provider = _creds()
+    provider._token = _TOKEN
+    return provider
 
 
 _INVALID = {"status": "Token is Invalid"}
@@ -103,7 +110,8 @@ def test_identity() -> None:
     assert ClCneProvider.COUNTRY == "CL"
     assert ClCneProvider.PROVIDER_KEY == "cl_cne"
     assert ClCneProvider.DISABLED is True
-    assert ClCneProvider.REQUIRES_API_KEY is True
+    assert ClCneProvider.REQUIRES_LOGIN is True
+    assert ClCneProvider.REQUIRES_API_KEY is False
     assert ClCneProvider.API_KEY_REGISTRATION_URL == "https://api.cne.cl/register"
     assert ClCneProvider.CURRENCY == "$"
 
@@ -183,7 +191,7 @@ async def test_login_then_fetch() -> None:
     )
 
 
-async def test_raw_token_used_directly_and_cached() -> None:
+async def test_token_reused_and_cached() -> None:
     session = _session(gets=[_resp(body=_STATIONS)])
     provider = _token()
     await provider.async_fetch(session, "co110101")
@@ -220,24 +228,35 @@ async def test_http_401_relogs_then_gives_up() -> None:
     assert session.post.call_count == 2
 
 
-async def test_raw_token_rejected() -> None:
-    session = _session(gets=[_resp(body=_INVALID)])
-    with pytest.raises(ProviderError, match="rejected the token") as exc:
-        await _token().async_fetch(session, "co110101")
-    assert _TOKEN not in str(exc.value)
-
-
 async def test_login_bad_credentials() -> None:
     session = _session(posts=[_resp(status=400, body={"error": "invalid Credentials"})])
-    with pytest.raises(ProviderError, match="HTTP 400") as exc:
+    with pytest.raises(ProviderAuthError, match="HTTP 400") as exc:
         await _creds().async_fetch(session, "co110101")
     assert _EMAIL not in str(exc.value) and _PASSWORD not in str(exc.value)
 
 
 async def test_login_without_token_field() -> None:
     session = _session(posts=[_resp(body={"ok": True})])
-    with pytest.raises(ProviderError, match="login failed"):
+    with pytest.raises(ProviderAuthError, match="login failed"):
         await _creds().async_fetch(session, "co110101")
+
+
+async def test_login_server_error_is_not_auth() -> None:
+    session = _session(posts=[_resp(status=503, body={})])
+    with pytest.raises(ProviderError, match="HTTP 503") as exc:
+        await _creds().async_validate_login(session)
+    assert not isinstance(exc.value, ProviderAuthError)
+
+
+async def test_validate_login_keeps_token() -> None:
+    provider = _creds()
+    session = _session(gets=[_resp(body=_STATIONS)], posts=[_resp(body=_LOGIN_OK)])
+    await provider.async_validate_login(session)
+    await provider.async_fetch(session, "co110101")
+    assert session.post.call_count == 1
+    assert session.get.call_args.kwargs["headers"]["Authorization"] == (
+        f"Bearer {_TOKEN}"
+    )
 
 
 async def test_login_network_error() -> None:
@@ -249,18 +268,16 @@ async def test_login_network_error() -> None:
     assert exc.value.__cause__ is None
 
 
-@pytest.mark.parametrize("key", [":", "user@example.com:", ":pw"])
+@pytest.mark.parametrize("key", [None, "", ":", "user@example.com:", ":pw", "nocolon"])
 async def test_incomplete_credentials(key) -> None:
     session = _session()
-    with pytest.raises(ProviderError, match="missing the email or password"):
+    with pytest.raises(ProviderAuthError, match="email or password is missing"):
         await ClCneProvider("x", api_key=key).async_fetch(session, "x")
     session.post.assert_not_called()
 
 
-async def test_no_api_key_is_rejected_token() -> None:
-    session = _session(gets=[_resp(body={"status": "Authorization Token not found"})])
-    with pytest.raises(ProviderError, match="rejected the token"):
-        await ClCneProvider("x").async_fetch(session, "x")
+def test_password_split_on_first_colon() -> None:
+    assert _creds()._login_form == {"email": _EMAIL, "password": _PASSWORD}
 
 
 async def test_station_request_network_error() -> None:
@@ -308,12 +325,12 @@ async def test_list_stations() -> None:
 
 
 async def test_list_stations_without_coords_is_empty() -> None:
-    assert await _token().async_list_stations(MagicMock()) == []
+    assert await ClCneProvider("x").async_list_stations(MagicMock()) == []
 
 
 async def test_list_stations_error_is_empty() -> None:
     session = _session(gets=[_resp(status=500, body={})])
-    provider = ClCneProvider("", api_key=_TOKEN, latitude=-33.45, longitude=-70.67)
+    provider = _token()
     assert await provider.async_list_stations(session) == []
 
 

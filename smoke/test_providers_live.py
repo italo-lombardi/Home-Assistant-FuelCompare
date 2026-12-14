@@ -324,10 +324,12 @@ async def test_cz_mbenzin_prague(session) -> None:
 
 # ── CL: CNE — Santiago (requires a free api.cne.cl account) ─────────────────
 async def test_cl_cne_santiago(session) -> None:
-    api_key = os.environ.get("CL_CNE_API_KEY")  # "email:password" or a token
-    if not api_key:
-        pytest.skip("Set CL_CNE_API_KEY to smoke-test this provider.")
-    prov = ClCneProvider("", api_key=api_key)
+    email = os.environ.get("CL_CNE_EMAIL")
+    password = os.environ.get("CL_CNE_PASSWORD")
+    if not email or not password:
+        pytest.skip("Set CL_CNE_EMAIL and CL_CNE_PASSWORD to smoke-test this provider.")
+    prov = ClCneProvider("", api_key=f"{email}:{password}")
+    await prov.async_validate_login(session)
     stations = await prov.async_list_stations(
         session, lat=-33.4489, lng=-70.6693, radius_km=5.0
     )

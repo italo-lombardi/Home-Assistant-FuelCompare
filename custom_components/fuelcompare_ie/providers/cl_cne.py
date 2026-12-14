@@ -6,14 +6,11 @@ Docs: https://apidocs.cne.cl
 
 Authentication
 --------------
-Free account at https://api.cne.cl/register. The integration has one API key
-field; it accepts either form:
-
-* ``email:password`` — split on the first ``:``. The provider logs in with
-  ``POST https://api.cne.cl/api/login`` (form fields ``email``, ``password``)
-  and keeps the returned ``token`` until the API rejects it, then logs in once
-  more.
-* a raw bearer token — used as is; when it expires, enter a new one.
+Free account at https://api.cne.cl/register. The config flow's Account step
+asks for the account email and password (``REQUIRES_LOGIN``) and checks them
+with ``async_validate_login``. The provider logs in with
+``POST https://api.cne.cl/api/login`` (form fields ``email``, ``password``) and
+keeps the returned ``token`` until the API rejects it, then logs in once more.
 
 Credentials and tokens are never logged or put in error messages. The API
 answers a missing/invalid token with HTTP 200 and ``{"status": "Token is
@@ -55,7 +52,7 @@ from zoneinfo import ZoneInfo
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 from ..const import API_TIMEOUT, UA_HEADER
-from .base import BaseProvider, ProviderError, StationData
+from .base import BaseProvider, ProviderAuthError, ProviderError, StationData
 from .cl_copec import GASOLINA_95, parse_coord, parse_price, station_data, stations_near
 
 _LOGGER = logging.getLogger(__name__)
@@ -167,7 +164,7 @@ class ClCneProvider(BaseProvider):
     STATION_PAGE_URL: ClassVar[str] = "https://www.bencinaenlinea.cl"
     POLL_INTERVAL_SECONDS = _CACHE_TTL
     CURRENCY: ClassVar[str] = "$"
-    REQUIRES_API_KEY = True
+    REQUIRES_LOGIN: ClassVar[bool] = True
     API_KEY_REGISTRATION_URL = "https://api.cne.cl/register"
 
     CAPABILITIES: ClassVar[frozenset[str]] = frozenset(
@@ -195,10 +192,11 @@ class ClCneProvider(BaseProvider):
         radius_km: float | None = None,
     ) -> None:
         self._station_id = station_id
-        key = api_key or ""
-        email, sep, password = key.partition(":")
-        self._login_form = {"email": email, "password": password} if sep else None
-        self._token = None if sep else key
+        # Credentials arrive as "<email>:<password>"; an email has no ":", so
+        # split on the first one and the password may contain ":".
+        email, _, password = (api_key or "").partition(":")
+        self._login_form = {"email": email, "password": password}
+        self._token: str | None = None
         self._latitude = latitude
         self._longitude = longitude
         self._radius_km = radius_km if radius_km is not None else 10.0
@@ -217,6 +215,10 @@ class ClCneProvider(BaseProvider):
                 "Pick it again via the config-flow location search."
             )
         return dict(station)
+
+    async def async_validate_login(self, session: ClientSession) -> None:
+        """Log in once; raise ProviderAuthError on bad credentials (config flow)."""
+        self._token = await self._login(session)
 
     async def async_fetch_station_name(
         self, session: ClientSession, station_id: str
@@ -256,11 +258,6 @@ class ClCneProvider(BaseProvider):
             try:
                 stations = await self._download(session)
             except _AuthRejected:
-                if self._login_form is None:
-                    raise ProviderError(
-                        "CNE API rejected the token. Enter a new token or use "
-                        "email:password in the API key field."
-                    ) from None
                 self._token = None  # expired: log in again, once
                 try:
                     stations = await self._download(session)
@@ -296,9 +293,12 @@ class ClCneProvider(BaseProvider):
         return await asyncio.to_thread(_parse, raw)
 
     async def _login(self, session: ClientSession) -> str:
-        form = self._login_form or {}
+        form = self._login_form
         if not all(form.values()):
-            raise ProviderError("CNE API key is missing the email or password.")
+            raise ProviderAuthError(
+                "CNE account email or password is missing. "
+                "Enter them in the entry's options."
+            )
         try:
             async with session.post(
                 _LOGIN_URL,
@@ -311,9 +311,12 @@ class ClCneProvider(BaseProvider):
                 body = await resp.json(content_type=None) if status == 200 else None
         except (ClientError, TimeoutError, ValueError) as err:
             raise ProviderError(f"CNE login failed ({type(err).__name__}).") from None
+        if status >= 500:
+            raise ProviderError(f"CNE login failed (HTTP {status}).")
         token = body.get("token") if isinstance(body, dict) else None
         if not isinstance(token, str) or not token:
-            raise ProviderError(
-                f"CNE login failed (HTTP {status}). Check the email and password."
+            raise ProviderAuthError(
+                f"CNE login failed (HTTP {status}). Check the email and password "
+                "in the entry's options."
             )
         return token

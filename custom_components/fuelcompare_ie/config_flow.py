@@ -12,9 +12,14 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithConfigEntry,
 )
-from homeassistant.const import CONF_NAME
+from homeassistant.const import CONF_EMAIL, CONF_NAME, CONF_PASSWORD
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .const import (
     CONF_API_KEY,
@@ -36,6 +41,7 @@ from .const import (
     LEGACY_DEAD_PROVIDER,
 )
 from .providers import PROVIDER_REGISTRY
+from .providers.base import ProviderAuthError, ProviderError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -371,6 +377,31 @@ def _counties_for_country(country: str) -> dict[str, str]:
     return _COUNTY_OPTIONS_BY_COUNTRY.get(country, {})
 
 
+_EMAIL_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.EMAIL))
+_PASSWORD_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+
+def _takes_api_key(provider_cls) -> bool:
+    """Whether the provider gets CONF_API_KEY (an API key or encoded login)."""
+    return getattr(provider_cls, "REQUIRES_API_KEY", False) or getattr(
+        provider_cls, "REQUIRES_LOGIN", False
+    )
+
+
+async def _login_error(hass, provider_cls, email: str, password: str) -> str | None:
+    """Try the account login; return an error key, or None when it works."""
+    if not email or not password:
+        return "missing_login"
+    provider = provider_cls("", api_key=f"{email}:{password}")
+    try:
+        await provider.async_validate_login(async_get_clientsession(hass))
+    except ProviderAuthError:
+        return "invalid_auth"
+    except ProviderError:
+        return "cannot_connect"
+    return None
+
+
 async def _fetch_station_name(
     hass, station_id: str, provider_key: str = "", api_key: str = ""
 ) -> str | None:
@@ -384,7 +415,7 @@ async def _fetch_station_name(
         return None
     try:
         session = async_get_clientsession(hass)
-        if api_key and getattr(provider_cls, "REQUIRES_API_KEY", False):
+        if api_key and _takes_api_key(provider_cls):
             provider = provider_cls(station_id, api_key=api_key)
         else:
             provider = provider_cls(station_id)
@@ -478,7 +509,9 @@ class FuelCompareIEConfigFlow(ConfigFlow, domain=DOMAIN):
         provider_cls = PROVIDER_REGISTRY.get(self._provider_key)
         if not provider_cls:
             return await self.async_step_station()
-        # Providers that require an API key get an extra step first
+        # Providers that require an account or API key get an extra step first
+        if getattr(provider_cls, "REQUIRES_LOGIN", False) and not self._api_key:
+            return await self.async_step_account()
         if getattr(provider_cls, "REQUIRES_API_KEY", False) and not self._api_key:
             return await self.async_step_api_key()
         mode = getattr(provider_cls, "STATION_LOOKUP_MODE", "manual_id")
@@ -543,6 +576,38 @@ class FuelCompareIEConfigFlow(ConfigFlow, domain=DOMAIN):
             step_id="api_key",
             data_schema=vol.Schema({vol.Required(CONF_API_KEY): str}),
             description_placeholders={"registration_url": registration_url},
+            errors=errors,
+        )
+
+    async def async_step_account(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Collect and check the account login for REQUIRES_LOGIN providers."""
+        errors: dict[str, str] = {}
+        provider_cls = PROVIDER_REGISTRY[self._provider_key]
+
+        if user_input is not None:
+            email = user_input[CONF_EMAIL].strip()
+            password = user_input[CONF_PASSWORD]
+            error = await _login_error(self.hass, provider_cls, email, password)
+            if error is None:
+                # Stored like an API key; the provider splits it on the first ":".
+                self._api_key = f"{email}:{password}"
+                return await self._dispatch_after_provider()
+            errors["base"] = error
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_EMAIL): _EMAIL_SELECTOR,
+                vol.Required(CONF_PASSWORD): _PASSWORD_SELECTOR,
+            }
+        )
+        return self.async_show_form(
+            step_id="account",
+            data_schema=self.add_suggested_values_to_schema(schema, user_input or {}),
+            description_placeholders={
+                "registration_url": provider_cls.API_KEY_REGISTRATION_URL
+            },
             errors=errors,
         )
 
@@ -673,9 +738,7 @@ class FuelCompareIEConfigFlow(ConfigFlow, domain=DOMAIN):
                 try:
                     session = async_get_clientsession(self.hass)
                     init_kwargs: dict[str, Any] = {}
-                    if self._api_key and getattr(
-                        provider_cls, "REQUIRES_API_KEY", False
-                    ):
+                    if self._api_key and _takes_api_key(provider_cls):
                         init_kwargs["api_key"] = self._api_key
                     provider_instance = provider_cls("", **init_kwargs)
                     list_kwargs: dict[str, Any] = {"county": self._station_county}
@@ -917,6 +980,7 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
         provider_key = self.config_entry.data.get(CONF_PROVIDER, LEGACY_DEAD_PROVIDER)
         provider_cls = PROVIDER_REGISTRY.get(provider_key)
         requires_api_key = getattr(provider_cls, "REQUIRES_API_KEY", False)
+        requires_login = getattr(provider_cls, "REQUIRES_LOGIN", False)
         has_location_caps = (
             provider_cls is not None
             and {
@@ -927,6 +991,15 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
         )
 
         existing_key = self.config_entry.options.get(CONF_API_KEY, "")
+        key_fields: dict = {}
+        if requires_login:
+            email, _, password = existing_key.partition(":")
+            key_fields = {
+                vol.Optional(CONF_EMAIL, default=email): _EMAIL_SELECTOR,
+                vol.Optional(CONF_PASSWORD, default=password): _PASSWORD_SELECTOR,
+            }
+        elif requires_api_key:
+            key_fields = {vol.Optional(CONF_API_KEY, default=existing_key): str}
         current_show_on_map = self.config_entry.options.get(CONF_SHOW_ON_MAP, False)
 
         if is_location_entry:
@@ -934,9 +1007,7 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
                 CONF_RADIUS_KM,
                 self.config_entry.data.get(CONF_RADIUS_KM, DEFAULT_RADIUS_KM),
             )
-            schema_dict: dict = {}
-            if requires_api_key:
-                schema_dict[vol.Optional(CONF_API_KEY, default=existing_key)] = str
+            schema_dict: dict = dict(key_fields)
             schema_dict[vol.Optional(CONF_RADIUS_KM, default=current_radius)] = vol.All(
                 vol.Coerce(float), vol.Range(min=0.1, max=500)
             )
@@ -945,9 +1016,7 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
                     vol.Optional(CONF_SHOW_ON_MAP, default=current_show_on_map)
                 ] = bool
         else:
-            schema_dict = {}
-            if requires_api_key:
-                schema_dict[vol.Optional(CONF_API_KEY, default=existing_key)] = str
+            schema_dict = dict(key_fields)
             if has_location_caps:
                 schema_dict[
                     vol.Optional(CONF_SHOW_ON_MAP, default=current_show_on_map)
@@ -960,7 +1029,23 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
 
         if user_input is not None:
             errors: dict[str, str] = {}
-            if (
+            if CONF_EMAIL in user_input:
+                user_input = dict(user_input)
+                email = user_input.pop(CONF_EMAIL).strip()
+                password = user_input.pop(CONF_PASSWORD, "")
+                user_input[CONF_API_KEY] = f"{email}:{password}"
+                # Only log in again when the credentials changed, so editing
+                # the radius still works while the upstream is down.
+                if user_input[CONF_API_KEY] != existing_key and (
+                    error := await _login_error(
+                        self.hass, provider_cls, email, password
+                    )
+                ):
+                    errors["base"] = error
+                    return self.async_show_form(
+                        step_id="init", data_schema=schema, errors=errors
+                    )
+            elif (
                 CONF_API_KEY in user_input
                 and not (user_input[CONF_API_KEY] or "").strip()
             ):
