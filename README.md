@@ -259,7 +259,17 @@ keep working after you rename an entity.
 
 ## Behaviour during fetch failures
 
-When a provider is unreachable, the integration **keeps the last known values** instead of flipping entities to `unavailable`. To detect failures, monitor:
+A failure never blanks a value that was already known. The same rules apply to every provider:
+
+| What failed | What you see |
+|---|---|
+| The whole poll (source down, timeout, HTTP error) | Every entity keeps its last value. `Data Fetch Problem` turns on. |
+| Part of a poll (one fuel's request, a station-details lookup) | The missing field keeps its last value: **prices for up to 5 poll intervals**, other fields (phone, website, amenities, brand, …) until the source sends a new value. |
+| A Home Assistant restart | Held values are restored, so a failure on the first poll after a restart doesn't blank them either. |
+
+A price that stays missing for more than 5 poll intervals goes `unavailable`: the source has most likely stopped listing that fuel. The source can't tell the integration *why* a value is missing, so a fuel a station really stopped selling also takes up to 5 polls to disappear.
+
+To detect failures, monitor:
 
 - `binary_sensor.<name>_data_fetch_problem` — flips to `on` immediately when a poll fails.
 - `sensor.<name>_last_successful_fetch` — compare against `now()` to alert after a threshold (e.g. 6 hours).

@@ -68,9 +68,6 @@ _META_URL = "https://www.mimit.gov.it/images/exportCSV/anagrafica_impianti_attiv
 # enrichment only — a failure here must never break the price fetch.
 _DETAIL_URL = "https://carburanti.mise.gov.it/ospzApi/registry/servicearea/{station_id}"
 
-# Delay before the single retry of a failed first detail lookup.
-_DETAIL_RETRY_DELAY = 2.0
-
 # ── HTTP settings ─────────────────────────────────────────────────────────────
 
 _HEADERS: dict[str, str] = {
@@ -601,10 +598,6 @@ class ItMaseProvider(BaseProvider):
         self._latitude = latitude
         self._longitude = longitude
         self._radius_km = radius_km if radius_km is not None else 10.0
-        # Last successful detail payload: phone/website/amenities rarely change,
-        # so a failed lookup keeps showing them instead of going unavailable.
-        # Only a successful lookup replaces (or, when empty, clears) them.
-        self._last_detail: dict[str, Any] | None = None
         # Last live (detail-API) prices + their timestamp. When a lookup fails,
         # these beat the daily CSV while newer than it — otherwise one failed
         # poll would flip the sensor back to yesterday's price and fire a
@@ -645,16 +638,9 @@ class ItMaseProvider(BaseProvider):
 
         # Best-effort detail lookup: live prices + phone/website/services.
         # Never let it break the fetch — on failure the daily CSV prices are
-        # used and the last good enrichment is kept.
+        # used and phone/website/amenities come back None (the coordinator
+        # keeps their last value, like every provider's partial failure).
         detail = await self._fetch_station_detail(session, station_id)
-        if detail is None and self._last_detail is None:
-            # Nothing to fall back on yet (first lookup since start, when many
-            # entries download the big CSVs at once): retry once so phone /
-            # website / amenities don't stay unavailable for a whole poll.
-            await asyncio.sleep(_DETAIL_RETRY_DELAY)
-            detail = await self._fetch_station_detail(session, station_id)
-        if detail is not None:
-            self._last_detail = detail
         live_prices, live_updated = (
             _parse_detail_prices(detail) if detail else ({}, None)
         )
@@ -679,8 +665,8 @@ class ItMaseProvider(BaseProvider):
             last_updated = csv_updated
 
         data = _build_station_data(station_id, meta, prices, last_updated)
-        if self._last_detail:
-            _merge_detail(data, self._last_detail)
+        if detail:
+            _merge_detail(data, detail)
         return data
 
     async def async_fetch_station_name(

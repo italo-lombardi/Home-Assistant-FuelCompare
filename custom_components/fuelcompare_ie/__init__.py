@@ -35,7 +35,7 @@ from .const import (
     LEGACY_DEAD_PROVIDER,
     STALE_FETCH_INTERVAL_MULTIPLIER,
 )
-from .coordinator import FuelCompareIECoordinator
+from .coordinator import FuelCompareIECoordinator, held_store
 from .providers import PROVIDER_REGISTRY
 
 _LOGGER = logging.getLogger(__name__)
@@ -439,3 +439,5 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """
     if DOMAIN in hass.data:
         _clear_setup_failure(hass, entry)
+    # Values held across partial failures are persisted per entry; drop them.
+    await held_store(hass, entry.entry_id).async_remove()

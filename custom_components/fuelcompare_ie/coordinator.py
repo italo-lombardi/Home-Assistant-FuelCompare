@@ -16,9 +16,15 @@ from homeassistant.helpers.issue_registry import (
     async_create_issue,
     async_delete_issue,
 )
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, EVENT_PRICE_CHANGED, STALE_FETCH_INTERVAL_MULTIPLIER
+from .const import (
+    DOMAIN,
+    EVENT_PRICE_CHANGED,
+    HOLD_PRICE_POLLS,
+    STALE_FETCH_INTERVAL_MULTIPLIER,
+)
 from .providers._hours import station_timezone
 from .providers.base import (
     FUEL_PRICE_KEYS,
@@ -31,6 +37,11 @@ if TYPE_CHECKING:  # pragma: no cover
     from datetime import datetime
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def held_store(hass: HomeAssistant, entry_id: str) -> Store:
+    """Per-entry store of the values held across partial failures."""
+    return Store(hass, 1, f"{DOMAIN}.held.{entry_id}")
 
 
 class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
@@ -59,6 +70,13 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
         # quiet but a provider that is persistently broken in the field prompts
         # the user to report it.
         self._fail_streak = 0
+        # Last non-empty value per StationData key + when it was last seen
+        # (epoch seconds), persisted per entry so it survives restarts. See
+        # _hold_missing for the rule.
+        self._held: dict[str, tuple[object, float]] = {}
+        self._store: Store | None = (
+            held_store(hass, config_entry.entry_id) if config_entry else None
+        )
 
     @property
     def provider_capabilities(self) -> frozenset[str]:
@@ -90,6 +108,45 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
 
     # ---- Update cycle -----------------------------------------------------------
 
+    async def _async_setup(self) -> None:
+        """Load the values held from before the last restart."""
+        if self._store is None:
+            return
+        stored = await self._store.async_load()
+        if isinstance(stored, dict):
+            self._held = {
+                key: (item[0], float(item[1]))
+                for key, item in stored.items()
+                if isinstance(item, list) and len(item) == 2
+            }
+
+    def _hold_missing(self, data: StationData) -> StationData:
+        """Fill fields a partially failed poll left empty with their last value.
+
+        A provider returns None (or omits the key) for a part of the poll that
+        failed. The last non-empty value is kept instead of the entity going
+        unavailable: prices (FUEL_PRICE_KEYS and ``products``) for at most
+        HOLD_PRICE_POLLS poll intervals since last seen, every other field until
+        a poll provides a new value. Held values survive restarts (Store).
+        """
+        now = dt_util.utcnow().timestamp()
+        merged: dict = dict(data)
+        for key, value in data.items():
+            if value is not None:
+                self._held[key] = (value, now)
+        max_age = HOLD_PRICE_POLLS * self._provider.POLL_INTERVAL_SECONDS
+        for key, (value, seen) in list(self._held.items()):
+            if merged.get(key) is not None:
+                continue
+            if (key in FUEL_PRICE_KEYS or key == "products") and now - seen > max_age:
+                del self._held[key]
+                continue
+            merged[key] = value
+        if self._store is not None:
+            held = {key: [value, seen] for key, (value, seen) in self._held.items()}
+            self._store.async_delay_save(lambda: held, 10)
+        return merged  # type: ignore[return-value]
+
     async def async_shutdown(self) -> None:
         """Cancel pending tasks and release resources."""
         await super().async_shutdown()
@@ -106,7 +163,9 @@ class FuelCompareIECoordinator(DataUpdateCoordinator[StationData]):
         try:
             session = async_get_clientsession(self.hass)
             _LOGGER.debug("Starting data update for station %s", self.station_id)
-            data = await self._provider.async_fetch(session, self.station_id)
+            data = self._hold_missing(
+                await self._provider.async_fetch(session, self.station_id)
+            )
             self.last_successful_fetch = dt_util.utcnow()
             self._note_success()
             # self.data still holds the prior poll's result here (the base class

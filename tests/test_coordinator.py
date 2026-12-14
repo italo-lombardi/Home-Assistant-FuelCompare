@@ -685,3 +685,150 @@ async def test_stale_nudge_cleared_on_recovery(hass: HomeAssistant) -> None:
             await coordinator._async_update_data()
         assert coordinator._fail_streak == 0
         assert any(c.args[2] == "provider_stale_entry1" for c in delete.call_args_list)
+
+
+# ---------------------------------------------------------------------------
+# Partial failures: hold the last value (prices ≤ HOLD_PRICE_POLLS, rest kept)
+# ---------------------------------------------------------------------------
+
+
+def _at(seconds: float):
+    return patch(
+        "custom_components.fuelcompare_ie.coordinator.dt_util.utcnow",
+        return_value=datetime.datetime(2026, 12, 14, tzinfo=datetime.timezone.utc)
+        + datetime.timedelta(seconds=seconds),
+    )
+
+
+async def test_partial_failure_holds_price_up_to_five_polls(
+    hass: HomeAssistant,
+) -> None:
+    """A price missing from a successful poll keeps its last value for at most
+    HOLD_PRICE_POLLS poll intervals, then goes unavailable (None)."""
+    from custom_components.fuelcompare_ie.const import HOLD_PRICE_POLLS
+
+    provider = _StubProvider(data={"unleaded": 1.85, "diesel": 1.75})
+    coordinator = _coordinator(hass, provider)
+    interval = provider.POLL_INTERVAL_SECONDS
+    with _patched_session(), _at(0):
+        await coordinator._async_update_data()
+    provider._data = {"unleaded": 1.86, "diesel": None}
+    with _patched_session(), _at(HOLD_PRICE_POLLS * interval):
+        data = await coordinator._async_update_data()
+    assert data == {"unleaded": 1.86, "diesel": 1.75}
+    with _patched_session(), _at(HOLD_PRICE_POLLS * interval + 1):
+        data = await coordinator._async_update_data()
+    assert data["diesel"] is None
+
+
+async def test_partial_failure_holds_missing_key_too(hass: HomeAssistant) -> None:
+    """A key the provider omits entirely is held the same as a None value."""
+    provider = _StubProvider(data={"unleaded": 1.85, "diesel": 1.75})
+    coordinator = _coordinator(hass, provider)
+    with _patched_session(), _at(0):
+        await coordinator._async_update_data()
+    provider._data = {"unleaded": 1.85}
+    with _patched_session(), _at(60):
+        data = await coordinator._async_update_data()
+    assert data["diesel"] == 1.75
+
+
+async def test_partial_failure_holds_other_fields_without_expiry(
+    hass: HomeAssistant,
+) -> None:
+    """Non-price fields (phone, amenities, …) are held until replaced."""
+    provider = _StubProvider(data={"unleaded": 1.85, "phone": "123"})
+    coordinator = _coordinator(hass, provider)
+    with _patched_session(), _at(0):
+        await coordinator._async_update_data()
+    provider._data = {"unleaded": 1.85, "phone": None}
+    with _patched_session(), _at(365 * 24 * 3600):
+        data = await coordinator._async_update_data()
+    assert data["phone"] == "123"
+    provider._data = {"unleaded": 1.85, "phone": "456"}
+    with _patched_session(), _at(365 * 24 * 3600 + 1):
+        data = await coordinator._async_update_data()
+    assert data["phone"] == "456"
+
+
+async def test_products_expire_like_prices(hass: HomeAssistant) -> None:
+    """The per-product price dict follows the price expiry, not "kept forever"."""
+    from custom_components.fuelcompare_ie.const import HOLD_PRICE_POLLS
+
+    provider = _StubProvider(data={"products": {"HVO": 2.1}})
+    coordinator = _coordinator(hass, provider)
+    with _patched_session(), _at(0):
+        await coordinator._async_update_data()
+    provider._data = {}
+    late = HOLD_PRICE_POLLS * provider.POLL_INTERVAL_SECONDS + 1
+    with _patched_session(), _at(late):
+        data = await coordinator._async_update_data()
+    assert "products" not in data
+
+
+async def test_held_price_fires_no_price_changed_event(hass: HomeAssistant) -> None:
+    """A held (unchanged) price is not a price change."""
+    provider = _StubProvider(data={"unleaded": 1.85, "diesel": 1.75})
+    coordinator = _coordinator(hass, provider)
+    with _patched_session():
+        coordinator.data = await coordinator._async_update_data()
+    events: list = []
+    hass.bus.async_listen("fuelcompare_ie_price_changed", events.append)
+    provider._data = {"unleaded": 1.85, "diesel": None}
+    with _patched_session():
+        await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert events == []
+
+
+async def test_held_values_persist_across_restart(
+    hass: HomeAssistant, hass_storage
+) -> None:
+    """Held values are stored per entry and restored by the next coordinator, so
+    a partial failure on the first poll after a restart still holds them."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain="fuelcompare_ie", entry_id="held1")
+    first = FuelCompareIECoordinator(
+        hass, _StubProvider(data={"diesel": 1.75, "phone": "123"}), "s1", entry
+    )
+    with _patched_session():
+        await first._async_update_data()
+    await first._store.async_save(
+        {k: [v, seen] for k, (v, seen) in first._held.items()}
+    )
+
+    second = FuelCompareIECoordinator(
+        hass, _StubProvider(data={"diesel": None}), "s1", entry
+    )
+    await second._async_setup()
+    with _patched_session():
+        data = await second._async_update_data()
+    assert data == {"diesel": 1.75, "phone": "123"}
+
+
+async def test_async_setup_ignores_bad_store_and_no_entry(
+    hass: HomeAssistant, hass_storage
+) -> None:
+    """Malformed stored items are skipped; no config entry means no store."""
+    from pytest_homeassistant.common import MockConfigEntry
+
+    hass_storage["fuelcompare_ie.held.bad1"] = {
+        "version": 1,
+        "key": "fuelcompare_ie.held.bad1",
+        "data": {"diesel": [1.75, 0], "broken": "x", "short": [1]},
+    }
+    entry = MockConfigEntry(domain="fuelcompare_ie", entry_id="bad1")
+    coordinator = FuelCompareIECoordinator(hass, _StubProvider(), "s1", entry)
+    await coordinator._async_setup()
+    assert coordinator._held == {"diesel": (1.75, 0.0)}
+
+    empty = FuelCompareIECoordinator(
+        hass, _StubProvider(), "s1", MockConfigEntry(domain="fuelcompare_ie")
+    )
+    await empty._async_setup()  # nothing stored yet
+    assert empty._held == {}
+
+    no_entry = _coordinator(hass, _StubProvider())
+    await no_entry._async_setup()
+    assert no_entry._held == {}

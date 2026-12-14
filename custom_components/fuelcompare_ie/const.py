@@ -17,6 +17,13 @@ EVENT_PRICE_CHANGED = f"{DOMAIN}_price_changed"
 # polls (count).
 STALE_FETCH_INTERVAL_MULTIPLIER = 3
 
+# Partial failures: when a poll succeeds but a field the previous poll had comes
+# back empty (one fuel's request failed, an enrichment lookup failed), the
+# coordinator keeps the last value. Prices are held for at most this many poll
+# intervals since last seen, so a fuel the station really stopped selling
+# disappears; every other field is held until a poll provides a new value.
+HOLD_PRICE_POLLS = 5
+
 # Config flow
 CONF_STATION_ID = "station_id"
 CONF_COUNTRY = "country"

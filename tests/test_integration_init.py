@@ -669,11 +669,16 @@ async def test_async_remove_entry_clears_orphan_setup_repair() -> None:
     hass.data["fuelcompare_ie"] = {_SETUP_FAIL_COUNTS_KEY: {entry.entry_id: 3}}
 
     deleted: list = []
-    with patch(
-        "custom_components.fuelcompare_ie.async_delete_issue",
-        side_effect=lambda _h, _d, issue_id: deleted.append(issue_id),
+    store = MagicMock(async_remove=AsyncMock())
+    with (
+        patch(
+            "custom_components.fuelcompare_ie.async_delete_issue",
+            side_effect=lambda _h, _d, issue_id: deleted.append(issue_id),
+        ),
+        patch("custom_components.fuelcompare_ie.held_store", return_value=store),
     ):
         await async_remove_entry(hass, entry)
+    store.async_remove.assert_awaited_once()
 
     assert entry.entry_id not in hass.data["fuelcompare_ie"][_SETUP_FAIL_COUNTS_KEY]
     assert f"setup_failed_{entry.entry_id}" in deleted
@@ -687,4 +692,8 @@ async def test_async_remove_entry_no_domain_bucket_is_safe() -> None:
     hass = _setup_fail_hass()  # hass.data = {} (no DOMAIN key)
 
     # Must be a no-op, not a KeyError.
-    await async_remove_entry(hass, entry)
+    with patch(
+        "custom_components.fuelcompare_ie.held_store",
+        return_value=MagicMock(async_remove=AsyncMock()),
+    ):
+        await async_remove_entry(hass, entry)

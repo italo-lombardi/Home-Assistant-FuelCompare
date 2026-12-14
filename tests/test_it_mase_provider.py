@@ -1936,34 +1936,6 @@ def test_products_self_price_with_attended_fallback() -> None:
     ) == {"HVO": 2.259, "HiQ Perform+": 2.179}
 
 
-async def test_async_fetch_keeps_last_enrichment_when_detail_fails() -> None:
-    """Regression (prod 0.8.1): phone flapped unavailable for a whole poll each
-    time the detail API failed. The last good values are now kept."""
-    session = _session_by_url(
-        [_make_mock_response(json_data=_DETAIL_30896), _make_mock_response(status=500)]
-    )
-    provider = ItMaseProvider("3464")
-    await provider.async_fetch(session, "3464")
-    data = await provider.async_fetch(session, "3464")
-    assert data["phone"] == "3385443202"
-    assert data["amenities"] == {"Bancomat": True}
-
-
-async def test_async_fetch_successful_empty_detail_clears_enrichment() -> None:
-    """Only a successful lookup with the field gone clears it."""
-    session = _session_by_url(
-        [
-            _make_mock_response(json_data=_DETAIL_30896),
-            _make_mock_response(json_data={}),
-        ]
-    )
-    provider = ItMaseProvider("3464")
-    await provider.async_fetch(session, "3464")
-    data = await provider.async_fetch(session, "3464")
-    assert "phone" not in data
-    assert "amenities" not in data
-
-
 async def test_async_fetch_keeps_last_live_prices_when_detail_fails() -> None:
     """Regression (review): a failed lookup must not flip back to the older
     daily-CSV price (false price change) while the last live price is newer."""
@@ -1996,41 +1968,3 @@ async def test_async_fetch_csv_wins_when_newer_than_last_live() -> None:
     await provider.async_fetch(session, "3464")
     data = await provider.async_fetch(session, "3464")
     assert data["unleaded"] == pytest.approx(1.829)  # CSV 2026-06-13 is newer
-
-
-async def test_async_fetch_retries_first_detail_lookup_once(monkeypatch) -> None:
-    """Prod: after a restart there is no cached detail, so a failed first lookup
-    left phone/amenities unavailable for a whole poll. It is retried once."""
-    sleeps: list[float] = []
-
-    async def _sleep(delay):
-        sleeps.append(delay)
-
-    monkeypatch.setattr(
-        "custom_components.fuelcompare_ie.providers.it_mase.asyncio.sleep", _sleep
-    )
-    session = _session_by_url(
-        [_make_mock_response(status=500), _make_mock_response(json_data=_DETAIL_30896)]
-    )
-    data = await ItMaseProvider("3464").async_fetch(session, "3464")
-    assert sleeps == [2.0]
-    assert data["phone"] == "3385443202"
-
-
-async def test_async_fetch_no_retry_when_detail_cached(monkeypatch) -> None:
-    """With a cached detail payload, a failed lookup is not retried."""
-    sleeps: list[float] = []
-
-    async def _sleep(delay):
-        sleeps.append(delay)
-
-    monkeypatch.setattr(
-        "custom_components.fuelcompare_ie.providers.it_mase.asyncio.sleep", _sleep
-    )
-    session = _session_by_url(
-        [_make_mock_response(json_data=_DETAIL_30896), _make_mock_response(status=500)]
-    )
-    provider = ItMaseProvider("3464")
-    await provider.async_fetch(session, "3464")
-    await provider.async_fetch(session, "3464")
-    assert sleeps == []
