@@ -604,7 +604,9 @@ class FuelCompareIEConfigFlow(ConfigFlow, domain=DOMAIN):
         )
         return self.async_show_form(
             step_id="account",
-            data_schema=self.add_suggested_values_to_schema(schema, user_input or {}),
+            data_schema=self.add_suggested_values_to_schema(
+                schema, {CONF_EMAIL: user_input[CONF_EMAIL]} if user_input else {}
+            ),
             description_placeholders={
                 "registration_url": provider_cls.API_KEY_REGISTRATION_URL
             },
@@ -993,10 +995,11 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
         existing_key = self.config_entry.options.get(CONF_API_KEY, "")
         key_fields: dict = {}
         if requires_login:
-            email, _, password = existing_key.partition(":")
+            old_email, _, old_password = existing_key.partition(":")
+            # Never prefill the password: schema defaults reach the browser.
             key_fields = {
-                vol.Optional(CONF_EMAIL, default=email): _EMAIL_SELECTOR,
-                vol.Optional(CONF_PASSWORD, default=password): _PASSWORD_SELECTOR,
+                vol.Optional(CONF_EMAIL, default=old_email): _EMAIL_SELECTOR,
+                vol.Optional(CONF_PASSWORD): _PASSWORD_SELECTOR,
             }
         elif requires_api_key:
             key_fields = {vol.Optional(CONF_API_KEY, default=existing_key): str}
@@ -1032,7 +1035,8 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
             if CONF_EMAIL in user_input:
                 user_input = dict(user_input)
                 email = user_input.pop(CONF_EMAIL).strip()
-                password = user_input.pop(CONF_PASSWORD, "")
+                # Blank password keeps the stored one.
+                password = user_input.pop(CONF_PASSWORD, "") or old_password
                 user_input[CONF_API_KEY] = f"{email}:{password}"
                 # Only log in again when the credentials changed, so editing
                 # the radius still works while the upstream is down.
@@ -1043,7 +1047,11 @@ class FuelCompareIEOptionsFlow(OptionsFlowWithConfigEntry):
                 ):
                     errors["base"] = error
                     return self.async_show_form(
-                        step_id="init", data_schema=schema, errors=errors
+                        step_id="init",
+                        data_schema=self.add_suggested_values_to_schema(
+                            schema, {CONF_EMAIL: email}
+                        ),
+                        errors=errors,
                     )
             elif (
                 CONF_API_KEY in user_input

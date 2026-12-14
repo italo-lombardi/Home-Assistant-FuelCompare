@@ -82,7 +82,7 @@ jobs:
             echo "> ☕ **Support development:** [Buy me a coffee](https://buymeacoffee.com/italolombardi) · [PayPal](https://paypal.me/ItaloLombardi)"
             echo ""
             if [ -n "$KEYED" ]; then
-              echo "> 🧪 **Testers wanted: providers that need an API key.** ${KEYED%%|*} **disabled** because the project has no key or subscriber token to test them: ${KEYED#*|}. They are hidden in setup until they're tested. If you have a key and are happy to test, [open $LINKS: I'll enable the provider in a beta release for you to try. That's exactly how Servo Saver VIC got to ✅ Tested."
+              echo "> 🧪 **Testers wanted: providers that need an API key or account.** ${KEYED%%|*} **disabled** because the project has no key, subscriber token or account to test them: ${KEYED#*|}. They are hidden in setup until they're tested. If you have a key or account and are happy to test, [open $LINKS: I'll enable the provider in a beta release for you to try. That's exactly how Servo Saver VIC got to ✅ Tested."
               echo ""
             fi
             echo "> 💡 **Know a fuel price source that isn't supported yet?** [Open $LINKS with a link to it, and I'll evaluate adding it."

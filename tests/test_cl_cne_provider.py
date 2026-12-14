@@ -228,9 +228,12 @@ async def test_http_401_relogs_then_gives_up() -> None:
     assert session.post.call_count == 2
 
 
-async def test_login_bad_credentials() -> None:
-    session = _session(posts=[_resp(status=400, body={"error": "invalid Credentials"})])
-    with pytest.raises(ProviderAuthError, match="HTTP 400") as exc:
+@pytest.mark.parametrize("status", [400, 401, 422])
+async def test_login_bad_credentials(status: int) -> None:
+    session = _session(
+        posts=[_resp(status=status, body={"error": "invalid Credentials"})]
+    )
+    with pytest.raises(ProviderAuthError, match=f"HTTP {status}") as exc:
         await _creds().async_fetch(session, "co110101")
     assert _EMAIL not in str(exc.value) and _PASSWORD not in str(exc.value)
 
@@ -241,9 +244,10 @@ async def test_login_without_token_field() -> None:
         await _creds().async_fetch(session, "co110101")
 
 
-async def test_login_server_error_is_not_auth() -> None:
-    session = _session(posts=[_resp(status=503, body={})])
-    with pytest.raises(ProviderError, match="HTTP 503") as exc:
+@pytest.mark.parametrize("status", [503, 429, 403, 404, 302])
+async def test_login_non_credential_status_is_not_auth(status: int) -> None:
+    session = _session(posts=[_resp(status=status, body={})])
+    with pytest.raises(ProviderError, match=f"HTTP {status}") as exc:
         await _creds().async_validate_login(session)
     assert not isinstance(exc.value, ProviderAuthError)
 

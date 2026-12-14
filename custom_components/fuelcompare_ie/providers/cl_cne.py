@@ -311,7 +311,9 @@ class ClCneProvider(BaseProvider):
                 body = await resp.json(content_type=None) if status == 200 else None
         except (ClientError, TimeoutError, ValueError) as err:
             raise ProviderError(f"CNE login failed ({type(err).__name__}).") from None
-        if status >= 500:
+        # Only credential rejections are auth errors; rate limits, WAF blocks
+        # and redirects are connection problems.
+        if status not in (200, 400, 401, 422):
             raise ProviderError(f"CNE login failed (HTTP {status}).")
         token = body.get("token") if isinstance(body, dict) else None
         if not isinstance(token, str) or not token:

@@ -6,6 +6,7 @@ from typing import ClassVar
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
@@ -141,6 +142,11 @@ async def test_account_step_errors(
     )
     assert result["step_id"] == "account"
     assert result["errors"] == {"base": error}
+    suggested = {
+        str(k): (k.description or {}).get("suggested_value")
+        for k in result["data_schema"].schema
+    }
+    assert suggested == {CONF_EMAIL: email, CONF_PASSWORD: None}
 
 
 async def test_fetch_station_name_passes_login(hass: HomeAssistant) -> None:
@@ -163,19 +169,23 @@ def _entry(hass: HomeAssistant, location: bool) -> MockConfigEntry:
     return entry
 
 
+@pytest.mark.parametrize(
+    "password_input", [{}, {CONF_PASSWORD: ""}, {CONF_PASSWORD: _PASSWORD}]
+)
 @pytest.mark.parametrize("location", [True, False])
 async def test_options_prefills_and_skips_login_when_unchanged(
-    hass: HomeAssistant, fake_provider, location
+    hass: HomeAssistant, fake_provider, location, password_input
 ) -> None:
     entry = _entry(hass, location)
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    defaults = {str(k): k.default() for k in result["data_schema"].schema}
-    assert defaults[CONF_EMAIL] == _EMAIL
-    assert defaults[CONF_PASSWORD] == _PASSWORD
-    assert CONF_API_KEY not in defaults
+    keys = {str(k): k for k in result["data_schema"].schema}
+    assert keys[CONF_EMAIL].default() == _EMAIL
+    assert keys[CONF_PASSWORD].default is vol.UNDEFINED
+    assert CONF_API_KEY not in keys
+    assert _PASSWORD not in repr(result["data_schema"].schema)
 
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_EMAIL: _EMAIL, CONF_PASSWORD: _PASSWORD}
+        result["flow_id"], {CONF_EMAIL: _EMAIL, **password_input}
     )
     assert result["type"] == "create_entry"
     assert result["data"][CONF_API_KEY] == f"{_EMAIL}:{_PASSWORD}"
@@ -197,22 +207,28 @@ async def test_options_changed_login_is_validated(
 
 
 @pytest.mark.parametrize(
-    ("password", "side_effect", "error"),
+    ("email", "password", "side_effect", "error"),
     [
-        ("", None, "missing_login"),
-        ("bad", ProviderAuthError("no"), "invalid_auth"),
-        ("pw2", ProviderError("down"), "cannot_connect"),
+        ("", "", None, "missing_login"),
+        (_EMAIL, "bad", ProviderAuthError("no"), "invalid_auth"),
+        ("new@example.com", "", ProviderError("down"), "cannot_connect"),
     ],
 )
 async def test_options_login_errors(
-    hass: HomeAssistant, fake_provider, password, side_effect, error
+    hass: HomeAssistant, fake_provider, email, password, side_effect, error
 ) -> None:
     fake_provider.validate.side_effect = side_effect
     entry = _entry(hass, True)
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_EMAIL: _EMAIL, CONF_PASSWORD: password}
+        result["flow_id"], {CONF_EMAIL: email, CONF_PASSWORD: password}
     )
     assert result["type"] == "form"
     assert result["errors"] == {"base": error}
+    suggested = {
+        str(k): (k.description or {}).get("suggested_value")
+        for k in result["data_schema"].schema
+    }
+    assert suggested[CONF_EMAIL] == email
+    assert suggested[CONF_PASSWORD] is None
     assert entry.options[CONF_API_KEY] == f"{_EMAIL}:{_PASSWORD}"
