@@ -41,6 +41,14 @@
           "api_key": "API-Schlüssel"
         }
       },
+      "account": {
+        "title": "CNE-Konto",
+        "description": "Melden Sie sich mit Ihrem kostenlosen api.cne.cl-Konto an. [Hier registrieren]({registration_url}), falls Sie noch keines haben.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort"
+        }
+      },
       "station_picker": {
         "title": "Tankstelle auswählen",
         "description": "Wählen Sie eine Station, Region oder ein Land aus der folgenden Liste aus.",
@@ -66,7 +74,10 @@
       "invalid_location": "Ungültige Koordinaten. Bitte geben Sie gültige Breiten- und Längengradwerte ein.",
       "no_stations_found": "Für diesen Bezirk wurden keine Tankstellen gefunden. Bitte wählen Sie einen anderen Bezirk.",
       "no_stations_found_location": "In der Nähe dieser Koordinaten wurden keine Tankstellen gefunden. Passen Sie den Standort an oder vergrößern Sie den Suchradius.",
-      "no_stations_found_global": "Die Liste des Anbieters konnte nicht geladen werden. Möglicherweise ist die Quelle nicht erreichbar oder eine erforderliche Abhängigkeit fehlt. Details finden Sie im Home-Assistant-Log."
+      "no_stations_found_global": "Die Liste des Anbieters konnte nicht geladen werden. Möglicherweise ist die Quelle nicht erreichbar oder eine erforderliche Abhängigkeit fehlt. Details finden Sie im Home-Assistant-Log.",
+      "missing_login": "Geben Sie sowohl die E-Mail-Adresse als auch das Passwort ein.",
+      "invalid_auth": "Anmeldung fehlgeschlagen. Überprüfen Sie E-Mail-Adresse und Passwort.",
+      "cannot_connect": "Verbindung zum Dienst fehlgeschlagen. Versuchen Sie es später erneut."
     },
     "abort": {
       "already_configured": "Diese Tankstelle ist bereits konfiguriert.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API-Schlüssel",
           "radius_km": "Suchradius (km)",
-          "show_on_map": "Station auf der Karte anzeigen"
+          "show_on_map": "Station auf der Karte anzeigen",
+          "email": "E-Mail",
+          "password": "Passwort"
         }
       }
+    },
+    "error": {
+      "missing_login": "Geben Sie sowohl die E-Mail-Adresse als auch das Passwort ein.",
+      "invalid_auth": "Anmeldung fehlgeschlagen. Überprüfen Sie E-Mail-Adresse und Passwort.",
+      "cannot_connect": "Verbindung zum Dienst fehlgeschlagen. Versuchen Sie es später erneut."
     }
   },
   "triggers": {

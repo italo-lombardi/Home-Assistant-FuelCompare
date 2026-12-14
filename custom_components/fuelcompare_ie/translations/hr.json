@@ -41,6 +41,14 @@
           "api_key": "API ključ"
         }
       },
+      "account": {
+        "title": "CNE račun",
+        "description": "Prijavite se svojim besplatnim računom api.cne.cl. Ako ga nemate, [registrirajte se ovdje]({registration_url}).",
+        "data": {
+          "email": "E-pošta",
+          "password": "Lozinka"
+        }
+      },
       "station_picker": {
         "title": "Odaberite postaju",
         "description": "Odaberite stanicu, regiju ili državu s donjeg popisa.",
@@ -66,7 +74,10 @@
       "invalid_location": "Nevažeće koordinate. Unesite valjane vrijednosti zemljopisne širine i dužine.",
       "no_stations_found": "Nisu pronađene postaje za ovu županiju. Pokušajte s drugom županijom.",
       "no_stations_found_location": "Nisu pronađene postaje u blizini ovih koordinata. Pokušajte prilagoditi lokaciju ili povećati polumjer pretrage.",
-      "no_stations_found_global": "Nije moguće učitati popis pružatelja. Izvor je možda nedostupan ili nedostaje potrebna ovisnost. Pojedinosti potražite u zapisnicima Home Assistanta."
+      "no_stations_found_global": "Nije moguće učitati popis pružatelja. Izvor je možda nedostupan ili nedostaje potrebna ovisnost. Pojedinosti potražite u zapisnicima Home Assistanta.",
+      "missing_login": "Unesite i adresu e-pošte i lozinku.",
+      "invalid_auth": "Prijava nije uspjela. Provjerite adresu e-pošte i lozinku.",
+      "cannot_connect": "Povezivanje s uslugom nije uspjelo. Pokušajte ponovno kasnije."
     },
     "abort": {
       "already_configured": "Ova stanica je već konfigurirana.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API ključ",
           "radius_km": "Polumjer pretraživanja (km)",
-          "show_on_map": "Prikaži postaju na karti"
+          "show_on_map": "Prikaži postaju na karti",
+          "email": "E-pošta",
+          "password": "Lozinka"
         }
       }
+    },
+    "error": {
+      "missing_login": "Unesite i adresu e-pošte i lozinku.",
+      "invalid_auth": "Prijava nije uspjela. Provjerite adresu e-pošte i lozinku.",
+      "cannot_connect": "Povezivanje s uslugom nije uspjelo. Pokušajte ponovno kasnije."
     }
   },
   "triggers": {

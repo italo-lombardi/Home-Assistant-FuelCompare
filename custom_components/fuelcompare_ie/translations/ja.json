@@ -27,6 +27,14 @@
           "api_key": "APIキー"
         }
       },
+      "account": {
+        "title": "CNE アカウント",
+        "description": "無料の api.cne.cl アカウントでログインしてください。アカウントをお持ちでない場合は[こちらで登録]({registration_url})してください。",
+        "data": {
+          "email": "メールアドレス",
+          "password": "パスワード"
+        }
+      },
       "station": {
         "title": "スタンドを追加",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "この郡にスタンドが見つかりません。別の郡を試してください。",
       "no_stations_found_location": "これらの座標付近にスタンドが見つかりません。場所を調整するか、検索半径を広げてください。",
       "invalid_api_key": "APIキーを空にすることはできません。",
-      "no_stations_found_global": "プロバイダーのリストを読み込めませんでした。上流がダウンしているか、必要な依存関係が不足している可能性があります。Home Assistantのログを確認してください。"
+      "no_stations_found_global": "プロバイダーのリストを読み込めませんでした。上流がダウンしているか、必要な依存関係が不足している可能性があります。Home Assistantのログを確認してください。",
+      "missing_login": "メールアドレスとパスワードの両方を入力してください。",
+      "invalid_auth": "ログインに失敗しました。メールアドレスとパスワードを確認してください。",
+      "cannot_connect": "サービスに接続できませんでした。しばらくしてから再試行してください。"
     },
     "abort": {
       "already_configured": "このスタンドはすでに設定されています。",
@@ -84,9 +95,16 @@
         "data": {
           "api_key": "APIキー",
           "radius_km": "検索半径（km）",
-          "show_on_map": "地図に表示"
+          "show_on_map": "地図に表示",
+          "email": "メールアドレス",
+          "password": "パスワード"
         }
       }
+    },
+    "error": {
+      "missing_login": "メールアドレスとパスワードの両方を入力してください。",
+      "invalid_auth": "ログインに失敗しました。メールアドレスとパスワードを確認してください。",
+      "cannot_connect": "サービスに接続できませんでした。しばらくしてから再試行してください。"
     }
   },
   "issues": {

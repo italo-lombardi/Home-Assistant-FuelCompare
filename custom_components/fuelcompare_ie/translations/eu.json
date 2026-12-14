@@ -27,6 +27,14 @@
           "api_key": "API gakoa"
         }
       },
+      "account": {
+        "title": "CNE kontua",
+        "description": "Hasi saioa zure doako api.cne.cl kontuarekin. [Erregistratu hemen]({registration_url}) konturik ez baduzu.",
+        "data": {
+          "email": "Helbide elektronikoa",
+          "password": "Pasahitza"
+        }
+      },
       "station": {
         "title": "Gehitu gasolindegia",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Ez da gasolindegirik aurkitu konderri honetan. Saiatu beste konderri batekin.",
       "no_stations_found_location": "Ez da gasolindegirik aurkitu koordenatu hauen inguruan. Saiatu kokapena doitzen edo bilaketa-erradioa handitzen.",
       "invalid_api_key": "API gakoa ezin da hutsik egon.",
-      "no_stations_found_global": "Ezin izan da hornitzailearen zerrenda kargatu. Iturria itzalita egon liteke edo beharrezko mendekotasun bat falta da. Begiratu Home Assistant erregistroak xehetasunetarako."
+      "no_stations_found_global": "Ezin izan da hornitzailearen zerrenda kargatu. Iturria itzalita egon liteke edo beharrezko mendekotasun bat falta da. Begiratu Home Assistant erregistroak xehetasunetarako.",
+      "missing_login": "Idatzi bai helbide elektronikoa bai pasahitza.",
+      "invalid_auth": "Ezin izan da saioa hasi. Egiaztatu helbide elektronikoa eta pasahitza.",
+      "cannot_connect": "Ezin izan da zerbitzura konektatu. Saiatu berriro geroago."
     },
     "abort": {
       "already_configured": "Gasolindegia dagoeneko konfiguratuta dago.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API gakoa",
           "radius_km": "Bilaketa-erradioa (km)",
-          "show_on_map": "Erakutsi gasolindegia mapan"
+          "show_on_map": "Erakutsi gasolindegia mapan",
+          "email": "Helbide elektronikoa",
+          "password": "Pasahitza"
         }
       }
+    },
+    "error": {
+      "missing_login": "Idatzi bai helbide elektronikoa bai pasahitza.",
+      "invalid_auth": "Ezin izan da saioa hasi. Egiaztatu helbide elektronikoa eta pasahitza.",
+      "cannot_connect": "Ezin izan da zerbitzura konektatu. Saiatu berriro geroago."
     }
   },
   "triggers": {

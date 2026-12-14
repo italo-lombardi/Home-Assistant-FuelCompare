@@ -41,6 +41,14 @@
           "api_key": "Klucz API"
         }
       },
+      "account": {
+        "title": "Konto CNE",
+        "description": "Zaloguj się, używając bezpłatnego konta api.cne.cl. Jeśli go nie masz, [zarejestruj się tutaj]({registration_url}).",
+        "data": {
+          "email": "Adres e-mail",
+          "password": "Hasło"
+        }
+      },
       "station_picker": {
         "title": "Wybierz stację",
         "description": "Wybierz stację, region lub kraj z poniższej listy.",
@@ -66,7 +74,10 @@
       "invalid_location": "Nieprawidłowe współrzędne. Wprowadź prawidłowe wartości szerokości i długości geograficznej.",
       "no_stations_found": "Nie znaleziono stacji dla tego hrabstwa. Spróbuj innego hrabstwa.",
       "no_stations_found_location": "Nie znaleziono stacji w pobliżu tych współrzędnych. Spróbuj zmienić lokalizację lub zwiększyć promień wyszukiwania.",
-      "no_stations_found_global": "Nie udało się wczytać listy dostawcy. Źródło może być niedostępne lub brakuje wymaganej zależności. Sprawdź dzienniki Home Assistanta, aby uzyskać szczegóły."
+      "no_stations_found_global": "Nie udało się wczytać listy dostawcy. Źródło może być niedostępne lub brakuje wymaganej zależności. Sprawdź dzienniki Home Assistanta, aby uzyskać szczegóły.",
+      "missing_login": "Wprowadź adres e-mail i hasło.",
+      "invalid_auth": "Logowanie nie powiodło się. Sprawdź adres e-mail i hasło.",
+      "cannot_connect": "Nie można połączyć się z usługą. Spróbuj ponownie później."
     },
     "abort": {
       "already_configured": "Ta stacja jest już skonfigurowana.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Klucz API",
           "radius_km": "Promień wyszukiwania (km)",
-          "show_on_map": "Pokaż stację na mapie"
+          "show_on_map": "Pokaż stację na mapie",
+          "email": "Adres e-mail",
+          "password": "Hasło"
         }
       }
+    },
+    "error": {
+      "missing_login": "Wprowadź adres e-mail i hasło.",
+      "invalid_auth": "Logowanie nie powiodło się. Sprawdź adres e-mail i hasło.",
+      "cannot_connect": "Nie można połączyć się z usługą. Spróbuj ponownie później."
     }
   },
   "triggers": {

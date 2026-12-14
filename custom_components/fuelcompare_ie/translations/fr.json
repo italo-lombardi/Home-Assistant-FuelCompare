@@ -27,6 +27,14 @@
           "api_key": "Clé API"
         }
       },
+      "account": {
+        "title": "Compte CNE",
+        "description": "Connectez-vous avec votre compte gratuit api.cne.cl. [Inscrivez-vous ici]({registration_url}) si vous n'en avez pas.",
+        "data": {
+          "email": "Adresse e-mail",
+          "password": "Mot de passe"
+        }
+      },
       "station": {
         "title": "Ajouter une station",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "invalid_location": "Coordonnées invalides. Entrez des valeurs valides de latitude et longitude.",
       "no_stations_found": "Aucune station trouvée pour ce comté. Essayez un autre comté.",
       "no_stations_found_location": "Aucune station trouvée à proximité de ces coordonnées. Essayez d'ajuster l'emplacement ou d'augmenter le rayon de recherche.",
-      "no_stations_found_global": "Impossible de charger la liste du fournisseur. La source est peut-être indisponible ou une dépendance requise est manquante. Consultez les journaux Home Assistant pour plus de détails."
+      "no_stations_found_global": "Impossible de charger la liste du fournisseur. La source est peut-être indisponible ou une dépendance requise est manquante. Consultez les journaux Home Assistant pour plus de détails.",
+      "missing_login": "Entrez l'adresse e-mail et le mot de passe.",
+      "invalid_auth": "Échec de la connexion. Vérifiez l'adresse e-mail et le mot de passe.",
+      "cannot_connect": "Impossible de se connecter au service. Réessayez plus tard."
     },
     "abort": {
       "already_configured": "Cette station est déjà configurée.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Clé API",
           "radius_km": "Rayon de recherche (km)",
-          "show_on_map": "Afficher la station sur la carte"
+          "show_on_map": "Afficher la station sur la carte",
+          "email": "Adresse e-mail",
+          "password": "Mot de passe"
         }
       }
+    },
+    "error": {
+      "missing_login": "Entrez l'adresse e-mail et le mot de passe.",
+      "invalid_auth": "Échec de la connexion. Vérifiez l'adresse e-mail et le mot de passe.",
+      "cannot_connect": "Impossible de se connecter au service. Réessayez plus tard."
     }
   },
   "triggers": {

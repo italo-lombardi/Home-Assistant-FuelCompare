@@ -41,6 +41,14 @@
           "api_key": "Chave de API"
         }
       },
+      "account": {
+        "title": "Conta CNE",
+        "description": "Inicie sessão com a sua conta gratuita do api.cne.cl. [Registe-se aqui]({registration_url}) se ainda não tiver uma.",
+        "data": {
+          "email": "E-mail",
+          "password": "Palavra-passe"
+        }
+      },
       "station_picker": {
         "title": "Selecionar Estação",
         "description": "Selecione uma estação, região ou país da lista abaixo.",
@@ -66,7 +74,10 @@
       "invalid_location": "Coordenadas inválidas. Introduza valores válidos de latitude e longitude.",
       "no_stations_found": "Nenhuma estação encontrada para este condado. Tente um condado diferente.",
       "no_stations_found_location": "Nenhuma estação encontrada perto destas coordenadas. Tente ajustar a localização ou aumentar o raio de pesquisa.",
-      "no_stations_found_global": "Não foi possível carregar a lista do fornecedor. A fonte pode estar indisponível ou falta uma dependência necessária. Consulte os registos do Home Assistant para mais detalhes."
+      "no_stations_found_global": "Não foi possível carregar a lista do fornecedor. A fonte pode estar indisponível ou falta uma dependência necessária. Consulte os registos do Home Assistant para mais detalhes.",
+      "missing_login": "Introduza o e-mail e a palavra-passe.",
+      "invalid_auth": "Falha ao iniciar sessão. Verifique o e-mail e a palavra-passe.",
+      "cannot_connect": "Não foi possível ligar ao serviço. Tente novamente mais tarde."
     },
     "abort": {
       "already_configured": "Esta estação já está configurada.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Chave de API",
           "radius_km": "Raio de pesquisa (km)",
-          "show_on_map": "Mostrar estação no mapa"
+          "show_on_map": "Mostrar estação no mapa",
+          "email": "E-mail",
+          "password": "Palavra-passe"
         }
       }
+    },
+    "error": {
+      "missing_login": "Introduza o e-mail e a palavra-passe.",
+      "invalid_auth": "Falha ao iniciar sessão. Verifique o e-mail e a palavra-passe.",
+      "cannot_connect": "Não foi possível ligar ao serviço. Tente novamente mais tarde."
     }
   },
   "triggers": {

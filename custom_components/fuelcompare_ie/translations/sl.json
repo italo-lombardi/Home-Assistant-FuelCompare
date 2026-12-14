@@ -41,6 +41,14 @@
           "api_key": "API-ključ"
         }
       },
+      "account": {
+        "title": "Račun CNE",
+        "description": "Prijavite se z brezplačnim računom api.cne.cl. Če ga nimate, [registrirajte se tukaj]({registration_url}).",
+        "data": {
+          "email": "E-poštni naslov",
+          "password": "Geslo"
+        }
+      },
       "station_picker": {
         "title": "Izberite postajo",
         "description": "Izberite postajo, regijo ali državo s spodnjega seznama.",
@@ -66,7 +74,10 @@
       "invalid_location": "Neveljavne koordinate. Vnesite veljavne vrednosti zemljepisne širine in dolžine.",
       "no_stations_found": "Za to okrožje ni bilo najdenih postaj. Poskusite z drugim okrožjem.",
       "no_stations_found_location": "V bližini teh koordinat ni bilo najdenih postaj. Poskusite prilagoditi lokacijo ali povečati polmer iskanja.",
-      "no_stations_found_global": "Seznama ponudnika ni bilo mogoče naložiti. Vir morda ni dosegljiv ali pa manjka zahtevana odvisnost. Podrobnosti poiščite v dnevnikih Home Assistant."
+      "no_stations_found_global": "Seznama ponudnika ni bilo mogoče naložiti. Vir morda ni dosegljiv ali pa manjka zahtevana odvisnost. Podrobnosti poiščite v dnevnikih Home Assistant.",
+      "missing_login": "Vnesite e-poštni naslov in geslo.",
+      "invalid_auth": "Prijava ni uspela. Preverite e-poštni naslov in geslo.",
+      "cannot_connect": "Povezave s storitvijo ni bilo mogoče vzpostaviti. Poskusite znova pozneje."
     },
     "abort": {
       "already_configured": "Ta postaja je že nastavljena.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API ključ",
           "radius_km": "Iskalni polmer (km)",
-          "show_on_map": "Prikaži postajo na zemljevidu"
+          "show_on_map": "Prikaži postajo na zemljevidu",
+          "email": "E-poštni naslov",
+          "password": "Geslo"
         }
       }
+    },
+    "error": {
+      "missing_login": "Vnesite e-poštni naslov in geslo.",
+      "invalid_auth": "Prijava ni uspela. Preverite e-poštni naslov in geslo.",
+      "cannot_connect": "Povezave s storitvijo ni bilo mogoče vzpostaviti. Poskusite znova pozneje."
     }
   },
   "triggers": {

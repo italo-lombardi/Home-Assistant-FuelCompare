@@ -41,6 +41,14 @@
           "api_key": "Cheie API"
         }
       },
+      "account": {
+        "title": "Cont CNE",
+        "description": "Autentificați-vă cu contul gratuit de pe api.cne.cl. [Înregistrați-vă aici]({registration_url}) dacă nu aveți unul.",
+        "data": {
+          "email": "E-mail",
+          "password": "Parolă"
+        }
+      },
       "station_picker": {
         "title": "Selectați stația",
         "description": "Alegeți o stație, regiune sau țară din lista de mai jos.",
@@ -66,7 +74,10 @@
       "invalid_location": "Coordonate invalide. Introduceți valori valide pentru latitudine și longitudine.",
       "no_stations_found": "Nu s-au găsit stații pentru acest județ. Încercați un alt județ.",
       "no_stations_found_location": "Nu s-au găsit stații în apropierea acestor coordonate. Încercați să ajustați locația sau să măriți raza de căutare.",
-      "no_stations_found_global": "Lista furnizorului nu a putut fi încărcată. Sursa poate fi indisponibilă sau lipsește o dependență necesară. Consultați jurnalele Home Assistant pentru detalii."
+      "no_stations_found_global": "Lista furnizorului nu a putut fi încărcată. Sursa poate fi indisponibilă sau lipsește o dependență necesară. Consultați jurnalele Home Assistant pentru detalii.",
+      "missing_login": "Introduceți atât adresa de e-mail, cât și parola.",
+      "invalid_auth": "Autentificarea a eșuat. Verificați adresa de e-mail și parola.",
+      "cannot_connect": "Nu s-a putut realiza conexiunea la serviciu. Încercați din nou mai târziu."
     },
     "abort": {
       "already_configured": "Această stație este deja configurată.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Cheie API",
           "radius_km": "Raza de căutare (km)",
-          "show_on_map": "Afișați stația pe hartă"
+          "show_on_map": "Afișați stația pe hartă",
+          "email": "E-mail",
+          "password": "Parolă"
         }
       }
+    },
+    "error": {
+      "missing_login": "Introduceți atât adresa de e-mail, cât și parola.",
+      "invalid_auth": "Autentificarea a eșuat. Verificați adresa de e-mail și parola.",
+      "cannot_connect": "Nu s-a putut realiza conexiunea la serviciu. Încercați din nou mai târziu."
     }
   },
   "triggers": {

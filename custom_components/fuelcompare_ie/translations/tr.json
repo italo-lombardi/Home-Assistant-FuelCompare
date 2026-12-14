@@ -27,6 +27,14 @@
           "api_key": "API Anahtarı"
         }
       },
+      "account": {
+        "title": "CNE hesabı",
+        "description": "Ücretsiz api.cne.cl hesabınızla giriş yapın. Hesabınız yoksa [buradan kaydolun]({registration_url}).",
+        "data": {
+          "email": "E-posta",
+          "password": "Parola"
+        }
+      },
       "station": {
         "title": "İstasyon Ekle",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Bu ilçede istasyon bulunamadı. Farklı bir ilçe deneyin.",
       "no_stations_found_location": "Bu koordinatlar yakınında istasyon bulunamadı. Konumu ayarlayın veya arama yarıçapını genişletin.",
       "invalid_api_key": "API anahtarı boş olamaz.",
-      "no_stations_found_global": "Sağlayıcı listesi yüklenemedi. Kaynak kapalı olabilir veya gerekli bağımlılık eksik olabilir. Ayrıntılar için Home Assistant günlüklerini kontrol edin."
+      "no_stations_found_global": "Sağlayıcı listesi yüklenemedi. Kaynak kapalı olabilir veya gerekli bağımlılık eksik olabilir. Ayrıntılar için Home Assistant günlüklerini kontrol edin.",
+      "missing_login": "Hem e-posta adresini hem de parolayı girin.",
+      "invalid_auth": "Giriş başarısız. E-posta adresini ve parolayı kontrol edin.",
+      "cannot_connect": "Hizmete bağlanılamadı. Daha sonra tekrar deneyin."
     },
     "abort": {
       "already_configured": "Bu istasyon zaten yapılandırılmış.",
@@ -84,9 +95,16 @@
         "data": {
           "api_key": "API Anahtarı",
           "radius_km": "Arama yarıçapı (km)",
-          "show_on_map": "Haritada göster"
+          "show_on_map": "Haritada göster",
+          "email": "E-posta",
+          "password": "Parola"
         }
       }
+    },
+    "error": {
+      "missing_login": "Hem e-posta adresini hem de parolayı girin.",
+      "invalid_auth": "Giriş başarısız. E-posta adresini ve parolayı kontrol edin.",
+      "cannot_connect": "Hizmete bağlanılamadı. Daha sonra tekrar deneyin."
     }
   },
   "issues": {

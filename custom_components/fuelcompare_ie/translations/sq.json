@@ -27,6 +27,14 @@
           "api_key": "Çelësi API"
         }
       },
+      "account": {
+        "title": "Llogaria CNE",
+        "description": "Hyni me llogarinë tuaj falas në api.cne.cl. [Regjistrohuni këtu]({registration_url}) nëse nuk keni një të tillë.",
+        "data": {
+          "email": "Posta elektronike",
+          "password": "Fjalëkalimi"
+        }
+      },
       "station": {
         "title": "Shtoni Stacionin",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Nuk u gjetën stacione për këtë rreth. Provoni një rreth tjetër.",
       "no_stations_found_location": "Nuk u gjetën stacione pranë këtyre koordinatave. Provoni të rregulloni vendndodhjen ose të rrisni rrezën e kërkimit.",
       "invalid_api_key": "Çelësi API nuk mund të jetë i zbrazët.",
-      "no_stations_found_global": "Lista e ofruesit nuk mund të ngarkohej. Burimi mund të jetë jashtë funksioni ose mungon një varësi e kërkuar. Shihni regjistrat e Home Assistant për detaje."
+      "no_stations_found_global": "Lista e ofruesit nuk mund të ngarkohej. Burimi mund të jetë jashtë funksioni ose mungon një varësi e kërkuar. Shihni regjistrat e Home Assistant për detaje.",
+      "missing_login": "Shkruani si postën elektronike, ashtu edhe fjalëkalimin.",
+      "invalid_auth": "Hyrja dështoi. Kontrolloni postën elektronike dhe fjalëkalimin.",
+      "cannot_connect": "Nuk u arrit lidhja me shërbimin. Provoni përsëri më vonë."
     },
     "abort": {
       "already_configured": "Ky stacion është konfiguruar tashmë.",
@@ -269,9 +280,16 @@
         "data": {
           "api_key": "Çelës API",
           "radius_km": "Rrezja e kërkimit (km)",
-          "show_on_map": "Shfaq stacionin në hartë"
+          "show_on_map": "Shfaq stacionin në hartë",
+          "email": "Posta elektronike",
+          "password": "Fjalëkalimi"
         }
       }
+    },
+    "error": {
+      "missing_login": "Shkruani si postën elektronike, ashtu edhe fjalëkalimin.",
+      "invalid_auth": "Hyrja dështoi. Kontrolloni postën elektronike dhe fjalëkalimin.",
+      "cannot_connect": "Nuk u arrit lidhja me shërbimin. Provoni përsëri më vonë."
     }
   }
 }

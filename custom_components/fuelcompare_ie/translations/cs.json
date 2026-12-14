@@ -27,6 +27,14 @@
           "api_key": "Klíč API"
         }
       },
+      "account": {
+        "title": "Účet CNE",
+        "description": "Přihlaste se pomocí svého bezplatného účtu api.cne.cl. Pokud jej nemáte, [zaregistrujte se zde]({registration_url}).",
+        "data": {
+          "email": "E-mail",
+          "password": "Heslo"
+        }
+      },
       "station": {
         "title": "Přidat stanici",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "invalid_location": "Neplatné souřadnice. Zadejte platné hodnoty zeměpisné šířky a délky.",
       "no_stations_found": "Pro tento okres nebyly nalezeny žádné stanice. Zkuste jiný okres.",
       "no_stations_found_location": "V blízkosti těchto souřadnic nebyly nalezeny žádné stanice. Zkuste upravit polohu nebo zvětšit poloměr hledání.",
-      "no_stations_found_global": "Nepodařilo se načíst seznam poskytovatele. Zdroj může být nedostupný nebo chybí požadovaná závislost. Podrobnosti najdete v protokolech Home Assistant."
+      "no_stations_found_global": "Nepodařilo se načíst seznam poskytovatele. Zdroj může být nedostupný nebo chybí požadovaná závislost. Podrobnosti najdete v protokolech Home Assistant.",
+      "missing_login": "Zadejte e-mail i heslo.",
+      "invalid_auth": "Přihlášení se nezdařilo. Zkontrolujte e-mail a heslo.",
+      "cannot_connect": "Nelze se připojit ke službě. Zkuste to znovu později."
     },
     "abort": {
       "already_configured": "Tato stanice je již nakonfigurována.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API klíč",
           "radius_km": "Poloměr hledání (km)",
-          "show_on_map": "Zobrazit stanici na mapě"
+          "show_on_map": "Zobrazit stanici na mapě",
+          "email": "E-mail",
+          "password": "Heslo"
         }
       }
+    },
+    "error": {
+      "missing_login": "Zadejte e-mail i heslo.",
+      "invalid_auth": "Přihlášení se nezdařilo. Zkontrolujte e-mail a heslo.",
+      "cannot_connect": "Nelze se připojit ke službě. Zkuste to znovu později."
     }
   },
   "triggers": {

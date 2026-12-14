@@ -27,6 +27,14 @@
           "api_key": "API 키"
         }
       },
+      "account": {
+        "title": "CNE 계정",
+        "description": "무료 api.cne.cl 계정으로 로그인하세요. 계정이 없으면 [여기서 가입]({registration_url})하세요.",
+        "data": {
+          "email": "이메일",
+          "password": "비밀번호"
+        }
+      },
       "station": {
         "title": "주유소 추가",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "이 카운티에서 주유소를 찾을 수 없습니다. 다른 카운티를 시도하세요.",
       "no_stations_found_location": "이 좌표 근처에 주유소가 없습니다. 위치를 조정하거나 검색 반경을 늘려보세요.",
       "invalid_api_key": "API 키는 비워둘 수 없습니다.",
-      "no_stations_found_global": "공급자 목록을 불러올 수 없습니다. 상위 서버가 다운되었거나 필수 종속성이 없을 수 있습니다. Home Assistant 로그를 확인하세요."
+      "no_stations_found_global": "공급자 목록을 불러올 수 없습니다. 상위 서버가 다운되었거나 필수 종속성이 없을 수 있습니다. Home Assistant 로그를 확인하세요.",
+      "missing_login": "이메일과 비밀번호를 모두 입력하세요.",
+      "invalid_auth": "로그인에 실패했습니다. 이메일과 비밀번호를 확인하세요.",
+      "cannot_connect": "서비스에 연결할 수 없습니다. 나중에 다시 시도하세요."
     },
     "abort": {
       "already_configured": "이 주유소는 이미 설정되어 있습니다.",
@@ -84,9 +95,16 @@
         "data": {
           "api_key": "API 키",
           "radius_km": "검색 반경 (km)",
-          "show_on_map": "지도에 표시"
+          "show_on_map": "지도에 표시",
+          "email": "이메일",
+          "password": "비밀번호"
         }
       }
+    },
+    "error": {
+      "missing_login": "이메일과 비밀번호를 모두 입력하세요.",
+      "invalid_auth": "로그인에 실패했습니다. 이메일과 비밀번호를 확인하세요.",
+      "cannot_connect": "서비스에 연결할 수 없습니다. 나중에 다시 시도하세요."
     }
   },
   "issues": {

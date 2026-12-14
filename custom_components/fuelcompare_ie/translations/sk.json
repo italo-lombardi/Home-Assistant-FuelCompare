@@ -27,6 +27,14 @@
           "api_key": "API kľúč"
         }
       },
+      "account": {
+        "title": "Účet CNE",
+        "description": "Prihláste sa pomocou svojho bezplatného účtu api.cne.cl. Ak ho nemáte, [zaregistrujte sa tu]({registration_url}).",
+        "data": {
+          "email": "E-mail",
+          "password": "Heslo"
+        }
+      },
       "station": {
         "title": "Pridať stanicu",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "invalid_location": "Neplatné súradnice. Zadajte platné hodnoty zemepisnej šírky a dĺžky.",
       "no_stations_found": "Pre tento okres sa nenašli žiadne stanice. Skúste iný okres.",
       "no_stations_found_location": "V blízkosti týchto súradníc sa nenašli žiadne stanice. Skúste upraviť polohu alebo zväčšiť polomer vyhľadávania.",
-      "no_stations_found_global": "Nepodarilo sa načítať zoznam poskytovateľa. Zdroj môže byť nedostupný alebo chýba požadovaná závislosť. Podrobnosti nájdete v záznamoch Home Assistant."
+      "no_stations_found_global": "Nepodarilo sa načítať zoznam poskytovateľa. Zdroj môže byť nedostupný alebo chýba požadovaná závislosť. Podrobnosti nájdete v záznamoch Home Assistant.",
+      "missing_login": "Zadajte e-mail aj heslo.",
+      "invalid_auth": "Prihlásenie zlyhalo. Skontrolujte e-mail a heslo.",
+      "cannot_connect": "Nepodarilo sa pripojiť k službe. Skúste to znova neskôr."
     },
     "abort": {
       "already_configured": "Táto stanica je už nakonfigurovaná.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API kľúč",
           "radius_km": "Polomer vyhľadávania (km)",
-          "show_on_map": "Zobraziť stanicu na mape"
+          "show_on_map": "Zobraziť stanicu na mape",
+          "email": "E-mail",
+          "password": "Heslo"
         }
       }
+    },
+    "error": {
+      "missing_login": "Zadajte e-mail aj heslo.",
+      "invalid_auth": "Prihlásenie zlyhalo. Skontrolujte e-mail a heslo.",
+      "cannot_connect": "Nepodarilo sa pripojiť k službe. Skúste to znova neskôr."
     }
   },
   "triggers": {

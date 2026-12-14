@@ -41,6 +41,14 @@
           "api_key": "Eochair API"
         }
       },
+      "account": {
+        "title": "Cuntas CNE",
+        "description": "Logáil isteach le do chuntas saor in aisce ar api.cne.cl. [Cláraigh anseo]({registration_url}) mura bhfuil ceann agat.",
+        "data": {
+          "email": "Ríomhphost",
+          "password": "Pasfhocal"
+        }
+      },
       "station_picker": {
         "title": "Roghnaigh Stáisiún",
         "description": "Roghnaigh stáisiún, réigiún nó tír ón liosta thíos.",
@@ -66,7 +74,10 @@
       "invalid_location": "Comhordanáidí neamhbhailí. Cuir isteach luachanna domhanleithead agus domhanfhaid bhailí.",
       "no_stations_found": "Níor aimsíodh stáisiúin don chontae seo. Bain triail as contae eile.",
       "no_stations_found_location": "Níor aimsíodh stáisiúin in aice leis na comhordanáidí seo. Bain triail as an suíomh a choigeartú nó an ga cuardaigh a mhéadú.",
-      "no_stations_found_global": "Níorbh fhéidir liosta an tsoláthraí a luchtú. Seans go bhfuil an fhoinse as líne nó go bhfuil spleáchas riachtanach in easnamh. Féach logaí Home Assistant le haghaidh tuilleadh sonraí."
+      "no_stations_found_global": "Níorbh fhéidir liosta an tsoláthraí a luchtú. Seans go bhfuil an fhoinse as líne nó go bhfuil spleáchas riachtanach in easnamh. Féach logaí Home Assistant le haghaidh tuilleadh sonraí.",
+      "missing_login": "Cuir isteach an ríomhphost agus an pasfhocal araon.",
+      "invalid_auth": "Theip ar logáil isteach. Seiceáil an ríomhphost agus an pasfhocal.",
+      "cannot_connect": "Níorbh fhéidir ceangal leis an tseirbhís. Bain triail eile as ar ball."
     },
     "abort": {
       "already_configured": "Tá an stáisiún seo cumraithe cheana féin.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Eochair API",
           "radius_km": "Raidias cuardaigh (km)",
-          "show_on_map": "Taispeáin an stáisiún ar an léarscáil"
+          "show_on_map": "Taispeáin an stáisiún ar an léarscáil",
+          "email": "Ríomhphost",
+          "password": "Pasfhocal"
         }
       }
+    },
+    "error": {
+      "missing_login": "Cuir isteach an ríomhphost agus an pasfhocal araon.",
+      "invalid_auth": "Theip ar logáil isteach. Seiceáil an ríomhphost agus an pasfhocal.",
+      "cannot_connect": "Níorbh fhéidir ceangal leis an tseirbhís. Bain triail eile as ar ball."
     }
   },
   "triggers": {

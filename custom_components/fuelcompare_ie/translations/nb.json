@@ -41,6 +41,14 @@
           "api_key": "API-nøkkel"
         }
       },
+      "account": {
+        "title": "CNE-konto",
+        "description": "Logg inn med ditt gratis api.cne.cl-konto. [Registrer deg her]({registration_url}) hvis du ikke har et.",
+        "data": {
+          "email": "E-post",
+          "password": "Passord"
+        }
+      },
       "station_picker": {
         "title": "Velg stasjon",
         "description": "Velg en stasjon, region eller et land fra listen nedenfor.",
@@ -66,7 +74,10 @@
       "invalid_location": "Ugyldige koordinater. Skriv inn gyldige verdier for breddegrad og lengdegrad.",
       "no_stations_found": "Ingen stasjoner funnet for dette fylket. Prøv et annet fylke.",
       "no_stations_found_location": "Ingen stasjoner funnet i nærheten av disse koordinatene. Prøv å justere plasseringen eller øke søkeradius.",
-      "no_stations_found_global": "Kunne ikke laste leverandørens liste. Kilden kan være nede, eller en påkrevd avhengighet mangler. Se Home Assistant-loggene for detaljer."
+      "no_stations_found_global": "Kunne ikke laste leverandørens liste. Kilden kan være nede, eller en påkrevd avhengighet mangler. Se Home Assistant-loggene for detaljer.",
+      "missing_login": "Skriv inn både e-postadressen og passordet.",
+      "invalid_auth": "Innloggingen mislyktes. Kontroller e-postadressen og passordet.",
+      "cannot_connect": "Kunne ikke koble til tjenesten. Prøv igjen senere."
     },
     "abort": {
       "already_configured": "Denne stasjonen er allerede konfigurert.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API-nøkkel",
           "radius_km": "Søkeradius (km)",
-          "show_on_map": "Vis stasjon på kart"
+          "show_on_map": "Vis stasjon på kart",
+          "email": "E-post",
+          "password": "Passord"
         }
       }
+    },
+    "error": {
+      "missing_login": "Skriv inn både e-postadressen og passordet.",
+      "invalid_auth": "Innloggingen mislyktes. Kontroller e-postadressen og passordet.",
+      "cannot_connect": "Kunne ikke koble til tjenesten. Prøv igjen senere."
     }
   },
   "triggers": {

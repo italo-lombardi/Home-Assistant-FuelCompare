@@ -41,6 +41,14 @@
           "api_key": "API atslēga"
         }
       },
+      "account": {
+        "title": "CNE konts",
+        "description": "Piesakieties ar savu bezmaksas api.cne.cl kontu. Ja jums tāda nav, [reģistrējieties šeit]({registration_url}).",
+        "data": {
+          "email": "E-pasts",
+          "password": "Parole"
+        }
+      },
       "station_picker": {
         "title": "Atlasiet staciju",
         "description": "Izvēlieties staciju, reģionu vai valsti no zemāk redzamā saraksta.",
@@ -66,7 +74,10 @@
       "invalid_location": "Nederīgas koordinātes. Ievadiet derīgas platuma un garuma vērtības.",
       "no_stations_found": "Šajā apgabalā stacijas netika atrastas. Mēģiniet citu apgabalu.",
       "no_stations_found_location": "Netālu no šīm koordinātēm stacijas netika atrastas. Mēģiniet pielāgot atrašanās vietu vai palielināt meklēšanas rādiusu.",
-      "no_stations_found_global": "Nevarēja ielādēt sniedzēja sarakstu. Avots var nebūt pieejams vai trūkst nepieciešamās atkarības. Sīkāku informāciju skatiet Home Assistant žurnālos."
+      "no_stations_found_global": "Nevarēja ielādēt sniedzēja sarakstu. Avots var nebūt pieejams vai trūkst nepieciešamās atkarības. Sīkāku informāciju skatiet Home Assistant žurnālos.",
+      "missing_login": "Ievadiet gan e-pastu, gan paroli.",
+      "invalid_auth": "Pieteikšanās neizdevās. Pārbaudiet e-pastu un paroli.",
+      "cannot_connect": "Neizdevās izveidot savienojumu ar pakalpojumu. Mēģiniet vēlāk vēlreiz."
     },
     "abort": {
       "already_configured": "Šī stacija jau ir konfigurēta.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API atslēga",
           "radius_km": "Meklēšanas rādiuss (km)",
-          "show_on_map": "Rādīt staciju kartē"
+          "show_on_map": "Rādīt staciju kartē",
+          "email": "E-pasts",
+          "password": "Parole"
         }
       }
+    },
+    "error": {
+      "missing_login": "Ievadiet gan e-pastu, gan paroli.",
+      "invalid_auth": "Pieteikšanās neizdevās. Pārbaudiet e-pastu un paroli.",
+      "cannot_connect": "Neizdevās izveidot savienojumu ar pakalpojumu. Mēģiniet vēlāk vēlreiz."
     }
   },
   "triggers": {

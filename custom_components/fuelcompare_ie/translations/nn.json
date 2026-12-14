@@ -27,6 +27,14 @@
           "api_key": "API-nøkkel"
         }
       },
+      "account": {
+        "title": "CNE-konto",
+        "description": "Logg inn med den gratis api.cne.cl-kontoen din. [Registrer deg her]({registration_url}) om du ikkje har ein.",
+        "data": {
+          "email": "E-post",
+          "password": "Passord"
+        }
+      },
       "station": {
         "title": "Legg til stasjon",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Ingen stasjonar funne for dette fylket. Prøv eit anna fylke.",
       "no_stations_found_location": "Ingen stasjonar funne i nærleiken av desse koordinatane. Prøv å justere plasseringa eller auke søkjeradiusen.",
       "invalid_api_key": "API-nøkkelen kan ikkje vera tom.",
-      "no_stations_found_global": "Kunne ikkje laste lista frå leverandøren. Kjelda kan vere nede, eller ein påkravd avhengnad manglar. Sjå Home Assistant-loggane for fleire detaljar."
+      "no_stations_found_global": "Kunne ikkje laste lista frå leverandøren. Kjelda kan vere nede, eller ein påkravd avhengnad manglar. Sjå Home Assistant-loggane for fleire detaljar.",
+      "missing_login": "Skriv inn både e-postadressa og passordet.",
+      "invalid_auth": "Innlogginga var mislukka. Kontroller e-postadressa og passordet.",
+      "cannot_connect": "Kunne ikkje kople til tenesta. Prøv igjen seinare."
     },
     "abort": {
       "already_configured": "Denne stasjonen er allereie konfigurert.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API-nøkkel",
           "radius_km": "Søkeradius (km)",
-          "show_on_map": "Vis stasjon på kart"
+          "show_on_map": "Vis stasjon på kart",
+          "email": "E-post",
+          "password": "Passord"
         }
       }
+    },
+    "error": {
+      "missing_login": "Skriv inn både e-postadressa og passordet.",
+      "invalid_auth": "Innlogginga var mislukka. Kontroller e-postadressa og passordet.",
+      "cannot_connect": "Kunne ikkje kople til tenesta. Prøv igjen seinare."
     }
   },
   "triggers": {

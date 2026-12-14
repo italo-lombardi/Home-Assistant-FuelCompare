@@ -41,6 +41,14 @@
           "api_key": "Clave de API"
         }
       },
+      "account": {
+        "title": "Cuenta de la CNE",
+        "description": "Inicie sesión con su cuenta gratuita de api.cne.cl. [Regístrese aquí]({registration_url}) si aún no tiene una.",
+        "data": {
+          "email": "Correo electrónico",
+          "password": "Contraseña"
+        }
+      },
       "station_picker": {
         "title": "Seleccionar estación",
         "description": "Selecciona una estación, región o país de la lista siguiente.",
@@ -66,7 +74,10 @@
       "invalid_location": "Coordenadas no válidas. Introduzca valores de latitud y longitud válidos.",
       "no_stations_found": "No se encontraron estaciones para este condado. Pruebe con un condado diferente.",
       "no_stations_found_location": "No se encontraron estaciones cerca de estas coordenadas. Intente ajustar la ubicación o aumentar el radio de búsqueda.",
-      "no_stations_found_global": "No se pudo cargar la lista del proveedor. Es posible que el servicio no esté disponible o que falte una dependencia obligatoria. Consulta los registros de Home Assistant para más detalles."
+      "no_stations_found_global": "No se pudo cargar la lista del proveedor. Es posible que el servicio no esté disponible o que falte una dependencia obligatoria. Consulta los registros de Home Assistant para más detalles.",
+      "missing_login": "Introduzca el correo electrónico y la contraseña.",
+      "invalid_auth": "Error al iniciar sesión. Compruebe el correo electrónico y la contraseña.",
+      "cannot_connect": "No se pudo conectar con el servicio. Inténtelo de nuevo más tarde."
     },
     "abort": {
       "already_configured": "Esta estación ya está configurada.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "Clave API",
           "radius_km": "Radio de búsqueda (km)",
-          "show_on_map": "Mostrar estación en el mapa"
+          "show_on_map": "Mostrar estación en el mapa",
+          "email": "Correo electrónico",
+          "password": "Contraseña"
         }
       }
+    },
+    "error": {
+      "missing_login": "Introduzca el correo electrónico y la contraseña.",
+      "invalid_auth": "Error al iniciar sesión. Compruebe el correo electrónico y la contraseña.",
+      "cannot_connect": "No se pudo conectar con el servicio. Inténtelo de nuevo más tarde."
     }
   },
   "triggers": {

@@ -27,6 +27,14 @@
           "api_key": "API-lykill"
         }
       },
+      "account": {
+        "title": "CNE-aðgangur",
+        "description": "Skráðu þig inn með ókeypis api.cne.cl-aðganginum þínum. [Nýskráðu þig hér]({registration_url}) ef þú ert ekki með aðgang.",
+        "data": {
+          "email": "Netfang",
+          "password": "Lykilorð"
+        }
+      },
       "station": {
         "title": "Bæta við stöð",
         "description": "{hint}",
@@ -66,7 +74,10 @@
       "no_stations_found": "Engar stöðvar fundust í þessari sýslu. Prófaðu aðra sýslu.",
       "no_stations_found_location": "Engar stöðvar fundust nálægt þessum hnitum. Prófaðu að breyta staðsetningu eða stækka leitarradíusinn.",
       "invalid_api_key": "API-lykill má ekki vera tómur.",
-      "no_stations_found_global": "Ekki tókst að hlaða lista veitunnar. Heimildin gæti verið niðri eða nauðsynlegan pakka vantar. Skoðaðu Home Assistant atburðaskrána fyrir nánari upplýsingar."
+      "no_stations_found_global": "Ekki tókst að hlaða lista veitunnar. Heimildin gæti verið niðri eða nauðsynlegan pakka vantar. Skoðaðu Home Assistant atburðaskrána fyrir nánari upplýsingar.",
+      "missing_login": "Sláðu inn bæði netfang og lykilorð.",
+      "invalid_auth": "Innskráning mistókst. Athugaðu netfangið og lykilorðið.",
+      "cannot_connect": "Ekki tókst að tengjast þjónustunni. Reyndu aftur síðar."
     },
     "abort": {
       "already_configured": "Þessi stöð er þegar stillt.",
@@ -257,9 +268,16 @@
         "data": {
           "api_key": "API-lykill",
           "radius_km": "Leitarradíus (km)",
-          "show_on_map": "Sýna stöð á korti"
+          "show_on_map": "Sýna stöð á korti",
+          "email": "Netfang",
+          "password": "Lykilorð"
         }
       }
+    },
+    "error": {
+      "missing_login": "Sláðu inn bæði netfang og lykilorð.",
+      "invalid_auth": "Innskráning mistókst. Athugaðu netfangið og lykilorðið.",
+      "cannot_connect": "Ekki tókst að tengjast þjónustunni. Reyndu aftur síðar."
     }
   },
   "triggers": {
