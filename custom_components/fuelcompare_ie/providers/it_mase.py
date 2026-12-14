@@ -100,6 +100,10 @@ _CSV_TTL_SECONDS = 86400
 _CSV_RETRY_SECONDS = 3600  # after a failed refresh, keep the stale copy this long
 _CSV_CACHE: dict[str, tuple[float, Any]] = {}
 _CSV_LOCKS: dict[str, asyncio.Lock] = {}
+# URL -> monotonic time of the last failed download when nothing is cached, so
+# entries queued on the lock fail fast instead of each waiting out a timeout.
+_CSV_FAILED: dict[str, float] = {}
+_CSV_FAIL_FAST_SECONDS = 300
 
 # ── Field encodings ───────────────────────────────────────────────────────────
 
@@ -474,6 +478,8 @@ def _parse_opening_hours(days: object) -> str | None:
     """Build an OSM opening_hours string from the detail API ``orariapertura``."""
     if not isinstance(days, list):
         return None
+    # ponytail: one row per weekday seen live; if MIMIT ever sends separate
+    # self/servito rows for a day, the last one wins.
     by_day = {
         day.get("giornoSettimanaId"): day for day in days if isinstance(day, dict)
     }
@@ -964,6 +970,13 @@ class ItMaseProvider(BaseProvider):
             cached = _CSV_CACHE.get(url)
             if cached and time.monotonic() - cached[0] < _CSV_TTL_SECONDS:
                 return cached[1]
+            failed_at = _CSV_FAILED.get(url)
+            if (
+                cached is None
+                and failed_at is not None
+                and time.monotonic() - failed_at < _CSV_FAIL_FAST_SECONDS
+            ):
+                raise ProviderError(f"MIMIT CSV {url} unavailable (recent failure)")
             try:
                 text = await self._fetch_csv(session, url, encoding)
                 parsed = await asyncio.get_running_loop().run_in_executor(
@@ -971,6 +984,7 @@ class ItMaseProvider(BaseProvider):
                 )
             except Exception as err:
                 if cached is None:
+                    _CSV_FAILED[url] = time.monotonic()
                     raise
                 _LOGGER.debug("MIMIT CSV %s failed (%s); using cached copy", url, err)
                 # Retry in an hour, not on every poll of every entry.
@@ -980,6 +994,7 @@ class ItMaseProvider(BaseProvider):
                 )
                 return cached[1]
             _CSV_CACHE[url] = (time.monotonic(), parsed)
+            _CSV_FAILED.pop(url, None)
             return parsed
 
     async def _fetch_csv(

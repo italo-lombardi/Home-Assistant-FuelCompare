@@ -41,6 +41,8 @@ def _clear_it_mase_csv_cache():
 
     it_mase._CSV_CACHE.clear()
     it_mase._CSV_LOCKS.clear()
+    it_mase._CSV_FAILED.clear()
     yield
     it_mase._CSV_CACHE.clear()
     it_mase._CSV_LOCKS.clear()
+    it_mase._CSV_FAILED.clear()

@@ -2082,6 +2082,22 @@ async def test_csv_down_no_cache_detail_down_raises_csv_error() -> None:
         await ItMaseProvider("3464").async_fetch(_csv_down_session(None), "3464")
 
 
+async def test_csv_down_no_cache_fails_fast_then_retries() -> None:
+    """After a failed first download, queued polls skip the CSV for 5 minutes."""
+    session = _csv_down_session(None)
+    with pytest.raises(ClientError):
+        await ItMaseProvider("3464").async_fetch(session, "3464")
+    tried = _csv_calls(session)
+    with pytest.raises(ProviderError, match="recent failure"):
+        await ItMaseProvider("9999").async_fetch(session, "9999")
+    assert _csv_calls(session) == tried  # no new download attempt
+    for url in list(it_mase._CSV_FAILED):
+        it_mase._CSV_FAILED[url] -= it_mase._CSV_FAIL_FAST_SECONDS + 1
+    with pytest.raises(ClientError):
+        await ItMaseProvider("3464").async_fetch(session, "3464")
+    assert _csv_calls(session) > tried
+
+
 # ---------------------------------------------------------------------------
 # Opening hours (detail API orariapertura)
 # ---------------------------------------------------------------------------
