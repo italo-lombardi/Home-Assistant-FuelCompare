@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aiohttp import ClientError
@@ -206,40 +206,25 @@ async def test_fetch_fuel_skips_bad_rows() -> None:
     assert list(out) == ["5"]
 
 
-# ── _fetch_all: merge + cache ─────────────────────────────────────────────
+# ── _fetch_all: merge ─────────────────────────────────────────────────────
 
 
-async def test_fetch_all_merges_every_fuel_and_caches() -> None:
+async def test_fetch_all_merges_every_fuel() -> None:
     session = _make_session()
-    prov = AuTasProvider("78")
-    merged = await prov._fetch_all(session)
+    merged = await AuTasProvider("78")._fetch_all(session)
     # The diesel-only site is not in the U91 response, but is in the merge.
     assert set(merged) == {"78", "90", "200"}
     assert _fuels_requested(session) == list(_FUEL_CODES)
-
-    await prov._fetch_all(session)  # within TTL → no new requests
-    assert session.get.call_count == len(_FUEL_CODES)
-
-
-async def test_fetch_all_refetches_after_ttl() -> None:
-    session = _make_session()
-    prov = AuTasProvider("78")
-    with patch.object(mod.time, "monotonic", return_value=1000.0):
-        await prov._fetch_all(session)
-    with patch.object(
-        mod.time, "monotonic", return_value=1000.0 + mod._FULL_CACHE_TTL + 1
-    ):
-        await prov._fetch_all(session)
-    assert session.get.call_count == 2 * len(_FUEL_CODES)
 
 
 # ── async_fetch ───────────────────────────────────────────────────────────
 
 
-async def test_fetch_first_poll_full_then_single_request() -> None:
+async def test_fetch_first_poll_single_request_when_in_u91() -> None:
     session = _make_session()
     prov = AuTasProvider("78")
     data = await prov.async_fetch(session, "78")
+    assert _fuels_requested(session) == ["U91"]  # stops at the first hit
     assert data["unleaded"] == pytest.approx(1.895)
     assert data["diesel"] == pytest.approx(2.395)
     assert data["e10"] is None
@@ -259,34 +244,32 @@ async def test_fetch_diesel_only_probe_is_diesel() -> None:
     data = await prov.async_fetch(session, "90")
     assert data["diesel"] == pytest.approx(2.45)
     assert data["unleaded"] is None
+    assert _fuels_requested(session) == ["U91", "DL"]
     assert prov._probe_fuel == {"90": "DL"}
 
+    session.get.reset_mock()
+    await prov.async_fetch(session, "90")
+    assert _fuels_requested(session) == ["DL"]  # learned fuel goes first
 
-async def test_fetch_probe_miss_falls_back_to_full_fetch() -> None:
+
+async def test_fetch_probe_miss_tries_remaining_fuels() -> None:
     session = _make_session()
-    prov = AuTasProvider("90")
-    prov._probe_fuel["90"] = "U91"  # station no longer in the U91 list
-    data = await prov.async_fetch(session, "90")
-    assert data["diesel"] == pytest.approx(2.45)
-    assert _fuels_requested(session) == ["U91", *_FUEL_CODES]
-    assert prov._probe_fuel == {"90": "DL"}
+    prov = AuTasProvider("78")
+    prov._probe_fuel["78"] = "P98"  # station no longer sells P98
+    data = await prov.async_fetch(session, "78")
+    assert data["unleaded"] == pytest.approx(1.895)
+    assert _fuels_requested(session) == ["P98", "U91"]
+    assert prov._probe_fuel == {"78": "U91"}
 
 
-async def test_fetch_station_without_known_fuel_sets_no_probe() -> None:
-    odd = {"ServiceStationID": 7, "Name": "EV only", "Prices": [{"FuelType": "EV"}]}
-
-    def router(fuel):
-        return _make_response(body=json.dumps([odd]).encode())
-
-    prov = AuTasProvider("7")
-    data = await prov.async_fetch(_make_session(router), "7")
-    assert data["name"] == "EV only"
-    assert prov._probe_fuel == {}
-
-
-async def test_fetch_unknown_station_raises() -> None:
+async def test_fetch_unknown_station_raises_and_forgets_probe() -> None:
+    session = _make_session()
+    prov = AuTasProvider("999")
+    prov._probe_fuel["999"] = "DL"  # delisted station
     with pytest.raises(ProviderError, match="'999' not found"):
-        await AuTasProvider("999").async_fetch(_make_session(), "999")
+        await prov.async_fetch(session, "999")
+    assert _fuels_requested(session) == ["DL", *(c for c in _FUEL_CODES if c != "DL")]
+    assert prov._probe_fuel == {}
 
 
 async def test_fetch_propagates_provider_error() -> None:
@@ -309,7 +292,10 @@ async def test_station_name_missing_or_blank() -> None:
     prov = AuTasProvider("78")
     session = _make_session()
     assert await prov.async_fetch_station_name(session, "999") is None
-    prov._full_cache["78"] = {"ServiceStationID": 78, "Name": ""}
+    blank = {"ServiceStationID": 78, "Name": ""}
+    session = _make_session(
+        lambda fuel: _make_response(body=json.dumps([blank]).encode())
+    )
     assert await prov.async_fetch_station_name(session, "78") is None
 
 
@@ -318,12 +304,10 @@ async def test_station_name_error_returns_none() -> None:
     assert await AuTasProvider("78").async_fetch_station_name(session, "78") is None
 
 
-async def test_config_flow_calls_share_one_fetch() -> None:
+async def test_station_name_stops_at_first_hit() -> None:
     session = _make_session()
-    prov = AuTasProvider("", latitude=_HOBART[0], longitude=_HOBART[1])
-    await prov.async_list_stations(session, lat=_HOBART[0], lng=_HOBART[1])
-    await prov.async_fetch_station_name(session, "78")
-    assert session.get.call_count == len(_FUEL_CODES)
+    await AuTasProvider("78").async_fetch_station_name(session, "78")
+    assert _fuels_requested(session) == ["U91"]
 
 
 # ── async_list_stations ───────────────────────────────────────────────────

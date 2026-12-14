@@ -20,13 +20,13 @@ list carries *all* of its fuels, not just the requested one. So:
 * the station list (config flow) fetches every fuel type over a statewide
   bounding box and merges by ``ServiceStationID`` — U91 alone misses the
   diesel-only and premium-only sites;
-* a poll for one configured station fetches a single fuel type the station is
-  known to sell (learned from the first full fetch). If the station is
-  missing from that response, the poll falls back to the full fetch.
+* a single-station lookup (poll, config-flow name lookup) requests one fuel
+  type at a time and stops at the first response that holds the station.
+  The fuel that hit is remembered and tried first on the next poll; U91 is
+  tried first otherwise, and it covers most stations.
 
-A normal poll is therefore one request; a full fetch is ``len(_FUEL_CODES)``.
-The full result is cached per instance for a short TTL so the back-to-back
-config-flow calls (station list, then name lookup) share one fetch.
+A normal poll is therefore one request; the station list is
+``len(_FUEL_CODES)``, as is a lookup for a station that is no longer listed.
 
 Station shape (relevant keys)
 -----------------------------
@@ -56,7 +56,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import time
 from datetime import datetime
 from typing import Any, ClassVar
 
@@ -81,16 +80,12 @@ _STATE_BOX: dict[str, str] = {
     "topRightLongitude": "148.6",
 }
 
-# Short TTL for the per-instance full-fetch cache: covers the back-to-back
-# config-flow calls, far shorter than the hourly poll.
-_FULL_CACHE_TTL = 120.0
-
 _HEADERS: dict[str, str] = {
     "User-Agent": UA_HEADER,
     "Accept": "application/json",
 }
 
-# FuelType → StationData key. Iteration order is the full-fetch request order.
+# FuelType → StationData key. Iteration order is the request order.
 _FUEL_CODES: dict[str, str] = {
     "U91": "unleaded",
     "DL": "diesel",
@@ -163,8 +158,6 @@ class AuTasProvider(BaseProvider):
         self._latitude = latitude
         self._longitude = longitude
         self._radius_km = radius_km if radius_km is not None else _DEFAULT_RADIUS_KM
-        self._full_cache: dict[str, dict[str, Any]] | None = None
-        self._full_cache_at: float = 0.0
         # station_id → a fuel code the station sells; one request per poll.
         self._probe_fuel: dict[str, str] = {}
 
@@ -181,22 +174,12 @@ class AuTasProvider(BaseProvider):
             ProviderError: station not found, HTTP/network error, or an
                            unexpected response shape.
         """
-        probe = self._probe_fuel.get(station_id)
-        if probe is not None:
-            station = (await self._fetch_fuel(session, probe)).get(station_id)
-            if station is not None:
-                return _build_station_data(station)
-
-        station = (await self._fetch_all(session)).get(station_id)
+        station = await self._find_station(session, station_id)
         if station is None:
             raise ProviderError(
                 f"Station '{station_id}' not found in FuelCheck TAS data. "
                 "Verify the station via the location search."
             )
-        sold = [p.get("FuelType") for p in _price_entries(station)]
-        probe = next((code for code in _FUEL_CODES if code in sold), None)
-        if probe is not None:
-            self._probe_fuel[station_id] = probe
         return _build_station_data(station)
 
     async def async_fetch_station_name(
@@ -206,11 +189,10 @@ class AuTasProvider(BaseProvider):
     ) -> str | None:
         """Return the station display name for the config flow, or None."""
         try:
-            stations = await self._fetch_all(session)
+            station = await self._find_station(session, station_id)
         except ProviderError as err:
             _LOGGER.debug("au_tas name lookup failed: %s", err)
             return None
-        station = stations.get(station_id)
         return (station.get("Name") or None) if station else None
 
     async def async_list_stations(
@@ -250,19 +232,29 @@ class AuTasProvider(BaseProvider):
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
-    async def _fetch_all(self, session: ClientSession) -> dict[str, dict[str, Any]]:
-        """Fetch every fuel type and merge by station id (short-TTL cached)."""
-        now = time.monotonic()
-        if self._full_cache is not None and now - self._full_cache_at < _FULL_CACHE_TTL:
-            return self._full_cache
+    async def _find_station(
+        self, session: ClientSession, station_id: str
+    ) -> dict[str, Any] | None:
+        """Return one station's record, stopping at the first fuel that lists it.
 
+        The remembered fuel goes first (stable sort); a miss on every fuel
+        forgets it, so a delisted station does not keep an extra request.
+        """
+        probe = self._probe_fuel.get(station_id)
+        for code in sorted(_FUEL_CODES, key=lambda c: c != probe):
+            station = (await self._fetch_fuel(session, code)).get(station_id)
+            if station is not None:
+                self._probe_fuel[station_id] = code
+                return station
+        self._probe_fuel.pop(station_id, None)
+        return None
+
+    async def _fetch_all(self, session: ClientSession) -> dict[str, dict[str, Any]]:
+        """Fetch every fuel type and merge by station id."""
         merged: dict[str, dict[str, Any]] = {}
         for code in _FUEL_CODES:
             for sid, station in (await self._fetch_fuel(session, code)).items():
                 merged.setdefault(sid, station)
-
-        self._full_cache = merged
-        self._full_cache_at = now
         return merged
 
     async def _fetch_fuel(
