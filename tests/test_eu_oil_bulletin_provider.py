@@ -138,9 +138,9 @@ def test_provider_station_lookup_mode() -> None:
     assert EuOilBulletinProvider.STATION_LOOKUP_MODE == "global_list"
 
 
-def test_provider_poll_interval_is_weekly() -> None:
-    """Poll interval is exactly one week in seconds."""
-    assert EuOilBulletinProvider.POLL_INTERVAL_SECONDS == 7 * 24 * 3600
+def test_provider_poll_interval_is_six_hours() -> None:
+    """Poll interval is 6 hours: weekly feed, variable publication time."""
+    assert EuOilBulletinProvider.POLL_INTERVAL_SECONDS == 6 * 3600
 
 
 def test_provider_requires_no_api_key() -> None:
@@ -661,7 +661,7 @@ async def test_async_fetch_raises_provider_error_on_corrupt_excel() -> None:
 
 @_skip_if_no_openpyxl
 async def test_async_fetch_uses_cache_on_second_call() -> None:
-    """async_fetch does not re-download the Excel on the second call (24h cache)."""
+    """async_fetch does not re-download the Excel on the second call (short cache)."""
     wb_bytes = _make_bulletin_workbook(
         [("Germany", 1800.0, 1650.0, 900.0, 800.0, 700.0, 600.0)]
     )
@@ -674,6 +674,25 @@ async def test_async_fetch_uses_cache_on_second_call() -> None:
 
     # Session.get should have been called only once
     assert session.get.call_count == 1
+
+
+@_skip_if_no_openpyxl
+async def test_async_fetch_cache_expires_before_next_poll() -> None:
+    """The byte cache must expire inside the 6h poll interval, or a new weekly
+    file would be hidden from the next poll."""
+    from datetime import timedelta
+
+    wb_bytes = _make_bulletin_workbook(
+        [("Germany", 1800.0, 1650.0, 900.0, 800.0, 700.0, 600.0)]
+    )
+    session = _make_session(_make_mock_response(200, body=wb_bytes))
+    provider = _make_provider("DE")
+    await provider.async_fetch(session, "DE")
+    EuOilBulletinProvider._cached_fetch_time -= timedelta(
+        seconds=EuOilBulletinProvider.POLL_INTERVAL_SECONDS
+    )
+    await provider.async_fetch(session, "DE")
+    assert session.get.call_count == 2
 
 
 # ---------------------------------------------------------------------------

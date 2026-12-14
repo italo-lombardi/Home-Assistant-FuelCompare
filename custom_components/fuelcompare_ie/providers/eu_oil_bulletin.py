@@ -54,8 +54,9 @@ respectively.
 
 Poll cadence
 ------------
-Data is published every Thursday (Wednesday submission cut-off).
-POLL_INTERVAL_SECONDS = 7 * 24 * 3600 = 604800 (one week).
+Data is published every Thursday (Wednesday submission cut-off), but the
+publication time varies, so the feed is polled every 6 hours
+(POLL_INTERVAL_SECONDS = 21600) to pick up a new week soon after it appears.
 
 Dependencies
 ------------
@@ -158,8 +159,13 @@ _COUNTRY_NAME_TO_CODE: dict[str, str] = {
     "euro-zone": "EURO",
 }
 
-# Poll interval: one week (data published every Thursday)
-_POLL_INTERVAL = 7 * 24 * 3600
+# Poll interval: 6 hours (data published weekly at a varying time on Thursday)
+_POLL_INTERVAL = 6 * 3600
+
+# Workbook byte cache TTL. Must stay well below the poll interval or the cache
+# would serve the old file to the next poll; it only dedupes entries polling in
+# the same cycle.
+_CACHE_TTL_SECONDS = 3600
 
 
 class EuOilBulletinProvider(BaseProvider):
@@ -195,7 +201,7 @@ class EuOilBulletinProvider(BaseProvider):
     )
 
     # Class-level workbook cache — shared across all instances so N configured
-    # EU-country entries only download the weekly XLSX once per week.
+    # EU-country entries only download the weekly XLSX once per poll cycle.
     _cached_workbook_bytes: ClassVar[bytes | None] = None
     _cached_fetch_time: ClassVar[datetime | None] = None
 
@@ -451,7 +457,7 @@ class EuOilBulletinProvider(BaseProvider):
 
         Uses a simple in-memory cache keyed by fetch timestamp so that
         multiple calls within the same coordinator poll cycle do not
-        re-download the file.  The cache is invalidated after one week.
+        re-download the file.  The cache is invalidated after one hour.
 
         Args:
             session: aiohttp ClientSession.
@@ -464,13 +470,14 @@ class EuOilBulletinProvider(BaseProvider):
         """
         now = datetime.now(tz=UTC)
 
-        # Cache hit: re-use bytes if downloaded within the last 24 hours
-        # (coordinator already enforces the weekly poll; this guard prevents
-        # re-downloads if async_fetch is called more than once per cycle).
+        # Cache hit: re-use bytes downloaded within the last hour (the
+        # coordinator enforces the poll interval; this guard prevents
+        # re-downloads when several entries poll in the same cycle).
         if (
             EuOilBulletinProvider._cached_workbook_bytes is not None
             and EuOilBulletinProvider._cached_fetch_time is not None
-            and (now - EuOilBulletinProvider._cached_fetch_time).total_seconds() < 86400
+            and (now - EuOilBulletinProvider._cached_fetch_time).total_seconds()
+            < _CACHE_TTL_SECONDS
         ):
             _LOGGER.debug("EU Oil Bulletin: using cached Excel bytes.")
             return EuOilBulletinProvider._cached_workbook_bytes

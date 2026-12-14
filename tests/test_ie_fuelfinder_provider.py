@@ -304,6 +304,74 @@ async def test_async_fetch_403_returns_none_per_fuel_type() -> None:
             await provider.async_fetch(session, _STATION_ID)
 
 
+def _fetcher(**by_fuel):
+    """_fetch_stations stub: per-fuel list (or None = failed); default []."""
+
+    async def _mock_fetch(session, city, fuel):
+        return by_fuel.get(fuel, [])
+
+    return _mock_fetch
+
+
+async def test_failed_fuel_is_none_and_warns_once(caplog) -> None:
+    """A fuel whose request fails comes back None (the coordinator holds its
+    last value) with one WARNING per streak; other fuels still update."""
+    provider = IEFuelFinderProvider(_STATION_ID)
+    session = MagicMock()
+    caplog.set_level(logging.WARNING)
+    for _ in range(3):  # a streak of failed diesel polls
+        with patch.object(
+            provider,
+            "_fetch_stations",
+            side_effect=_fetcher(diesel=None, petrol=[_PETROL_RECORD]),
+        ):
+            data = await provider.async_fetch(session, _STATION_ID)
+        assert data["diesel"] is None
+        assert data["unleaded"] == pytest.approx(1.859)
+    warnings = [r for r in caplog.records if "request for diesel failed" in r.message]
+    assert len(warnings) == 1
+
+
+async def test_failure_streak_warns_again_after_recovery(caplog) -> None:
+    provider = IEFuelFinderProvider(_STATION_ID)
+    session = MagicMock()
+    ok = _fetcher(diesel=[_DIESEL_RECORD], petrol=[_PETROL_RECORD])
+    bad = _fetcher(diesel=None, petrol=[_PETROL_RECORD])
+    caplog.set_level(logging.WARNING)
+    for stub in (ok, bad, ok, bad):
+        with patch.object(provider, "_fetch_stations", side_effect=stub):
+            await provider.async_fetch(session, _STATION_ID)
+    assert len([r for r in caplog.records if "diesel failed" in r.message]) == 2
+
+
+async def test_station_absent_from_successful_list_has_no_price() -> None:
+    """A successful list without the station gives no price for that fuel."""
+    provider = IEFuelFinderProvider(_STATION_ID)
+    session = MagicMock()
+    with patch.object(
+        provider,
+        "_fetch_stations",
+        side_effect=_fetcher(diesel=[_DIESEL_RECORD], petrol=[_PETROL_RECORD]),
+    ):
+        await provider.async_fetch(session, _STATION_ID)
+    with patch.object(
+        provider,
+        "_fetch_stations",
+        side_effect=_fetcher(diesel=[_OTHER_STATION], petrol=[_PETROL_RECORD]),
+    ):
+        data = await provider.async_fetch(session, _STATION_ID)
+    assert data["diesel"] is None
+
+
+async def test_all_fuels_failed_raises() -> None:
+    """Total failure must surface (stale nudge), not look like a fresh poll."""
+    provider = IEFuelFinderProvider(_STATION_ID)
+    failing = {f: None for f in ("diesel", "petrol", "kerosene", "cng")}
+    with patch.object(provider, "_fetch_stations", side_effect=_fetcher(**failing)):
+        with pytest.raises(ProviderError):
+            await provider.async_fetch(MagicMock(), _STATION_ID)
+
+
 async def test_fetch_stations_returns_none_on_403_response() -> None:
     """_fetch_stations returns None when the server returns HTTP 403."""
     provider = IEFuelFinderProvider(_STATION_ID)

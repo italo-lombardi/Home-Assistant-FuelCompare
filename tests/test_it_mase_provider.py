@@ -18,9 +18,12 @@ from custom_components.fuelcompare_ie.providers.it_mase import (
     _cheapest_price,
     _haversine_km,
     _merge_detail,
+    _parse_detail_prices,
     _parse_dtcomu,
+    _parse_insert_date,
     _parse_meta_csv,
     _parse_price_csv,
+    _products,
     _skip_banner,
 )
 
@@ -38,7 +41,7 @@ _PRICE_CSV = (
     "3464|Gasolio|1.699|1|13/06/2026 08:00:00\n"
     "3464|GPL|0.899|0|13/06/2026 08:00:00\n"
     "3464|Metano|1.299|0|13/06/2026 08:00:00\n"
-    "3464|Benzina Super|2.099|0|13/06/2026 08:00:00\n"
+    "3464|HiQ Perform+|2.099|0|13/06/2026 08:00:00\n"
     "9999|Gasolio|1.750|0|13/06/2026 08:00:00\n"
 )
 
@@ -307,15 +310,15 @@ def test_parse_price_csv_cng_collected() -> None:
 
 
 def test_parse_price_csv_premium_unleaded_collected() -> None:
-    """_parse_price_csv maps 'Benzina Super' to 'premium_unleaded'."""
+    """A branded grade (HiQ Perform+) feeds premium_unleaded and its product."""
     text = _skip_banner(_PRICE_CSV)
     prices, _timestamps = _parse_price_csv(text)
-    assert "premium_unleaded" in prices["3464"]
     assert pytest.approx(2.099) in prices["3464"]["premium_unleaded"]
+    assert prices["3464"]["product_servito:HiQ Perform+"] == [pytest.approx(2.099)]
 
 
-def test_parse_price_csv_skips_unknown_fuel_type() -> None:
-    """_parse_price_csv silently skips unmapped fuel descriptions."""
+def test_parse_price_csv_unmapped_fuel_only_kept_as_product() -> None:
+    """An unmapped product feeds no canonical fuel, only its named product."""
     csv = (
         "Estrazione del 2026-06-13\n"
         "idImpianto|descCarburante|prezzo|isSelf|dtComu\n"
@@ -324,16 +327,14 @@ def test_parse_price_csv_skips_unknown_fuel_type() -> None:
     )
     text = _skip_banner(csv)
     prices, _timestamps = _parse_price_csv(text)
-    assert "GasolioBlu+" not in str(prices.get("3464", {}).keys())
-    assert "unleaded" in prices["3464"]
+    assert set(prices["3464"]) == {"unleaded", "product_servito:GasolioBlu+"}
 
 
 def test_parse_price_csv_unmapped_fuel_without_timestamp_skipped() -> None:
     """Unmapped fuel with no dtComu skips the timestamp block (branch 165->169).
 
     'Cherosene' is unmapped and the row omits the dtComu field, so iso_ts is
-    None: the ``if iso_ts is not None`` guard is False and neither price nor
-    timestamp is recorded.
+    None: no timestamp is recorded; the price is kept only as a named product.
     """
     csv = (
         "Estrazione del 2026-06-13\n"
@@ -342,7 +343,7 @@ def test_parse_price_csv_unmapped_fuel_without_timestamp_skipped() -> None:
     )
     text = _skip_banner(csv)
     prices, timestamps = _parse_price_csv(text)
-    assert "7777" not in prices
+    assert prices["7777"] == {"product_servito:Cherosene": [1.5]}
     assert "7777" not in timestamps
 
 
@@ -361,8 +362,8 @@ def test_parse_price_csv_unmapped_fuel_keeps_latest_timestamp() -> None:
     )
     text = _skip_banner(csv)
     prices, timestamps = _parse_price_csv(text)
-    assert "8888" not in prices  # unmapped → no price recorded
-    assert timestamps["8888"] == "2026-06-13T10:00:00"
+    assert set(prices["8888"]) == {"product_servito:Cherosene"}
+    assert timestamps["8888"] == "2026-06-13T08:00:00+00:00"  # 10:00 CEST
 
 
 def test_parse_price_csv_skips_zero_price() -> None:
@@ -446,8 +447,8 @@ def test_parse_price_csv_timestamps_populated() -> None:
     """_parse_price_csv returns ISO timestamps for stations that have dtComu."""
     text = _skip_banner(_PRICE_CSV)
     _prices, timestamps = _parse_price_csv(text)
-    assert timestamps.get("3464") == "2026-06-13T08:00:00"
-    assert timestamps.get("9999") == "2026-06-13T08:00:00"
+    assert timestamps.get("3464") == "2026-06-13T06:00:00+00:00"
+    assert timestamps.get("9999") == "2026-06-13T06:00:00+00:00"
 
 
 def test_parse_price_csv_timestamp_missing_when_no_field5() -> None:
@@ -592,9 +593,13 @@ def test_haversine_symmetry() -> None:
 
 
 def test_parse_dtcomu_valid_timestamp() -> None:
-    """_parse_dtcomu converts 'DD/MM/YYYY HH:MM:SS' to ISO 8601."""
-    result = _parse_dtcomu("13/06/2026 08:00:00")
-    assert result == "2026-06-13T08:00:00"
+    """dtComu is Italian local time: summer (CEST, UTC+2) converts to UTC."""
+    assert _parse_dtcomu("13/06/2026 08:00:00") == "2026-06-13T06:00:00+00:00"
+
+
+def test_parse_dtcomu_winter_is_utc_plus_one() -> None:
+    """Winter dtComu (CET, UTC+1): prod 12/12 01:22:35 is 00:22:35Z upstream."""
+    assert _parse_dtcomu("12/12/2026 01:22:35") == "2026-12-12T00:22:35+00:00"
 
 
 def test_parse_dtcomu_invalid_returns_none() -> None:
@@ -906,12 +911,17 @@ def test_build_station_data_source_station_id() -> None:
 
 
 def test_desc_to_key_all_canonical_mappings() -> None:
-    """_DESC_TO_KEY maps all five canonical Italian fuel names."""
+    """_DESC_TO_KEY maps the base fuels and real branded premium grades."""
     assert _DESC_TO_KEY["Benzina"] == "unleaded"
     assert _DESC_TO_KEY["Gasolio"] == "diesel"
     assert _DESC_TO_KEY["GPL"] == "lpg"
     assert _DESC_TO_KEY["Metano"] == "cng"
-    assert _DESC_TO_KEY["Benzina Super"] == "premium_unleaded"
+    assert _DESC_TO_KEY["Blue Super"] == "premium_unleaded"
+    assert _DESC_TO_KEY["HiQ Perform+"] == "premium_unleaded"
+    assert _DESC_TO_KEY["Blue Diesel"] == "premium_diesel"
+    assert _DESC_TO_KEY["Hi-Q Diesel"] == "premium_diesel"
+    # The fabricated name the old mapping relied on never appears in the feed.
+    assert "Benzina Super" not in _DESC_TO_KEY
 
 
 def test_desc_to_key_unknown_returns_none() -> None:
@@ -921,9 +931,16 @@ def test_desc_to_key_unknown_returns_none() -> None:
     assert _DESC_TO_KEY.get("Idrogeno") is None
 
 
-def test_desc_to_key_has_exactly_five_entries() -> None:
-    """_DESC_TO_KEY contains exactly the five canonical mappings."""
-    assert len(_DESC_TO_KEY) == 5
+def test_desc_to_key_targets_only_canonical_keys() -> None:
+    """Every mapping lands on a canonical key the card understands."""
+    assert set(_DESC_TO_KEY.values()) == {
+        "unleaded",
+        "diesel",
+        "lpg",
+        "cng",
+        "premium_unleaded",
+        "premium_diesel",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1091,7 +1108,7 @@ async def test_async_fetch_lastupdated_iso_from_dtcomu() -> None:
     session = _make_session_with_csvs()
     provider = ItMaseProvider("3464")
     data = await provider.async_fetch(session, "3464")
-    assert data["lastupdated"] == "2026-06-13T08:00:00"
+    assert data["lastupdated"] == "2026-06-13T06:00:00+00:00"
 
 
 async def test_async_fetch_source_station_id() -> None:
@@ -1148,12 +1165,12 @@ async def test_async_fetch_sends_user_agent_header() -> None:
 
 
 async def test_async_fetch_raises_provider_error_station_not_in_prices() -> None:
-    """async_fetch raises ProviderError when station_id not in price dataset."""
-    session = _make_session_with_csvs()
-    provider = ItMaseProvider("3464")
+    """No CSV prices and no live detail prices → ProviderError."""
+    session = _make_session_with_csvs(meta_csv=_META_CSV_NEARBY)
+    provider = ItMaseProvider("5555")
 
     with pytest.raises(ProviderError, match="not found in MIMIT price dataset"):
-        await provider.async_fetch(session, "UNKNOWN_ID")
+        await provider.async_fetch(session, "5555")
 
 
 async def test_async_fetch_raises_provider_error_station_not_in_metadata() -> None:
@@ -1752,3 +1769,202 @@ async def test_async_fetch_succeeds_when_detail_fails() -> None:
     data = await provider.async_fetch(session, "3464")
     assert data["unleaded"] > 0.0
     assert "phone" not in data
+
+
+# ---------------------------------------------------------------------------
+# Prod-check fixes (0.8.1): live detail prices, products, enrichment retention
+# ---------------------------------------------------------------------------
+
+# Real detail-API shape for station 30896 (Q8 Padula), trimmed.
+_DETAIL_30896 = {
+    "phoneNumber": "3385443202",
+    "website": "",
+    "services": [{"id": "6", "description": "Bancomat"}],
+    "fuels": [
+        {
+            "price": 1.979,
+            "name": "Benzina",
+            "isSelf": False,
+            "insertDate": "2026-12-12T00:22:35Z",
+        },
+        {
+            "price": 1.879,
+            "name": "Benzina",
+            "isSelf": True,
+            "insertDate": "2026-12-12T00:22:35Z",
+        },
+        {
+            "price": 2.259,
+            "name": "Gasolio",
+            "isSelf": False,
+            "insertDate": "2026-12-12T00:22:35Z",
+        },
+        {
+            "price": 2.159,
+            "name": "Gasolio",
+            "isSelf": True,
+            "insertDate": "2026-12-12T00:22:35Z",
+        },
+        {
+            "price": 2.279,
+            "name": "HiQ Perform+",
+            "isSelf": False,
+            "insertDate": "2026-12-12T00:22:35Z",
+        },
+        {
+            "price": 2.179,
+            "name": "HiQ Perform+",
+            "isSelf": True,
+            "insertDate": "2026-12-12T00:22:35Z",
+        },
+        {
+            "price": 2.259,
+            "name": "HVO",
+            "isSelf": False,
+            "insertDate": "2026-12-12T00:22:35Z",
+        },
+    ],
+}
+
+
+def _session_by_url(detail_responses: list) -> MagicMock:
+    """Serve CSVs on every poll and the given detail responses in order."""
+    details = iter(detail_responses)
+
+    def _get(url, *a, **kw):
+        if url == _PRICE_URL:
+            return _make_mock_response(content=_PRICE_CSV.encode("ascii"))
+        if url == _META_URL:
+            return _make_mock_response(content=_META_CSV.encode("utf-8"))
+        return next(details)
+
+    session = MagicMock()
+    session.get = MagicMock(side_effect=_get)
+    return session
+
+
+async def test_async_fetch_prefers_live_detail_prices_over_daily_csv() -> None:
+    """Detail-API prices win: the CSV is yesterday's extract (~32 h behind)."""
+    session = _make_session_with_csvs(detail_json=_DETAIL_30896)
+    data = await ItMaseProvider("3464").async_fetch(session, "3464")
+    assert data["unleaded"] == pytest.approx(1.879)  # CSV says 1.829
+    assert data["diesel"] == pytest.approx(2.159)
+    assert data["diesel_servito"] == pytest.approx(2.259)
+    assert data["premium_unleaded"] == pytest.approx(2.179)  # HiQ Perform+ self
+    assert data["premium_diesel"] is None  # HVO is not a premium grade
+    assert data["lastupdated"] == "2026-12-12T00:22:35+00:00"
+    assert data["products"] == {"HVO": 2.259, "HiQ Perform+": 2.179}
+
+
+async def test_async_fetch_falls_back_to_csv_when_detail_has_no_fuels() -> None:
+    """A detail payload without fuels keeps the CSV prices + timestamp."""
+    session = _make_session_with_csvs(detail_json={"phoneNumber": "1"})
+    data = await ItMaseProvider("3464").async_fetch(session, "3464")
+    assert data["unleaded"] == pytest.approx(1.829)
+    assert data["premium_unleaded"] == pytest.approx(2.099)
+    assert data["lastupdated"] == "2026-06-13T06:00:00+00:00"
+    assert data["products"] == {"HiQ Perform+": 2.099}
+
+
+def test_parse_detail_prices_duplicate_rows_keep_latest_insert() -> None:
+    """Duplicate (name, isSelf) rows: the latest insertDate wins."""
+    prices, updated = _parse_detail_prices(
+        {
+            "fuels": [
+                {
+                    "price": 1.9,
+                    "name": "Benzina",
+                    "isSelf": False,
+                    "insertDate": "2026-12-01T08:00:00Z",
+                },
+                {
+                    "price": 1.8,
+                    "name": "Benzina",
+                    "isSelf": False,
+                    "insertDate": "2026-12-14T08:00:00Z",
+                },
+                {
+                    "price": 1.95,
+                    "name": "Benzina",
+                    "isSelf": False,
+                    "insertDate": "2026-12-10T08:00:00Z",
+                },
+                {
+                    "price": "x",
+                    "name": "Gasolio",
+                    "isSelf": True,
+                    "insertDate": "2026-12-14T09:00:00Z",
+                },
+                {
+                    "price": 0,
+                    "name": "GPL",
+                    "isSelf": True,
+                    "insertDate": "2026-12-14T09:00:00Z",
+                },
+                "not-a-dict",
+            ]
+        }
+    )
+    assert prices == {"unleaded": [1.8], "unleaded_servito": [1.8]}
+    assert updated == "2026-12-14T08:00:00+00:00"
+
+
+def test_parse_detail_prices_non_list_and_bad_dates() -> None:
+    """No fuels list → nothing; an unparseable insertDate yields no timestamp."""
+    assert _parse_detail_prices({"fuels": None}) == ({}, None)
+    prices, updated = _parse_detail_prices(
+        {"fuels": [{"price": 1.5, "name": "GPL", "isSelf": True, "insertDate": "bad"}]}
+    )
+    assert prices == {"lpg": [1.5]}
+    assert updated is None
+
+
+def test_parse_insert_date_naive_is_utc() -> None:
+    """A naive insertDate is treated as UTC (the API documents 'Z')."""
+    assert _parse_insert_date("2026-12-12T00:22:35") == "2026-12-12T00:22:35+00:00"
+
+
+def test_products_self_price_with_attended_fallback() -> None:
+    """Product price: self-service, or the attended price when only that exists."""
+    assert _products(
+        {
+            "product_self:HiQ Perform+": [2.179],
+            "product_servito:HiQ Perform+": [2.279],
+            "product_servito:HVO": [2.259],
+            "unleaded": [1.879],
+        }
+    ) == {"HVO": 2.259, "HiQ Perform+": 2.179}
+
+
+async def test_async_fetch_keeps_last_live_prices_when_detail_fails() -> None:
+    """Regression (review): a failed lookup must not flip back to the older
+    daily-CSV price (false price change) while the last live price is newer."""
+    session = _session_by_url(
+        [_make_mock_response(json_data=_DETAIL_30896), _make_mock_response(status=500)]
+    )
+    provider = ItMaseProvider("3464")
+    await provider.async_fetch(session, "3464")
+    data = await provider.async_fetch(session, "3464")
+    assert data["unleaded"] == pytest.approx(1.879)  # live, not CSV 1.829
+    assert data["lastupdated"] == "2026-12-12T00:22:35+00:00"
+
+
+async def test_async_fetch_csv_wins_when_newer_than_last_live() -> None:
+    """Once the CSV is newer than the last live price, the CSV is served."""
+    old_live = {
+        "fuels": [
+            {
+                "price": 1.5,
+                "name": "Benzina",
+                "isSelf": True,
+                "insertDate": "2026-06-01T00:00:00Z",
+            }
+        ]
+    }
+    session = _session_by_url(
+        [_make_mock_response(json_data=old_live), _make_mock_response(status=500)]
+    )
+    provider = ItMaseProvider("3464")
+    await provider.async_fetch(session, "3464")
+    data = await provider.async_fetch(session, "3464")
+    assert data["unleaded"] == pytest.approx(1.829)  # CSV 2026-06-13 is newer

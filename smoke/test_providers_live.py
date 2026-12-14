@@ -571,6 +571,41 @@ async def test_it_mase_fetch_with_enrichment(session) -> None:
         assert isinstance(data["website"], str)
 
 
+async def test_it_mase_live_premium_products_amenities(session) -> None:
+    """Prod-check regressions on a real station (Q8 Padula, 30896): live
+    prices, a branded grade in premium_unleaded, per-product prices, amenities
+    from the detail API and a UTC timestamp (dtComu is Italian local time)."""
+    prov = ItMaseProvider("30896")
+    data = await prov.async_fetch(session, "30896")
+    assert data.get("unleaded") is not None, f"IT MASE 30896: no unleaded: {data}"
+    products = data.get("products") or {}
+    assert products, f"IT MASE 30896: no named products: {data}"
+    assert all(isinstance(v, float) and v > 0 for v in products.values()), products
+    if "HiQ Perform+" in products:
+        assert data.get("premium_unleaded") is not None, data
+    assert data.get("amenities"), f"IT MASE 30896: amenities missing: {data}"
+    assert str(data.get("lastupdated", "")).endswith("+00:00"), data
+
+
+async def test_it_mase_premium_names_still_in_live_feed(session) -> None:
+    """The premium mapping is an explicit list of MIMIT product names; flag
+    renames (a renamed grade silently drops out of Premium sensors)."""
+    from custom_components.fuelcompare_ie.providers.it_mase import (
+        _PREMIUM_DIESEL_DESCS,
+        _PREMIUM_UNLEADED_DESCS,
+        _PRICE_URL,
+    )
+
+    async with session.get(_PRICE_URL) as resp:
+        assert resp.status == 200
+        text = (await resp.read()).decode("latin-1")
+    live = {line.split("|")[1] for line in text.splitlines()[2:] if "|" in line}
+    mapped = _PREMIUM_UNLEADED_DESCS | _PREMIUM_DIESEL_DESCS
+    missing = sorted(mapped - live)
+    # Small brands come and go; most of the list must still be live.
+    assert len(missing) <= len(mapped) // 5, f"IT MASE premium names gone: {missing}"
+
+
 # ── LT: saurida.lt — Vilnius ────────────────────────────────────────────────
 async def test_lt_saurida_vilnius(session) -> None:
     prov = LtSauridaProvider("")

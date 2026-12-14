@@ -20,14 +20,20 @@ Fuel type mapping (descCarburante → StationData key):
   Gasolio          → diesel
   GPL              → lpg
   Metano           → cng
-  Benzina Super    → premium_unleaded
-  Anything else    → silently skipped (57 distinct strings in the wild).
+  Branded grades   → premium_unleaded / premium_diesel (see _PREMIUM_*_DESCS;
+                     e.g. Blue Super, HiQ Perform+, Blue Diesel, Hi-Q Diesel)
+  Every non-base product (incl. unmapped ones such as HVO) is also exposed
+  under its MIMIT name via the ``products`` dict → one sensor per product.
+
+Prices come from the live osservaprezzi detail API when it answers (the
+daily CSV is an extract of the previous day and lags up to ~32 h); the CSV
+is the fallback.
 
 isSelf: "0" = attended / full-service; "1" = self-service.
 When both variants exist for the same fuel type, the cheapest price wins
 (self-service is typically 10–20 c/L cheaper than attended).
 
-dtComu format: DD/MM/YYYY HH:MM:SS (Italian day-first locale).
+dtComu format: DD/MM/YYYY HH:MM:SS, Italian local time (converted to UTC).
 
 Licence: IODL 2.0 (Italian Open Data Licence v2.0).
 """
@@ -37,8 +43,9 @@ from __future__ import annotations
 import asyncio
 import functools
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, ClassVar
+from zoneinfo import ZoneInfo
 
 from aiohttp import ClientSession, ClientTimeout
 
@@ -78,14 +85,64 @@ _META_ENCODING = "utf-8"
 
 # ── Fuel type mapping ─────────────────────────────────────────────────────────
 
-# Only canonical mappings; all other descCarburante strings are skipped.
-_DESC_TO_KEY: dict[str, str] = {
+# The four base fuels every station reports under a generic name.
+_BASE_DESC_TO_KEY: dict[str, str] = {
     "Benzina": "unleaded",
     "Gasolio": "diesel",
     "GPL": "lpg",
     "Metano": "cng",
-    "Benzina Super": "premium_unleaded",
 }
+
+# Branded / special grades as published in the live MIMIT feed (Dec 2026),
+# folded into the canonical premium keys the card and cheapest-station
+# comparison understand. The cheapest premium product at a station wins.
+# ponytail: explicit list, a renamed brand product drops out until added here;
+# every product is still exposed by name via the per-product sensors.
+_PREMIUM_UNLEADED_DESCS: frozenset[str] = frozenset(
+    {
+        "Blue Super",
+        "HiQ Perform+",
+        "HiQ Perform B100 Ottani",
+        "Benzina speciale",
+        "Benzina WR 100",
+        "Benzina Shell V Power",
+        "Benzina Energy 98 ottani",
+        "Benzina Plus 98",
+    }
+)
+_PREMIUM_DIESEL_DESCS: frozenset[str] = frozenset(
+    {
+        "Blue Diesel",
+        "Supreme Diesel",
+        "Hi-Q Diesel",
+        "Gasolio speciale",
+        "Gasolio Premium",
+        "Diesel Shell V Power",
+        "DieselMax",
+        "S-Diesel",
+        "Excellium Diesel",
+        "Gasolio Oro Diesel",
+        "Gasolio Energy D",
+        "E-DIESEL",
+        "GP DIESEL",
+        "Gasolio Ecoplus",
+    }
+)
+
+_DESC_TO_KEY: dict[str, str] = {
+    **_BASE_DESC_TO_KEY,
+    **dict.fromkeys(_PREMIUM_UNLEADED_DESCS, "premium_unleaded"),
+    **dict.fromkeys(_PREMIUM_DIESEL_DESCS, "premium_diesel"),
+}
+
+# Every non-base product is also bucketed by its MIMIT name so it can get its
+# own sensor. Self-service and attended prices are kept apart: the product
+# sensor shows the self price and falls back to attended when only that exists.
+_PRODUCT_SELF_PREFIX = "product_self:"
+_PRODUCT_SERVITO_PREFIX = "product_servito:"
+
+# dtComu and the detail API's local fields are Italian wall-clock time.
+_ROME_TZ = ZoneInfo("Europe/Rome")
 
 # Base fuel key → its attended-service (servito) variant. Only the two
 # mainstream fuels carry a servito split (self vs attended diverge mostly on
@@ -171,32 +228,13 @@ def _parse_price_csv(
         dtcomu_raw = parts[4].strip() if len(parts) >= 5 else ""
         iso_ts = _parse_dtcomu(dtcomu_raw) if dtcomu_raw else None
 
-        fuel_key = _DESC_TO_KEY.get(desc)
-        if fuel_key is None:
-            # Still record the timestamp even if fuel type is unmapped
-            if iso_ts is not None:
-                existing = timestamps.get(station_id)
-                if existing is None or iso_ts > existing:
-                    timestamps[station_id] = iso_ts
-            continue  # unmapped fuel type — skip price
-
         try:
             price = float(price_str)
         except ValueError:
-            continue
-        if price <= 0:
-            continue
-
-        station_prices = prices.setdefault(station_id, {})
-        station_prices.setdefault(fuel_key, []).append(price)
-
-        # Attended-pump (servito, isSelf="0") price for the two mainstream fuels
-        # is also bucketed under a *_servito key so the dearer staffed-pump rate
-        # is exposed alongside the cheapest (self) price kept in the base key.
-        is_self = parts[3].strip() if len(parts) >= 4 else ""
-        servito_key = _SERVITO_KEYS.get(fuel_key)
-        if servito_key is not None and is_self == "0":
-            station_prices.setdefault(servito_key, []).append(price)
+            price = 0.0
+        if price > 0:
+            is_self = parts[3].strip() if len(parts) >= 4 else ""
+            _add_price(prices.setdefault(station_id, {}), desc, price, is_self == "1")
 
         # Keep the latest timestamp seen for this station
         if iso_ts is not None:
@@ -205,6 +243,91 @@ def _parse_price_csv(
                 timestamps[station_id] = iso_ts
 
     return prices, timestamps
+
+
+def _add_price(
+    station_prices: dict[str, list[float]], desc: str, price: float, is_self: bool
+) -> None:
+    """Bucket one (fuel name, price, self/attended) row into a station's prices.
+
+    Mapped fuels go to their canonical key (cheapest of self + attended wins);
+    base fuels additionally keep the attended price under ``*_servito``; every
+    non-base product is also kept by name for its per-product sensor.
+    """
+    fuel_key = _DESC_TO_KEY.get(desc)
+    if fuel_key is not None:
+        station_prices.setdefault(fuel_key, []).append(price)
+        servito_key = _SERVITO_KEYS.get(fuel_key)
+        if servito_key is not None and not is_self:
+            station_prices.setdefault(servito_key, []).append(price)
+    if desc and desc not in _BASE_DESC_TO_KEY:
+        prefix = _PRODUCT_SELF_PREFIX if is_self else _PRODUCT_SERVITO_PREFIX
+        station_prices.setdefault(prefix + desc, []).append(price)
+
+
+def _products(prices: dict[str, list[float]]) -> dict[str, float]:
+    """Return {MIMIT product name: price} — self price, attended as fallback."""
+    names = {
+        key.split(":", 1)[1]
+        for key in prices
+        if key.startswith((_PRODUCT_SELF_PREFIX, _PRODUCT_SERVITO_PREFIX))
+    }
+    # Every bucketed name has at least one positive price, so never None.
+    return {
+        name: _cheapest_price(prices.get(_PRODUCT_SELF_PREFIX + name, []))
+        or _cheapest_price(prices[_PRODUCT_SERVITO_PREFIX + name])
+        for name in sorted(names)
+    }
+
+
+def _parse_detail_prices(
+    detail: dict[str, Any],
+) -> tuple[dict[str, list[float]], str | None]:
+    """Build live prices from the detail API ``fuels`` list.
+
+    The daily CSV is an extract of the previous day, so it lags the live
+    registry by up to ~32 h; the detail API carries each price as submitted.
+    Duplicate (name, isSelf) rows keep only the latest ``insertDate``.
+
+    Returns:
+        (fuel_key → [prices], latest insertDate as UTC ISO 8601 or None).
+        Empty prices when the payload has no usable fuel rows.
+    """
+    latest: dict[tuple[str, bool], tuple[str, float]] = {}
+    fuels = detail.get("fuels")
+    if not isinstance(fuels, list):
+        return {}, None
+    for row in fuels:
+        if not isinstance(row, dict):
+            continue
+        name = _clean_str(row.get("name"))
+        price = row.get("price")
+        inserted = _clean_str(row.get("insertDate"))
+        if not name or isinstance(price, bool) or not isinstance(price, (int, float)):
+            continue
+        if price <= 0:
+            continue
+        key = (name, row.get("isSelf") is True)
+        if key not in latest or inserted > latest[key][0]:
+            latest[key] = (inserted, float(price))
+
+    prices: dict[str, list[float]] = {}
+    for (name, is_self), (_inserted, price) in latest.items():
+        _add_price(prices, name, price, is_self)
+    stamps = [_parse_insert_date(ins) for ins, _price in latest.values()]
+    valid = [s for s in stamps if s is not None]
+    return prices, (max(valid) if valid else None)
+
+
+def _parse_insert_date(value: str) -> str | None:
+    """Normalise a detail-API ``insertDate`` (UTC, 'Z') to UTC ISO 8601."""
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC).isoformat()
 
 
 def _parse_meta_csv(text: str) -> dict[str, dict[str, Any]]:
@@ -285,12 +408,15 @@ def _parse_dtcomu(dtcomu: str) -> str | None:
     Args:
         dtcomu: Timestamp string in "DD/MM/YYYY HH:MM:SS" format.
 
+    dtComu is Italian local time (CET/CEST); it is converted to UTC so the
+    sensor does not mislabel wall-clock time as UTC (+1 h winter, +2 h summer).
+
     Returns:
-        ISO 8601 string (e.g. "2026-06-11T19:30:07"), or None on failure.
+        UTC ISO 8601 string (e.g. "2026-06-11T17:30:07+00:00"), or None.
     """
     try:
         dt = datetime.strptime(dtcomu, "%d/%m/%Y %H:%M:%S")
-        return dt.isoformat()
+        return dt.replace(tzinfo=_ROME_TZ).astimezone(UTC).isoformat()
     except (ValueError, TypeError):
         return None
 
@@ -376,6 +502,8 @@ def _build_station_data(
         "lpg": _cheapest_price(prices.get("lpg", [])),
         "cng": _cheapest_price(prices.get("cng", [])),
         "premium_unleaded": _cheapest_price(prices.get("premium_unleaded", [])),
+        "premium_diesel": _cheapest_price(prices.get("premium_diesel", [])),
+        "products": _products(prices),
         "unleaded_servito": _cheapest_price(prices.get("unleaded_servito", [])),
         "diesel_servito": _cheapest_price(prices.get("diesel_servito", [])),
         "name": meta.get("nome") or None,
@@ -421,6 +549,8 @@ class ItMaseProvider(BaseProvider):
             "lpg",
             "cng",
             "premium_unleaded",
+            "premium_diesel",
+            "products",
             "unleaded_servito",
             "diesel_servito",
             "lastupdated",
@@ -468,6 +598,11 @@ class ItMaseProvider(BaseProvider):
         self._latitude = latitude
         self._longitude = longitude
         self._radius_km = radius_km if radius_km is not None else 10.0
+        # Last live (detail-API) prices + their timestamp. When a lookup fails,
+        # these beat the daily CSV while newer than it — otherwise one failed
+        # poll would flip the sensor back to yesterday's price and fire a
+        # false price change. Only a successful lookup with fuels replaces it.
+        self._last_live: tuple[dict[str, list[float]], str | None] | None = None
 
     # ── Public interface ──────────────────────────────────────────────────────
 
@@ -494,13 +629,6 @@ class ItMaseProvider(BaseProvider):
         """
         price_data, timestamps_data, meta_data = await self._fetch_both_csvs(session)
 
-        prices = price_data.get(station_id)
-        if prices is None:
-            raise ProviderError(
-                f"Station ID '{station_id}' not found in MIMIT price dataset. "
-                "Verify the station ID or check that the station is still active."
-            )
-
         meta = meta_data.get(station_id)
         if meta is None:
             raise ProviderError(
@@ -508,13 +636,35 @@ class ItMaseProvider(BaseProvider):
                 "The station may have been decommissioned."
             )
 
-        last_updated = self._extract_latest_timestamp(timestamps_data, station_id)
-        data = _build_station_data(station_id, meta, prices, last_updated)
-
-        # Best-effort enrichment: phone/website/services from the per-station
-        # detail API. Never let this break the price fetch — on any failure the
-        # station data is returned without the extra fields.
+        # Best-effort detail lookup: live prices + phone/website/services.
+        # Never let it break the fetch — on failure the daily CSV prices are
+        # used and phone/website/amenities come back None (the coordinator
+        # keeps their last value, like every provider's partial failure).
         detail = await self._fetch_station_detail(session, station_id)
+        live_prices, live_updated = (
+            _parse_detail_prices(detail) if detail else ({}, None)
+        )
+
+        if live_prices:
+            self._last_live = (live_prices, live_updated)
+        csv_updated = self._extract_latest_timestamp(timestamps_data, station_id)
+        if live_prices:
+            prices, last_updated = live_prices, live_updated
+        elif self._last_live is not None and (
+            csv_updated is None or (self._last_live[1] or "") > csv_updated
+        ):
+            prices, last_updated = self._last_live
+        else:
+            prices = price_data.get(station_id)
+            if prices is None:
+                raise ProviderError(
+                    f"Station ID '{station_id}' not found in MIMIT price dataset. "
+                    "Verify the station ID or check that the station is still "
+                    "active."
+                )
+            last_updated = csv_updated
+
+        data = _build_station_data(station_id, meta, prices, last_updated)
         if detail:
             _merge_detail(data, detail)
         return data

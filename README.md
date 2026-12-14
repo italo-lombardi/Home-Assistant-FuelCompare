@@ -24,7 +24,7 @@
 
 A [Home Assistant](https://www.home-assistant.io/) custom integration that tracks live fuel prices and station information from 44 providers across 34 countries (plus an EU-wide regional source). Each station you configure creates a set of sensors covering prices, opening hours, location, and real-time open/closed status.
 
-Each provider refreshes at the cadence its source publishes — from every 15 minutes to daily (most hourly or daily; Servo Saver VIC daily, as its data is published with a 24-hour delay), and weekly for the EC Weekly Oil Bulletin — via Home Assistant's `DataUpdateCoordinator`. Most providers require no API key.
+Each provider refreshes at the cadence its source publishes — from every 15 minutes to daily (most hourly or daily; Servo Saver VIC daily, as its data is published with a 24-hour delay), and every 6 hours for the EC Weekly Oil Bulletin (published weekly) — via Home Assistant's `DataUpdateCoordinator`. Most providers require no API key.
 
 ---
 
@@ -59,7 +59,7 @@ Each provider refreshes at the cadence its source publishes — from every 15 mi
 | FuelFinder.ie | 🇮🇪 Ireland | Diesel, Petrol, Kerosene, CNG | County picker → station | — | ✅ Tested |
 | fuelcompare.ie | 🇮🇪 Ireland | Unleaded, Diesel | Numeric station ID | — | ⚠️ Disabled (site shut down on 30 June 2026 — use FuelFinder.ie) |
 | pumps.ie | 🇮🇪 Ireland | Unleaded, Diesel, Petrol | Location + picker | — | ⚠️ Disabled (domain stopped resolving, December 2026) |
-| MIMIT/MASE (Italy) | 🇮🇹 Italy | Unleaded, Diesel, LPG, CNG | Location + picker | — | ✅ Tested |
+| MIMIT/MASE (Italy) | 🇮🇹 Italy | Unleaded, Diesel, LPG, CNG, Premium, Premium Diesel, Servito, every other product by name | Location + picker | — | ✅ Tested |
 | Saurida (Lithuania) | 🇱🇹 Lithuania | Unleaded, Diesel, Premium, LPG | Location + picker | — | ✅ Tested |
 | carbu.com Luxembourg | 🇱🇺 Luxembourg | Unleaded, Diesel, LPG, CNG | Location + picker | — | ⚠️ Disabled (upstream unavailable — use petrol.lu) |
 | petrol.lu official max prices | 🇱🇺 Luxembourg | Unleaded, Premium, Diesel, Kerosene | Country picker | — | 🤖 Smoke-tested |
@@ -259,7 +259,17 @@ keep working after you rename an entity.
 
 ## Behaviour during fetch failures
 
-When a provider is unreachable, the integration **keeps the last known values** instead of flipping entities to `unavailable`. To detect failures, monitor:
+A failure never blanks a value that was already known. The same rules apply to every provider:
+
+| What failed | What you see |
+|---|---|
+| The whole poll (source down, timeout, HTTP error) | Every entity keeps its last value. `Data Fetch Problem` turns on. |
+| Part of a poll (one fuel's request, a station-details lookup) | The missing field keeps its last value: **prices for up to 5 poll intervals**, other fields (phone, website, amenities, brand, …) until the source sends a new value. |
+| A Home Assistant restart | Held values and the last successful fetch time are restored. If the first poll after the restart fails, partly or entirely, entities still show their last values and `Data Fetch Problem` turns on. |
+
+A price that stays missing for more than 5 poll intervals goes `unavailable`: the source has most likely stopped listing that fuel. The source can't tell the integration *why* a value is missing, so a fuel a station really stopped selling also takes up to 5 polls to disappear.
+
+To detect failures, monitor:
 
 - `binary_sensor.<name>_data_fetch_problem` — flips to `on` immediately when a poll fails.
 - `sensor.<name>_last_successful_fetch` — compare against `now()` to alert after a threshold (e.g. 6 hours).
