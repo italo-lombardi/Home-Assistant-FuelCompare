@@ -145,6 +145,20 @@ async def test_fi_tankille_national(session) -> None:
     assert datetime.now(UTC) - stamp < timedelta(days=200), data
 
 
+async def _skip_if_carbu_blocked(session) -> None:
+    """Skip (reason shown with -rs) when carbu.com refuses the provider's own
+    request with 403: since Dec 2026 it serves a Cloudflare challenge or an
+    "Automated access is not permitted" licence notice to hosting/CI networks.
+    Any other empty result still fails."""
+    from custom_components.fuelcompare_ie.providers import be_carbu
+
+    async with session.get(
+        be_carbu._STATION_LISTING_URL, headers=be_carbu._HEADERS
+    ) as resp:
+        if resp.status == 403:
+            pytest.skip("carbu.com refuses automated access from this network (403)")
+
+
 # ── LU: carbu.com Luxembourg — Luxembourg City ──────────────────────────────
 async def test_lu_carbu_luxembourg_city(session) -> None:
     # Pre-fix the JSON endpoint parsed to 0 stations; the HTML listing path
@@ -153,6 +167,8 @@ async def test_lu_carbu_luxembourg_city(session) -> None:
     stations = await prov.async_list_stations(
         session, lat=49.6116, lng=6.1319, radius_km=10.0
     )
+    if len(stations) < 5:
+        await _skip_if_carbu_blocked(session)
     assert len(stations) >= 5, f"LU carbu: too few Lux City stations ({stations})"
     for sid, _ in stations[:3]:
         data = await prov.async_fetch(session, sid)
@@ -479,6 +495,8 @@ async def test_be_carbu_brussels(session) -> None:
     stations = await prov.async_list_stations(
         session, lat=50.8503, lng=4.3517, radius_km=5.0, postal_code="1000"
     )
+    if not stations:
+        await _skip_if_carbu_blocked(session)
     assert stations, "BE carbu: no Brussels stations"
     await _first_priced(
         prov,
