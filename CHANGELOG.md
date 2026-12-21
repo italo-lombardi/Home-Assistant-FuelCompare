@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Servo Saver VIC: Brand** sensor (BP, 7-Eleven, Ampol, …), from Service Victoria's brand list.
 
 ### Fixed
+- **Malta (EU Oil Bulletin):** Last Updated is back. The EC now writes the bulletin date as text, which was ignored.
 - **Servo Saver VIC:** stations open 24 hours now show `00:00-24:00` as today's opening hours instead of `00:00-00:00` (about 300 Victorian stations). The Is Open sensor was already correct.
 
 ## [0.8.3] - 2026-12-14
