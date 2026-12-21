@@ -146,9 +146,10 @@ async def test_fi_tankille_national(session) -> None:
 
 
 async def _skip_if_carbu_blocked(session) -> None:
-    """Skip (reason shown with -rs) when carbu.com refuses the provider's own
-    request with 403: since Dec 2026 it serves a Cloudflare challenge or an
-    "Automated access is not permitted" licence notice to hosting/CI networks.
+    """Skip (reason shown with -rs) when a carbu.com listing URL, fetched with
+    the provider's headers, returns 403. Since Dec 2026 carbu.com serves a
+    site-wide Cloudflare challenge or "Automated access is not permitted"
+    licence notice to hosting/CI networks, so one probe covers BE and LU.
     Any other empty result still fails."""
     from custom_components.fuelcompare_ie.providers import be_carbu
 
