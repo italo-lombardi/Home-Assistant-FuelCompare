@@ -11,6 +11,7 @@ from aiohttp import ClientError, ClientResponseError
 
 from custom_components.fuelcompare_ie.providers.au_vic import (
     _API_URL,
+    _BRANDS_URL,
     _FUELTYPE_MAP,
     AuVicProvider,
     _build_display_label,
@@ -1366,7 +1367,9 @@ def test_build_display_label_empty_address_returns_name_short_id() -> None:
     ("day", "expected"),
     [
         ({"from": "06:30", "to": "19:30", "state": "openPartialDay"}, "06:30-19:30"),
-        ({"state": "open24Hours"}, "00:00-24:00"),
+        # Real payload: openAllDay carries from/to both "00:00".
+        ({"from": "00:00", "to": "00:00", "state": "openAllDay"}, "00:00-24:00"),
+        ({"from": "00:00", "to": "00:00", "state": "closedAllDay"}, "closed"),
         ({"from": "06:30", "to": "19:30", "state": "closed"}, "closed"),
         ({"state": "openPartialDay"}, None),
         (None, None),
@@ -1421,7 +1424,17 @@ async def test_async_fetch_real_api_sample() -> None:
         (Path(__file__).parent / "fixtures" / "au_vic_sample.json").read_text()
     )
     sid = "SKUDcEvVHIUU3QCwiae1gy0vvwX1OOZppLteIwIqmEU="
-    session = _make_session(_make_mock_response(200, json_data=raw))
+    # Verbatim live reference-data/brands entry for this station's brandId.
+    brands = {
+        "brands": [{"id": "a03Ol00000NiMxdIAF", "name": "Shell", "type": "major"}]
+    }
+    prices = _make_mock_response(200, json_data=raw)
+    session = MagicMock()
+    session.get = MagicMock(
+        side_effect=lambda url, **_: (
+            _make_mock_response(200, json_data=brands) if url == _BRANDS_URL else prices
+        )
+    )
     data = await AuVicProvider(sid, api_key=_CONSUMER_ID).async_fetch(session, sid)
 
     assert data == {
@@ -1433,6 +1446,7 @@ async def test_async_fetch_real_api_sample() -> None:
         "premium_unleaded_98": pytest.approx(2.119),  # P98, its own sensor
         "lpg": None,
         "e85": None,
+        "brand": "Shell",
         "name": "SHELL FUEL STATION DRYSDALE",
         "address": "110-112 High Street, DRYSDALE, 3222",
         "county": "VIC",
@@ -1443,3 +1457,58 @@ async def test_async_fetch_real_api_sample() -> None:
         "lastupdated": "2026-12-07T19:28:09Z",
         "source_station_id": sid,
     }
+
+
+# ---------------------------------------------------------------------------
+# Brand (reference-data/brands)
+# ---------------------------------------------------------------------------
+
+_BRANDS_RESPONSE: dict = {
+    "brands": [
+        {"id": "brand-uuid-001", "name": "7-Eleven", "type": "major"},
+        {"id": "", "name": "No id"},
+    ]
+}
+
+
+def _brand_then_prices_session(brands_resp: AsyncMock) -> MagicMock:
+    """Session whose GET returns *brands_resp* for the brands URL, else prices."""
+    prices = _make_mock_response(200, json_data=_RAW_RESPONSE)
+    session = MagicMock()
+    session.get = MagicMock(
+        side_effect=lambda url, **_: brands_resp if url == _BRANDS_URL else prices
+    )
+    return session
+
+
+async def test_async_fetch_maps_brand_and_caches_lookup() -> None:
+    """brandId resolves via the brands endpoint, fetched once per instance."""
+    session = _brand_then_prices_session(
+        _make_mock_response(200, json_data=_BRANDS_RESPONSE)
+    )
+    provider = AuVicProvider(_STATION_ID, api_key=_CONSUMER_ID)
+    assert (await provider.async_fetch(session, _STATION_ID))["brand"] == "7-Eleven"
+    await provider.async_fetch(session, _STATION_ID)
+    urls = [c.args[0] for c in session.get.call_args_list]
+    assert urls.count(_BRANDS_URL) == 1
+    assert session.get.call_args_list[0].kwargs["headers"]["x-consumer-id"] == (
+        _CONSUMER_ID
+    )
+
+
+async def test_async_fetch_brand_failure_is_not_fatal_and_retries() -> None:
+    """A failed brands lookup leaves brand None, keeps prices, retries next poll."""
+    session = _brand_then_prices_session(_make_mock_response(500))
+    provider = AuVicProvider(_STATION_ID, api_key=_CONSUMER_ID)
+    data = await provider.async_fetch(session, _STATION_ID)
+    assert data["brand"] is None
+    assert data["unleaded"] == pytest.approx(1.759)
+    await provider.async_fetch(session, _STATION_ID)
+    urls = [c.args[0] for c in session.get.call_args_list]
+    assert urls.count(_BRANDS_URL) == 2
+
+
+def test_build_station_data_unknown_brand_id_is_none() -> None:
+    """A brandId missing from the map (or no map) gives brand None."""
+    assert _build_station_data(_BASE_ENTRY)["brand"] is None
+    assert _build_station_data(_BASE_ENTRY, {"other": "BP"})["brand"] is None

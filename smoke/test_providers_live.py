@@ -281,6 +281,7 @@ async def test_au_vic_melbourne(session) -> None:
     for key in _PRICE_KEYS:
         if data.get(key) is not None:
             assert 0.5 < data[key] < 5, f"AU VIC: {key}={data[key]} not in A$/L"
+    assert data.get("brand"), "AU VIC: brandId not resolved via reference-data/brands"
 
 
 # ── AU SA SAFPIS — Adelaide (requires subscriber token) ─────────────────────

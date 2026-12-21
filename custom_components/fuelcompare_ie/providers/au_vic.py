@@ -2,6 +2,7 @@
 
 Source: Victorian Government Service Victoria Fair Fuel scheme.
 Endpoint: GET https://api.fuel.service.vic.gov.au/open-data/v1/fuel/prices
+          GET .../open-data/v1/fuel/reference-data/brands (brandId → name)
 Licence: CC BY 4.0 (© State of Victoria, accessed via Service Victoria Platform).
 
 Authentication
@@ -86,6 +87,10 @@ from .base import BaseProvider, ProviderError, StationData
 _LOGGER = logging.getLogger(__name__)
 
 _API_URL = "https://api.fuel.service.vic.gov.au/open-data/v1/fuel/prices"
+# brandId → name; every live station's brandId resolves here (Dec 2026).
+_BRANDS_URL = (
+    "https://api.fuel.service.vic.gov.au/open-data/v1/fuel/reference-data/brands"
+)
 
 # Large payload (~1 800 stations); allow 6× the default timeout.
 _TIMEOUT = ClientTimeout(total=API_TIMEOUT * 6)
@@ -149,6 +154,7 @@ class AuVicProvider(BaseProvider):
             "lpg",
             "e85",
             # Station identity
+            "brand",
             "name",
             "address",
             "county",
@@ -195,6 +201,8 @@ class AuVicProvider(BaseProvider):
         self._longitude = longitude
         self._radius_km = radius_km if radius_km is not None else _DEFAULT_RADIUS_KM
         self._api_key = api_key or ""
+        # ponytail: cached for the instance's life; a new brand shows after reload.
+        self._brands: dict[str, str] | None = None
 
     # ── Public interface ──────────────────────────────────────────────────────
 
@@ -222,6 +230,8 @@ class AuVicProvider(BaseProvider):
             ClientResponseError: Propagated from aiohttp on HTTP errors
                                  (e.g. 403 on invalid/unregistered consumer-id).
         """
+        # Brands first: tests and callers inspect the last GET (the prices call).
+        brands = await self._brand_names(session)
         raw = await self._fetch_raw(session)
         station_map = _build_station_map(raw)
 
@@ -238,7 +248,7 @@ class AuVicProvider(BaseProvider):
                 "location search in the configuration flow."
             )
 
-        return _build_station_data(entry)
+        return _build_station_data(entry, brands)
 
     async def async_fetch_station_name(
         self,
@@ -330,6 +340,39 @@ class AuVicProvider(BaseProvider):
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 
+    def _headers(self) -> dict[str, str]:
+        """Return the auth headers every Service Victoria request needs."""
+        return {
+            "x-consumer-id": self._api_key,
+            "x-transactionid": str(uuid.uuid4()),
+            "Accept": "application/json",
+            "User-Agent": UA_HEADER,
+        }
+
+    async def _brand_names(self, session: ClientSession) -> dict[str, str]:
+        """Return the cached brandId → brand name map, fetching it once.
+
+        Brand is cosmetic: any failure logs at debug and returns {} (not
+        cached, so the next poll retries) instead of failing the price update.
+        """
+        if self._brands is not None:
+            return self._brands
+        try:
+            async with session.get(
+                _BRANDS_URL, headers=self._headers(), timeout=_TIMEOUT
+            ) as resp:
+                resp.raise_for_status()
+                payload = await resp.json(content_type=None)
+            self._brands = {
+                b["id"]: b["name"]
+                for b in payload.get("brands") or []
+                if b.get("id") and b.get("name")
+            }
+        except Exception as err:
+            _LOGGER.debug("Service Victoria brands lookup failed: %s", err)
+            return {}
+        return self._brands
+
     async def _fetch_raw(self, session: ClientSession) -> dict[str, Any]:
         """Fetch the full Service Victoria fuel price dataset.
 
@@ -341,17 +384,10 @@ class AuVicProvider(BaseProvider):
                                  consumer-id).
             ProviderError: When the response lacks the expected structure.
         """
-        headers = {
-            "x-consumer-id": self._api_key,
-            "x-transactionid": str(uuid.uuid4()),
-            "Accept": "application/json",
-            "User-Agent": UA_HEADER,
-        }
-
         _LOGGER.debug("Fetching Service Victoria fuel prices")
         async with session.get(
             _API_URL,
-            headers=headers,
+            headers=self._headers(),
             timeout=_TIMEOUT,
         ) as resp:
             if resp.status == 403:
@@ -444,12 +480,12 @@ def _day_window(day: Any) -> str | None:
     """Return one day's OSM window ("06:30-19:30", "00:00-24:00", "closed") or None."""
     if not isinstance(day, dict):
         return None
-    # Only "openPartialDay" has been seen live; "closed" / "24" are assumed
-    # from the naming. Unknown states fall through to the from/to times.
+    # Live states (Dec 2026): openPartialDay, openAllDay (from/to both
+    # "00:00"), closedAllDay. Unknown states fall through to the from/to times.
     state = str(day.get("state") or "").lower()
     if "closed" in state:
         return "closed"
-    if "24" in state:
+    if "allday" in state:
         return "00:00-24:00"
     open_t, close_t = day.get("from"), day.get("to")
     if open_t and close_t:
@@ -472,7 +508,9 @@ def _to_float(value: Any) -> float | None:
         return None
 
 
-def _build_station_data(entry: dict[str, Any]) -> StationData:
+def _build_station_data(
+    entry: dict[str, Any], brands: dict[str, str] | None = None
+) -> StationData:
     """Assemble a StationData dict from a single fuelPriceDetails entry."""
     fs: dict[str, Any] = entry.get("fuelStation") or {}
     loc: dict[str, Any] = fs.get("location") or {}
@@ -487,6 +525,7 @@ def _build_station_data(entry: dict[str, Any]) -> StationData:
         "premium_unleaded_98": prices.get("premium_unleaded_98"),
         "lpg": prices.get("lpg"),
         "e85": prices.get("e85"),
+        "brand": (brands or {}).get(fs.get("brandId") or "") or None,
         "name": fs.get("name") or None,
         "address": fs.get("address") or None,
         # The API covers Victoria only and has no state field.
