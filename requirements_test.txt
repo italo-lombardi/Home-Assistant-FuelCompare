@@ -7,7 +7,10 @@
 # requirements_test.txt value for the same HA release.
 # Keep pytest-homeassistant == the target HA version; never co-install
 # pytest-homeassistant-custom-component (overlapping fixtures).
-pytest-homeassistant==2026.12.2
+# [bluetooth] pins the HA bluetooth stack to HA's package_constraints.txt;
+# without it habluetooth floats to 10.x, which dropped util.recover_adapter
+# that pytest-homeassistant's bluetooth fixture patches (every HA test errors).
+pytest-homeassistant[bluetooth]==2026.12.3
 pytest-cov==7.1.0
 openpyxl>=3.1.5
 beautifulsoup4>=4.15.0

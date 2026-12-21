@@ -357,6 +357,14 @@ async def test_parse_malta_row_bulletin_date_none_when_row2_not_datetime() -> No
     assert result["bulletin_date"] is None
 
 
+async def test_parse_malta_row_bulletin_date_from_iso_string() -> None:
+    """Live sheet since Dec 2026: row 2 col A is the string "2026-12-14"."""
+    rows = [["in EUR"], ["2026-12-14", "1000 l"], ["Malta", 1340.0, 1210.0, 1000.0]]
+    result = await _parse_malta_row(_make_xlsx_bytes(rows))
+    assert result is not None
+    assert result["bulletin_date"] == "2026-12-14 00:00:00"
+
+
 async def test_async_fetch_returns_bulletin_date_as_lastupdated() -> None:
     """async_fetch exposes the bulletin date as lastupdated."""
     provider = MtFuelProvider()

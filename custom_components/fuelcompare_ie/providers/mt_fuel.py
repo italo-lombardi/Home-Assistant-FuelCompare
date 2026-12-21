@@ -474,6 +474,20 @@ def _parse_price_cell(cell_value: Any) -> float | None:
     return round(val / 1000.0, 4)
 
 
+def _bulletin_date(cell: object) -> str | None:
+    """Row 2 col A as "YYYY-MM-DD HH:MM:SS", or None when it is not a date.
+
+    The EC sheet stored a datetime until Dec 2026, then switched to an ISO
+    date string ("2026-12-14"); both give the same output.
+    """
+    if isinstance(cell, str):
+        try:
+            cell = datetime.fromisoformat(cell.strip())
+        except ValueError:
+            return None
+    return str(cell) if isinstance(cell, datetime) else None
+
+
 async def _parse_malta_row(xlsx_bytes: bytes) -> dict[str, Any] | None:
     """Run _read_malta_row in a worker thread, off the event loop.
 
@@ -529,8 +543,8 @@ def _read_malta_row(xlsx_bytes: bytes) -> dict[str, Any] | None:
         for row_idx, row in enumerate(ws.iter_rows(values_only=True), start=1):
             if not row:
                 continue
-            if row_idx == 2 and isinstance(row[0], datetime):
-                bulletin_date = str(row[0])  # e.g. "2026-12-07 00:00:00"
+            if row_idx == 2:
+                bulletin_date = _bulletin_date(row[0])
             country_cell = row[_COL_COUNTRY]
             if country_cell is None:
                 continue
