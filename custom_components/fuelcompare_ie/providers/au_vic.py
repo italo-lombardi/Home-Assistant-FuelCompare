@@ -201,7 +201,9 @@ class AuVicProvider(BaseProvider):
         self._longitude = longitude
         self._radius_km = radius_km if radius_km is not None else _DEFAULT_RADIUS_KM
         self._api_key = api_key or ""
-        # ponytail: cached for the instance's life; a new brand shows after reload.
+        # ponytail: cached for the instance's life (new brand shows after reload);
+        # a failed lookup retries next poll, i.e. daily. Module-level cache if
+        # many VIC entries ever hit the 10 req/60 s limit at startup.
         self._brands: dict[str, str] | None = None
 
     # ── Public interface ──────────────────────────────────────────────────────
